@@ -1,0 +1,170 @@
+// Trail-Linie (Entwurf 5.1): Mittellinie mit Abtastwerten je Meter waagrechter Strecke s.
+// Je Abschnitt eigene Werte für Gefälle, Breite, Kurvenradius und Richtungswechsel; Anlieger in engen Kurven.
+// Die Linie fällt in z streng (Richtung höchstens 60 Grad von bergab), Kehren entstehen als Zickzack.
+// Erzeugung lazy und deterministisch: mehr erzeugen ändert nie, was schon da ist.
+import { mulberry32, clamp, smoothstep } from '../mathutil.js';
+import { zoneSequence } from './zones.js';
+import { placeFeatures, vEq } from './features.js';
+
+const DEG = Math.PI / 180;
+// Gefälle (Anteil), Breite (m), kleinster Radius (m), Zielrichtungen (Grad) und wie lange sie gelten (m)
+export const KIND_SPEC = {
+  flow:    { grade: [0.09, 0.14], width: [2.0, 2.6], radius: 12,  head: [20, 50], seg: [25, 45], berm: true },
+  sprung:  { grade: [0.11, 0.14], width: [2.5, 3.0], radius: 25,  head: [0, 15],  seg: [50, 80], berm: true },
+  wald:    { grade: [0.14, 0.20], width: [1.2, 1.6], radius: 7,   head: [15, 45], seg: [12, 25] },
+  drop:    { grade: [0.15, 0.20], width: [1.5, 2.0], radius: 15,  head: [5, 30],  seg: [35, 55] },
+  holz:    { grade: [0.08, 0.12], width: [1.0, 1.4], radius: 15,  head: [5, 25],  seg: [35, 55] },
+  kehren:  { grade: [0.18, 0.24], width: [1.3, 1.8], radius: 4.5, head: [60, 60], seg: [12, 20], berm: true, zigzag: true },
+  platten: { grade: [0.15, 0.22], width: [2.0, 3.0], radius: 15,  head: [10, 35], seg: [25, 45] },
+  alm:     { grade: [0.06, 0.09], width: [3.0, 4.0], radius: 30,  head: [5, 25],  seg: [40, 80] },
+};
+const LAG = 12;       // so weit hinter der Erzeugung gelten Werte als fest (Glättung von Anliegern)
+
+export class TrailLine {
+  constructor(seed) {
+    this.seed = seed;
+    this.zones = [];
+    this.zp = [];           // Werte je Abschnitt: grade, width
+    this.X = [0]; this.Z = [0]; this.Y = [0]; this.H = [0]; this.K = [0]; this.XS = []; this.BK = [];
+    this.raw = 0;           // letzter erzeugter Meter
+    this.fin = -1;          // letzter fester Meter
+    this.features = [];
+    this.featZone = -1;     // Hindernisse bis zu diesem Abschnitt gesetzt
+    this.ctl = { target: 0, left: 0, sign: 1, zone: -1, rnd: null };
+    this._zonesTo(1);
+  }
+
+  _zonesTo(n) {
+    if (this.zones.length >= n) return;
+    this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
+    for (let i = this.zp.length; i < this.zones.length; i++) {
+      const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
+      this.zp.push({ grade: K.grade[0] + r() * (K.grade[1] - K.grade[0]), width: K.width[0] + r() * (K.width[1] - K.width[0]) });
+    }
+  }
+  _zoneIdx(s) {
+    while (this.zones[this.zones.length - 1].s1 <= s) this._zonesTo(this.zones.length + 1);
+    let lo = 0, hi = this.zones.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (this.zones[m].s1 <= s) lo = m + 1; else hi = m; }
+    return lo;
+  }
+  zoneAt(s) { return this.zones[this._zoneIdx(Math.max(0, s))]; }
+
+  /** Gefälle mit weichem Übergang über ±10 m an Abschnittsgrenzen, Breite über ±5 m. */
+  _blend(s, key, w) {
+    const i = this._zoneIdx(s), z = this.zones[i], v = this.zp[i][key];
+    if (i > 0 && s < z.s0 + w) return this.zp[i - 1][key] + (v - this.zp[i - 1][key]) * smoothstep(z.s0 - w, z.s0 + w, s);
+    if (s > z.s1 - w) { this._zoneIdx(z.s1 + 1); return v + (this.zp[i + 1][key] - v) * smoothstep(z.s1 - w, z.s1 + w, s); }
+    return v;
+  }
+  gradeAt(s) { return this._blend(s, 'grade', 10); }
+  widthAt(s) { return this._blend(s, 'width', 5); }
+
+  /** Richtungsregler: neue Zielrichtung je Teilstück, Drehrate höchstens 1/Radius. */
+  _stepHeading(s, h, x) {
+    const zi = this._zoneIdx(s), z = this.zones[zi], K = KIND_SPEC[z.kind], c = this.ctl;
+    if (c.zone !== zi) { c.zone = zi; c.rnd = mulberry32(this.seed * 3301 + zi * 104729 + 7); c.left = 0; }
+    const r = c.rnd;
+    if (c.left <= 0) {
+      c.left = K.seg[0] + r() * (K.seg[1] - K.seg[0]);
+      if (K.zigzag) c.sign = h > 0 ? -1 : 1;
+      else {
+        c.sign = r() < 0.75 ? -c.sign : c.sign;
+        if (x > 60) c.sign = -1; else if (x < -60) c.sign = 1;
+      }
+      c.target = c.sign * (K.head[0] + r() * (K.head[1] - K.head[0])) * DEG;
+    }
+    c.left -= 1;
+    const rate = clamp((c.target - h) * 0.5, -1 / K.radius, 1 / K.radius);
+    return h + rate;
+  }
+
+  _generate(n) {
+    for (let k = 0; k < n; k++) {
+      const s = this.raw, h0 = this.H[s];
+      const h1 = this._stepHeading(s, h0, this.X[s]);
+      const hm = (h0 + h1) / 2;
+      this.X.push(this.X[s] + Math.sin(hm));
+      this.Z.push(this.Z[s] - Math.cos(hm));
+      this.Y.push(this.Y[s] - this.gradeAt(s + 0.5));
+      this.H.push(h1);
+      this.raw = s + 1;
+    }
+    // Krümmung und Anlieger festschreiben, bis LAG Meter hinter der Erzeugung
+    const upto = this.raw - LAG;
+    for (let s = this.fin + 1; s <= upto; s++) {
+      const a = this.H[Math.max(0, s - 1)], b = this.H[s + 1];
+      this.K[s] = (b - a) / (s === 0 ? 1 : 2);
+      let sum = 0;
+      for (let j = -4; j <= 4; j++) sum += this._bankRaw(Math.max(0, s + j));
+      const bk = clamp(sum / 9, -35 * DEG, 35 * DEG);
+      this.BK[s] = Math.abs(bk);
+      this.XS[s] = -Math.tan(bk);
+      this.fin = s;
+    }
+  }
+  /** Ungeglättete Querneigung mit Vorzeichen der Kurve (rechts positiv). */
+  _bankRaw(s) {
+    const z = this.zoneAt(s), K = KIND_SPEC[z.kind];
+    if (!K.berm) return 0;
+    const kap = (this.H[s + 1] - this.H[Math.max(0, s - 1)]) / (s === 0 ? 1 : 2);
+    const v = z.kind === 'kehren' ? 4 : clamp(vEq(this.gradeAt(s)), 5, 9);
+    const b = Math.min(Math.atan((v * v * Math.abs(kap)) / 9.81), 35 * DEG) * smoothstep(0.03, 0.05, Math.abs(kap));
+    return Math.sign(kap) * b;
+  }
+
+  /** Erzeugt Linie und Hindernisse mindestens bis sMax (und bis zum Ende des Abschnitts dort). */
+  ensure(sMax) {
+    const zi = this._zoneIdx(Math.max(0, sMax));
+    const need = this.zones[zi].s1 + 2;
+    while (this.fin < need) this._generate(64);
+    while (this.featZone < zi) {
+      const i = ++this.featZone;
+      this.features.push(...placeFeatures(this, this.zones[i]));
+    }
+  }
+
+  /** Abtastwert bei s (linear zwischen den Metern). */
+  at(s) {
+    if (s < 0) s = 0;
+    if (s > this.fin - 1) this.ensure(s + 1);
+    const i = Math.floor(s), t = s - i, j = i + 1;
+    const L = (A) => A[i] + (A[j] - A[i]) * t;
+    const xs = L(this.XS);
+    return {
+      s, x: L(this.X), z: L(this.Z), y: L(this.Y), heading: L(this.H), width: this.widthAt(s),
+      bank: Math.atan(Math.abs(xs)), xs, zone: this.zoneAt(s),
+    };
+  }
+
+  /** Strecke s, bei der die Linie die Höhe z erreicht (z fällt streng). */
+  sAtZ(z) {
+    if (z >= 0) return 0;
+    while (this.Z[this.fin] > z) this.ensure(this.fin + 200);
+    let lo = 0, hi = this.fin;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.Z[m] > z) lo = m; else hi = m; }
+    return lo + (this.Z[lo] - z) / (this.Z[lo] - this.Z[hi]);
+  }
+
+  /** Nächster Punkt der Mittellinie: s und seitlicher Abstand u (rechts positiv). Sucht im Umkreis von 15 m. */
+  nearest(x, z) {
+    const R = 15;
+    const sA = Math.floor(this.sAtZ(z + R)), sB = Math.ceil(this.sAtZ(z - R));
+    let best = -1, bd = Infinity;
+    for (let i = sA; i <= sB; i++) {
+      const dx = this.X[i] - x, dz = this.Z[i] - z, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = i; }
+    }
+    // Feinsuche auf den beiden Nachbarstücken
+    let bs = best, bdd = Infinity;
+    for (const i of [best - 1, best]) {
+      if (i < 0) continue;
+      const ax = this.X[i], az = this.Z[i], ex = this.X[i + 1] - ax, ez = this.Z[i + 1] - az;
+      const t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1);
+      const px = ax + ex * t - x, pz = az + ez * t - z, d = px * px + pz * pz;
+      if (d < bdd) { bdd = d; bs = i + t; }
+    }
+    const p = this.at(bs);
+    return { s: bs, u: (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading) };
+  }
+}

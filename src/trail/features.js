@@ -1,0 +1,242 @@
+// Hindernisse auf dem Trail (Entwurf 5.2): Tables, Doubles, Step-downs, Drops, Stufen, Wellen, Wurzeln, Steine,
+// Felsplatten und Holzstege. Jede harte Stelle bekommt eine flache Umfahrung daneben.
+// Höhen sind relativ zur Grundlinie des Trails; x = s - sLip (waagrechte Strecke ab der Absprungkante).
+import { mulberry32, clamp, smoothstep } from '../mathutil.js';
+import { faceRel, faceLength } from '../jumps.js';
+import { BIKE } from '../bike/physics.js';
+
+const G = 9.81, DEG = Math.PI / 180;
+
+/** Tempo, bei dem sich ein rollendes Rad auf diesem Gefälle einpendelt (gleiche Verluste wie physics.js). */
+export function vEq(grade) {
+  const th = Math.atan(grade);
+  const a = G * (Math.sin(th) - BIKE.crr * Math.cos(th));
+  if (a <= 0) return 2;
+  const A = BIKE.cda / BIKE.mass, Bk = BIKE.trailLoss;
+  return (-Bk + Math.sqrt(Bk * Bk + 4 * A * a)) / (2 * A);
+}
+
+// ---------------------------------------------------------------- Profile entlang der Hauptlinie
+function jumpProfile(f, x) {
+  const P = f.p;
+  if (x < -P.Lr) return 0;
+  if (x <= 0) return P.h * Math.pow((x + P.Lr) / P.Lr, P.pw);
+  if (x < P.T) return f.type === 'table' ? P.h : 0;
+  return faceRel(x - P.T, P.hl, P.D, P.Lk, P.Lt);
+}
+function dropProfile(f, x) {
+  const P = f.p;
+  if (x <= 0) return 0;
+  const ramp = (f.height - P.hv) / P.D;
+  if (x < ramp) return -P.hv - P.D * x;
+  return Math.min(0, -f.height + P.rate * (x - ramp));
+}
+function deckHeight(f, x) {
+  const P = f.p;
+  if (x < 0 || x > P.L) return 0;
+  return f.height * Math.min(1, x / P.Lu, (P.L - x) / P.Lu);
+}
+function slabProfile(f, x) {
+  const P = f.p;
+  let a = 0;
+  for (const l of P.ledges) { if (x < l.x) return (l.e * (x - a)) / (l.x - a); a = l.x; }
+  return 0;
+}
+function rootsDy(f, x, u) {
+  let m = 0;
+  for (const r of f.p.roots) {
+    const d = (x - r.x - u * r.t) * r.c;
+    const q = 1 - (d * d) / (r.hw * r.hw);
+    if (q > 0) m = Math.max(m, r.h * q);
+  }
+  return m;
+}
+function rocksDy(f, x, u) {
+  let m = 0;
+  for (const r of f.p.rocks) {
+    const dx = x - r.x, du = u - r.u, q = 1 - (dx * dx + du * du) / (r.r * r.r);
+    if (q > 0) m = Math.max(m, r.h * q);
+  }
+  return m;
+}
+const rollerDy = (f, x) => (x < 0 || x > f.p.L ? 0 : f.height * Math.sin((Math.PI * x) / f.p.L) ** 2);
+
+// ---------------------------------------------------------------- Abfrage
+function findFeature(line, s) {
+  const F = line.features;
+  let lo = 0, hi = F.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].s1 < s) lo = m + 1; else hi = m; }
+  return lo < F.length && F[lo].s0 <= s ? F[lo] : null;
+}
+
+/** Seitlicher Anteil der Hauptlinie: 1 im Trail, 0 auf der Umfahrung bzw. 1,5 m neben dem Trail. */
+function mainShare(f, u, w) {
+  const b = f.bypass;
+  if (b && b.side * u > 0) return 1 - smoothstep(w / 2, b.offset - b.width / 2, b.side * u);
+  return 1 - smoothstep(w / 2, w / 2 + 1.5, Math.abs(u));
+}
+
+/** Höhe des Hindernisses über der Trail-Grundfläche an (s, u), Bodenart und Oberkante eines Holzstegs. */
+export function featureDy(line, s, u) {
+  line.ensure(s);
+  const f = findFeature(line, s);
+  if (!f) return { dy: 0, surface: 'erde', deck: null };
+  const w = line.widthAt(s), inMain = Math.abs(u) <= w / 2 + 0.3, x = s - (f.sLip ?? f.s0);
+  switch (f.type) {
+    case 'table': case 'double': case 'stepdown': return { dy: jumpProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
+    case 'drop': case 'step': return { dy: dropProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
+    case 'roller': return { dy: rollerDy(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
+    case 'slab': return { dy: slabProfile(f, x) * mainShare(f, u, w), surface: inMain ? 'fels' : 'erde', deck: null };
+    case 'roots': return { dy: inMain ? rootsDy(f, x, u) : 0, surface: inMain ? 'wurzel' : 'erde', deck: null };
+    case 'rocks': return { dy: inMain ? rocksDy(f, x, u) : 0, surface: 'erde', deck: null };
+    case 'deck': {
+      const h = deckHeight(f, x), on = h > 0 && Math.abs(u) <= w / 2 && !(f.bypass && f.bypass.side * u > w / 2);
+      return { dy: 0, surface: on ? 'holz' : 'erde', deck: on ? h : null };
+    }
+  }
+  return { dy: 0, surface: 'erde', deck: null };
+}
+
+/** Aktive Umfahrung bei s: Seite, Versatz der Mitte (m, weich ein- und ausgefädelt über 8 m), Breite. */
+export function bypassAt(line, s) {
+  const f = findFeature(line, s - 12) || findFeature(line, s) || findFeature(line, s + 12);
+  if (!f || !f.bypass) return null;
+  const b = f.bypass, k = smoothstep(b.s0 - 8, b.s0, s) * (1 - smoothstep(b.s1, b.s1 + 8, s));
+  return k > 0 ? { side: b.side, center: b.side * b.offset * k, width: b.width, k } : null;
+}
+
+// ---------------------------------------------------------------- Entwurf einzelner Hindernisse
+/** Flugbahn gegen ein Profil über einer Grundlinie mit Gefälle g; gibt die Aufsetzstelle x zurück. */
+function flight(prof, v, slope0, g, y0) {
+  const ang = Math.atan(slope0);
+  let vx = v * Math.cos(ang), vy = v * Math.sin(ang), x = 0, y = y0 + 0.02;
+  for (let t = 0; t < 4; t += 0.002) {
+    x += vx * 0.002; vy -= G * 0.002; y += vy * 0.002;
+    if (x > 0.2 && y <= -g * x + prof(x)) return x;
+  }
+  return null;
+}
+
+export function designJump(type, sLip, g, rnd, diff) {
+  const vE = vEq(g);
+  let h = type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
+  const phi = (24 + rnd() * 6) * DEG;
+  for (; h >= 0.4; h -= 0.1) {
+    const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
+    const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
+    const v = Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr)));
+    const hl = type === 'stepdown' ? Math.max(0.4, h - 0.5 - rnd() * 0.3) : h;
+    const D = 0.5, Lk = 1, Lt = Math.min(3, (1.6 * hl) / D);
+    const fl = faceLength({ Lk, hk: hl, D, Lt });
+    let best = null;
+    for (let T = type === 'table' ? 1.5 : 1.2; T <= 8; T += 0.05) {
+      const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
+      const slope0 = (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
+      const x = flight((xx) => jumpProfile(f, xx), v, slope0, g, h);
+      if (x === null) continue;
+      const frac = (x - T) / fl;
+      if (frac < 0.2 || frac > 0.7) continue;
+      if (!best || Math.abs(frac - 0.4) < Math.abs(best.frac - 0.4)) best = { T, frac, x };
+    }
+    if (!best) continue;
+    const p = { h, Lr, pw, T: best.T, hl, D, Lk, Lt };
+    return {
+      type, s0: sLip - Lr - 0.5, s1: sLip + best.T + fl + 0.5, sLip,
+      sLand0: sLip + best.T - (type === 'table' ? 1 : 0), sLand1: sLip + best.T + fl + 1, vDesign: v, height: h, p,
+    };
+  }
+  return null;
+}
+
+function designDrop(type, sLip, g, h) {
+  const v = vEq(g), hv = type === 'step' ? h : h * 0.6, D = 0.4, rate = 0.5 * g;
+  const f = { type, height: h, p: { hv, D, rate } };
+  const ramp = (h - hv) / D, len = ramp + h / rate;
+  const slope0 = -g;
+  const xs = [0.6, 1, 1.3].map((k) => flight((xx) => dropProfile(f, xx), v * k, slope0, g, 0));
+  return {
+    type, s0: sLip - 3, s1: sLip + len, sLip, sLand0: sLip + Math.max(0.3, (xs[0] ?? 0.5) - 0.5),
+    sLand1: sLip + (xs[2] ?? len) + 1, vDesign: v, height: h, p: f.p,
+  };
+}
+
+// ---------------------------------------------------------------- Setzen je Abschnitt
+const STRAIGHT = { table: 1 / 40, double: 1 / 40, stepdown: 1 / 40, drop: 1 / 30, step: 1 / 15, deck: 1 / 25 };
+
+function pickType(kind, diff, rnd) {
+  const r = rnd();
+  switch (kind) {
+    case 'flow': return r < 0.65 ? 'roller' : 'table';
+    case 'sprung': return diff === 'schwarz' ? (r < 0.4 ? 'table' : r < 0.75 ? 'double' : 'stepdown') : 'table';
+    case 'wald': return diff === 'schwarz' && r < 0.3 ? 'step' : r < 0.65 ? 'roots' : 'rocks';
+    case 'drop': return 'drop';
+    case 'holz': return 'deck';
+    case 'platten': return diff === 'schwarz' && r < 0.35 ? 'step' : 'slab';
+    case 'alm': return 'roller';
+    default: return null;
+  }
+}
+
+function build(type, s, line, zone, rnd) {
+  const g = (line.at(s - 5).y - line.at(s + 5).y) / 10, w = line.widthAt(s), diff = zone.diff;
+  switch (type) {
+    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff);
+    case 'drop': return designDrop('drop', s + 3, g, diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5);
+    case 'step': return designDrop('step', s + 3, g, 0.3 + rnd() * 0.2);
+    case 'roller': { const A = 0.25 + rnd() * 0.25, L = 6 + rnd() * 6; return { type, s0: s, s1: s + L, height: A, p: { L } }; }
+    case 'deck': {
+      const h = diff === 'blau' ? 0.3 + rnd() * 0.3 : diff === 'rot' ? 0.5 + rnd() * 0.5 : 0.9 + rnd() * 0.6;
+      const Lu = h / 0.3, L = 2 * Lu + 8 + rnd() * 14;
+      return { type, s0: s, s1: s + L, height: h, p: { L, Lu } };
+    }
+    case 'roots': {
+      const L = 8 + rnd() * 7, roots = [];
+      for (let x = 0.5; x < L - 0.5; x += 0.4 + rnd() * 0.9) {
+        const a = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 40) * DEG;
+        roots.push({ x, t: Math.tan(a), c: Math.cos(a), h: 0.05 + rnd() * 0.07, hw: 0.07 + rnd() * 0.04 });
+      }
+      return { type, s0: s, s1: s + L, height: Math.max(...roots.map((r) => r.h)), p: { roots } };
+    }
+    case 'rocks': {
+      const L = 6 + rnd() * 6, rocks = [];
+      for (let k = 0; k < L * 0.8; k++) rocks.push({ x: 0.5 + rnd() * (L - 1), u: (rnd() * 2 - 1) * w * 0.45, r: 0.2 + rnd() * 0.15, h: 0.1 + rnd() * 0.1 });
+      return { type, s0: s, s1: s + L, height: Math.max(...rocks.map((r) => r.h)), p: { rocks } };
+    }
+    case 'slab': {
+      const L = 10 + rnd() * 10, ledges = [];
+      for (let x = 3 + rnd() * 2; x < L - 1; x += 3 + rnd() * 3) ledges.push({ x, e: 0.15 + rnd() * 0.15 });
+      return { type, s0: s, s1: s + L, height: Math.max(...ledges.map((l) => l.e)), p: { ledges } };
+    }
+  }
+  return null;
+}
+
+/** Setzt die Hindernisse eines Abschnitts (deterministisch aus Startwert und Abschnittsnummer). */
+export function placeFeatures(line, zone) {
+  const rnd = mulberry32(line.seed * 6151 + zone.i * 92821 + 3);
+  const out = [];
+  let cur = zone.s0 + 15 + rnd() * 8, tries = 0;
+  while (cur < zone.s1 - 25 && tries < 200) {
+    tries++;
+    const type = pickType(zone.kind, zone.diff, rnd);
+    if (!type) break;
+    const f = build(type, cur, line, zone, rnd);
+    if (!f || f.s0 < zone.s0 + 15) { cur += 3; continue; }
+    if (f.s1 > zone.s1 - 15) break;
+    const lim = STRAIGHT[type];
+    if (lim) {
+      let ok = true;
+      for (let s = Math.floor(f.s0 - 8); s <= f.s1 + 2 && ok; s++) if (Math.abs(line.K[s]) > lim) ok = false;
+      if (!ok) { cur += 3; continue; }
+    }
+    const w = line.widthAt(f.sLip ?? f.s0);
+    const hard = (type === 'drop' && f.height > 0.5) || type === 'double' || type === 'stepdown'
+      || (type === 'step' && f.height > 0.3) || (type === 'deck' && f.height > 1.0);
+    const bw = 1.2;
+    f.bypass = hard ? { side: rnd() < 0.5 ? -1 : 1, offset: w / 2 + 1.8 + bw / 2, width: bw, s0: f.s0 - 4, s1: f.s1 + 4 } : null;
+    f.surface = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[type] || 'erde';
+    out.push(f);
+    cur = f.s1 + 10 + rnd() * (zone.kind === 'sprung' ? 4 : 15);
+  }
+  return out;
+}
