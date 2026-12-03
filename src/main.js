@@ -11,6 +11,9 @@ import * as C from './course.js';
 import { World, loadModels, SUN_DIR } from './world.js';
 import { SnowTracks, snowUniforms } from './snow.js';
 import { SkiPhysics } from './physics.js';
+import { BikePhysics, BRAKE_KEYS } from './bike/physics.js';
+import { DebugBike } from './bike/debugbike.js';
+import { BikeHud } from './bike/debughud.js';
 import { Skier, BUTTER_TH } from './skier.js';
 import { Ghost } from './ghost.js';
 import { Spray, DiamondDust, SnowFall } from './particles.js';
@@ -172,7 +175,42 @@ const fxaa = new FXAAPass();
 composer.addPass(fxaa);
 
 let world, skier, tracks, spray, dust, patch, blob, snowfall;
-const phys = new SkiPhysics();
+// Phase 1: Ski und Rad nebeneinander, Taste N schaltet um (nur während der Entwicklung)
+const physSki = new SkiPhysics(), physBike = new BikePhysics();
+let RAD = (() => { try { return localStorage.getItem('talsturm_dev_rad') !== '0'; } catch { return true; } })();
+let phys = RAD ? physBike : physSki;
+let dbBike = null, bikeHud = null;
+const bikeInp = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false };
+const bikeZero = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false };
+const rk = {};   // gedrückte Tasten nach Code (für die Rad-Belegung)
+window.addEventListener('keydown', (e) => { rk[e.code] = true; });
+window.addEventListener('keyup', (e) => { rk[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in rk) rk[k] = false; });
+function setRad(on) {
+  const d = -phys.pos.z, x = phys.pos.x;
+  RAD = on;
+  try { localStorage.setItem('talsturm_dev_rad', on ? '1' : '0'); } catch {}
+  phys = RAD ? physBike : physSki;
+  phys.reset(Math.max(C.cfg.endless ? 0 : C.START_D, d), x);
+  rew.buf.length = 0;
+  if (bikeHud) bikeHud.setVisible(RAD);
+  syncHint();
+  showMsg(RAD ? 'Rad' : 'Ski', 'good');
+}
+const HINT_SKI = document.getElementById('hint').innerHTML;
+const HINT_RAD = '<span><kbd>A</kbd><kbd>D</kbd>lenken</span><span><kbd>W</kbd><kbd>S</kbd>Gewicht</span><span><kbd>↑</kbd>treten</span><span><kbd>↓</kbd>bremsen</span><span><kbd>←</kbd><kbd>→</kbd>hinten, vorn</span><span><kbd>Leer</kbd>Bunny Hop</span><span class="nh"><kbd>N</kbd>Ski oder Rad</span><span class="nh"><kbd>I</kbd>Anzeige</span><span><kbd>Esc</kbd>Menü</span>';
+function syncHint() { document.getElementById('hint').innerHTML = RAD ? HINT_RAD : HINT_SKI; }
+syncHint();
+/** Rad-Belegung (KONZEPT): A/D Schräglage, W/S Gewicht, Pfeil hoch treten, runter beide Bremsen, links hinten, rechts vorn */
+function readBikeInput() {
+  const st = touch.steer !== null && phys.grounded ? touch.steer : (rk.KeyD ? 1 : 0) - (rk.KeyA ? 1 : 0);
+  bikeInp.steer = st;
+  bikeInp.weight = (rk.KeyW ? 1 : 0) - (rk.KeyS ? 1 : 0);
+  bikeInp.pedal = rk.ArrowUp ? 1 : 0;
+  const b = rk.ArrowDown ? BRAKE_KEYS.both : [0, 0];
+  bikeInp.brakeF = Math.max(b[0], rk.ArrowRight ? BRAKE_KEYS.front[0] : 0);
+  bikeInp.brakeR = Math.max(b[1], rk.ArrowLeft ? BRAKE_KEYS.rear[1] : 0);
+}
 const audio = new GameAudio();
 
 // Dynamische Auflösung: startet scharf (bis zur vollen Pixeldichte der Stufe) und regelt nur so weit herunter,
@@ -973,7 +1011,7 @@ function startRun(same) {
   // Start während eines Moduswechsels (die neue Welt lädt noch): nicht die alte Welt starten, sondern nach dem Laden
   if (game.mode === 'menu' && switching) { pendingStart = true; return; }
   const fromMenu = game.mode === 'menu';
-  if (fromMenu && !tut.on && !tutDone()) { startTutorial(); return; }   // allererster Start: zuerst das Tutorial
+  if (fromMenu && !tut.on && !tutDone() && !RAD) { startTutorial(); return; }   // das Ski-Tutorial passt nicht zum Rad   // allererster Start: zuerst das Tutorial
   closeDlg();
   demo.on = false; airKey.space = false;
   audio.start();
@@ -1411,13 +1449,13 @@ function recordRewind(dt) {
   const g = {};
   for (const k of REW_GAME) g[k] = game[k];
   rew.buf.push({
-    phys: snapObj(phys, ['events', 'gs']), trick: snapObj(trick), vis: snapObj(vis), game: g,
+    phys: phys.snap ? phys.snap() : snapObj(phys, ['events', 'gs']), trick: snapObj(trick), vis: snapObj(vis), game: g,
     m: { swYaw, boardEdge, boardLift, timeScale, quietCrash, lastSpecial, special: special && { ...special }, specW: specCam.w, specU: specCam.u, specMode: specCam.mode, specA0: specCam.a0 },
   });
   if (rew.buf.length > REW_MAX) rew.buf.shift();
 }
 function loadRewind(r) {
-  loadObj(phys, r.phys); loadObj(trick, r.trick); loadObj(vis, r.vis);
+  if (phys.load) phys.load(r.phys); else loadObj(phys, r.phys); loadObj(trick, r.trick); loadObj(vis, r.vis);
   for (const k of REW_GAME) game[k] = REW_DOWN.includes(k) ? Math.min(game[k], r.game[k]) : r.game[k];
   const m = r.m;
   swYaw = m.swYaw; boardEdge = m.boardEdge; boardLift = m.boardLift; timeScale = m.timeScale; quietCrash = m.quietCrash; lastSpecial = m.lastSpecial;
@@ -1489,12 +1527,14 @@ window.addEventListener('keydown', (e) => {
     if (game.mode === 'run' && !phys.grounded) airKey[name] = true;
   }
   if (k === 'Enter' && tut.on && tut.i >= TUT.length) { toMenu(true); return; }   // Fahrteil fertig: weiter zum Menü-Rundgang
-  if (game.mode === 'run') { const sd = SPECIALS.find((q) => q.key === k || q.key.replace('Digit', 'Numpad') === k); if (sd) { startSpecial(sd); return; } if (k === 'SpecialRandom') { startSpecial(null); return; } }
+  if (k === 'KeyN' && game.mode !== 'loading') { setRad(!RAD); return; }
+  if (k === 'KeyI' && bikeHud) { bikeHud.setVisible(!bikeHud.visible); return; }
+  if (game.mode === 'run' && !RAD) { const sd = SPECIALS.find((q) => q.key === k || q.key.replace('Digit', 'Numpad') === k); if (sd) { startSpecial(sd); return; } if (k === 'SpecialRandom') { startSpecial(null); return; } }
   if (k === 'Space' || k === 'Enter') {
     if (game.mode === 'menu' || (game.mode === 'finished' && game.finishT > 1.2)) startRun();
     else if (game.mode === 'run' && (phys.grounded || phys.grind)) jumpQueued = true;   // auch von der Rail abspringen
   } else if (k === 'KeyR') { if (game.mode !== 'loading') startRun(); }
-  else if (k === 'KeyE') startSkiTrick();
+  else if (k === 'KeyE' && !RAD) startSkiTrick();
   else if (k === 'KeyF') setCheckpoint();
   else if (k === 'KeyT' || k === 'Backspace') toCheckpoint();
   else if (k === 'Escape') toMenu();
@@ -1986,6 +2026,7 @@ function emitCrash(dt) {
 function handleEvents() {
   for (let i = 0; i < phys.events.length; i++) {
     const e = phys.events[i];
+    if (RAD && bikeHud) bikeHud.event(e);
     if (e.type === 'hit') lastHit = e.what;
     else if (e.type === 'bump') {   // Lawinen-Sicht: an einen Felsen gestoßen und darüber gesprungen
       vis.shake = Math.max(vis.shake, 0.55); vis.compress = 1; audio.land(7); burst(40, 3.5);
@@ -1999,7 +2040,7 @@ function handleEvents() {
       tracks.blob(phys.pos.x, phys.pos.z, 0.55 + e.impact * 0.04, 0.8, 0.7);
       if (game.mode === 'run') {
         if (e.airTime > 0.55) game.bestJump = Math.max(game.bestJump, e.dist);
-        scoreLanding(e);
+        if (!RAD) scoreLanding(e);
       }
     } else if (e.type === 'grindStart') {
       // Rail: quer (Boardslide), Box: gerade (50-50). Seite abwechselnd, damit es lebendig aussieht
@@ -2335,6 +2376,7 @@ function tick(dt, render) {
   inp.tuck += clamp((keys.up ? 1 : 0) - inp.tuck, -5 * dt, 5 * dt);
   inp.brake += clamp((keys.down ? 1 : 0) - inp.brake, -8 * dt, 8 * dt);
 
+  readBikeInput();
   let stepInp = zeroInp;
   if (game.mode === 'run') stepInp = inp;
   else if (game.mode === 'finished') { inp.steer = 0; inp.tuck = 0; inp.brake = 1; stepInp = inp; game.finishT += dt; }
@@ -2362,9 +2404,11 @@ function tick(dt, render) {
     if (!rewinding) acc += dt;
     while (!rewinding && acc >= H) {
       inp.jump = jumpQueued && game.mode === 'run';
+      bikeInp.hop = inp.jump;
       jumpQueued = false;
       if (game.mode === 'menu' && demo.on) phys.step(H, demo.inp);
       else if (game.mode === 'menu' || game.mode === 'countdown') { phys.vel.set(0, 0, 0); phys.step(H, zeroInp); phys.vel.set(0, 0, 0); }
+      else if (RAD) phys.step(H, game.mode === 'run' ? bikeInp : game.mode === 'finished' ? { ...bikeZero, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] } : bikeZero);
       else phys.step(H, stepInp);
       if (game.mode === 'run') { game.time += H; game.topSpeed = Math.max(game.topSpeed, phys.speed); }
       acc -= H;
@@ -2374,12 +2418,18 @@ function tick(dt, render) {
     handleEvents();
     if (!rewinding) {
       updatePoints(dt);
-      updateTricks(dt);
+      if (!RAD) updateTricks(dt);
       if (game.mode === 'run' && game.kind === 'race') checkGates();
     }
     if (game.mode === 'finished' && game.finishT > 1.6) { $('finish').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 
     updateSkier(dt);
+    if (dbBike) {
+      dbBike.root.visible = RAD;
+      skier.root.visible = !RAD;
+      if (RAD) dbBike.update(phys);
+      bikeHud.update(dt, physBike, bikeInp);
+    }
     if (ghost) {
       const gr = ghostRace() && (game.mode === 'run' || game.mode === 'countdown' || game.mode === 'finished');
       if (gr && game.mode === 'run' && !rewinding) ghost.record(game.time, skier, { lean: vis.lean, crouch: vis.crouch, plow: vis.plow, air: vis.air, compress: vis.compress, tuck: vis.tuck, spin: vis.spin, extend: vis.extend, grab: trick.grab });
@@ -2444,6 +2494,10 @@ function ultraUniforms() {
   world = new World(scene, models);
   skier = new Skier(models);
   scene.add(skier.root);
+  dbBike = new DebugBike(physBike.B);
+  scene.add(dbBike.root);
+  bikeHud = new BikeHud();
+  bikeHud.setVisible(RAD);
   ghost = new Ghost(models, scene);
   // Spiegelung nur für Metallteile (Gold-Ski, Krone, Medaille): eine kleine vorberechnete Umgebung
   let envTex;
@@ -2482,7 +2536,7 @@ function ultraUniforms() {
   window.__game = {
     tracks: () => tracks, selectDisc, selectMode, openCup, menuSel, builtSel: () => builtSel, switching: () => switching, tour, tut, TUT, startTutorial, startTour: () => toMenu(true),
     selectCup, setCupId: (id) => { cupId = id; }, ghost: () => ghost, audio,
-    game, phys, inp, keys, airKey, trick, world, skier, camera, renderer, scene, vis, Q, startRun, setKind, toMenu, setCheckpoint, toCheckpoint, chooseQuality, C,
+    game, get phys() { return phys; }, physBike, physSki, setRad, bikeInp, rk, dbBike: () => dbBike, bikeHud: () => bikeHud, inp, keys, airKey, trick, world, skier, camera, renderer, scene, vis, Q, startRun, setKind, toMenu, setCheckpoint, toCheckpoint, chooseQuality, C,
     tp: (d, lane = 0, speed = 0) => { const L = C.mapSlice(d, d + 1, 1).rows[0].lanes[lane]; teleport(L.x, -d); const x0 = C.centerX(d + 6) - C.centerX(d); phys.heading = Math.atan2(x0, 6); phys.vel.set(Math.sin(phys.heading) * speed, 0, -Math.cos(phys.heading) * speed); if (game.mode === 'menu') { game.mode = 'run'; } },
     // Testhilfe: freie Kamera für Standbilder (Position, Blickpunkt), rendert genau ein Bild
     shot: (px, py, pz, lx, ly, lz, fov = 55) => { camera.position.set(px, py, pz); camera.fov = fov; camera.near = 0.3; camera.updateProjectionMatrix(); camera.lookAt(lx, ly, lz); world.sky.position.copy(camera.position); if (Q.ultra) ultraUniforms(); composer.render(); },

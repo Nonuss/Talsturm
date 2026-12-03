@@ -526,9 +526,9 @@ export class BikePhysics {
     const rel = (this.pitch - Math.asin(clamp(tt.y, -1, 1))) / DEG;   // Rahmen gegen Boden, negativ = Nase unten
     this.pitchRel = rel;
     const [wf, wr] = this.w;
-    if (rel < -38) {
-      const why = this.landT < 0.6 ? 'Über den Lenker: Landung auf dem Vorderrad'
-        : this.frontBrakeT > 0.15 ? 'Über den Lenker: zu stark vorn gebremst'
+    if (rel < -38 && wf.contact) {   // nur mit Vorderrad am Boden; in der Luft über einem Steilhang ist Nase unten normal
+      const why = this.frontBrakeT > 0.15 ? 'Über den Lenker: zu stark vorn gebremst'
+        : this.landT < 0.6 ? 'Über den Lenker: Landung auf dem Vorderrad'
         : 'Über den Lenker: Vorderrad hängen geblieben';
       this.crash(why); return;
     }
@@ -562,6 +562,31 @@ export class BikePhysics {
     for (const W of this.w) { W.contact = false; W.N = 0; W.Fx = 0; W.Fy = 0; W.util = 0; W.utilS = 0; }
     this.aLat = 0; this.skid = 0;
     if (this.crashed <= 0) this.events.push({ type: 'respawn' });
+  }
+
+  /** Zustand für das Zurückspulen (tiefe Kopie, Räder eingeschlossen). */
+  snap() {
+    const r = {};
+    for (const k in this) {
+      const v = this[k];
+      if (k === 'events' || k === 'gs' || k === 'T' || k === 'B' || typeof v === 'function') continue;
+      if (v && v.isVector3) r[k] = v.clone();
+      else if (k === 'w') r.w = v.map((W) => ({ ...W }));
+      else if (Array.isArray(v)) r[k] = v.slice();
+      else if (v && typeof v === 'object') r[k] = { ...v };
+      else r[k] = v;
+    }
+    return r;
+  }
+  load(r) {
+    for (const k in r) {
+      const v = r[k];
+      if (v && v.isVector3) this[k].copy(v);
+      else if (k === 'w') v.forEach((W, i) => Object.assign(this.w[i], W));
+      else if (Array.isArray(v)) this[k] = v.slice();
+      else if (v && typeof v === 'object') this[k] = { ...v };
+      else this[k] = v;
+    }
   }
 
   crash(why = 'Sturz') {
