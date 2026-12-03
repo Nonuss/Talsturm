@@ -1,0 +1,3802 @@
+[
+ {
+  "seed": 8,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 144.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 401,
+    "impact": 12,
+    "air": 2.39,
+    "dist": 47.2,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 448,
+    "impact": 6.3,
+    "air": 0.73,
+    "dist": 15.7,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 662,
+    "impact": 12,
+    "air": 2.38,
+    "dist": 47.1,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 713,
+    "impact": 6.3,
+    "air": 0.74,
+    "dist": 15.9,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1173,
+    "impact": 11.6,
+    "air": 2.26,
+    "dist": 44.5,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1211,
+    "impact": 5.8,
+    "air": 0.68,
+    "dist": 14.1,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1374,
+    "impact": 9,
+    "air": 1.94,
+    "dist": 38,
+    "feat": "Großer Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1423,
+    "impact": 8.4,
+    "air": 1.02,
+    "dist": 20.6,
+    "feat": "Großer Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1864,
+    "impact": 8,
+    "air": 2.09,
+    "dist": 31.5,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 1919,
+    "impact": 9.4,
+    "air": 1.08,
+    "dist": 22.2,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2200,
+    "impact": 2.2,
+    "air": 0.37,
+    "dist": 7.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2257,
+    "impact": 0,
+    "air": 0.02,
+    "dist": 0.4,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2280,
+    "impact": 6.1,
+    "air": 1.12,
+    "dist": 23,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2447,
+    "impact": 7.1,
+    "air": 1.5,
+    "dist": 28.4,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2483,
+    "impact": 5.2,
+    "air": 0.73,
+    "dist": 14.1,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 29.04485422446116,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 353,
+    "v": 21.8,
+    "vy": 4.6,
+    "x": -2
+   },
+   {
+    "d": 433,
+    "v": 23.1,
+    "vy": -7.1,
+    "x": -6
+   },
+   {
+    "d": 615,
+    "v": 21.8,
+    "vy": 4.6,
+    "x": -8
+   },
+   {
+    "d": 697,
+    "v": 23.1,
+    "vy": -7,
+    "x": -5
+   },
+   {
+    "d": 1128,
+    "v": 21.6,
+    "vy": 4.5,
+    "x": 8
+   },
+   {
+    "d": 1197,
+    "v": 22.2,
+    "vy": -6.3,
+    "x": 10
+   },
+   {
+    "d": 1336,
+    "v": 21.2,
+    "vy": 4.4,
+    "x": 9
+   },
+   {
+    "d": 1402,
+    "v": 21.9,
+    "vy": -6.2,
+    "x": 7
+   },
+   {
+    "d": 1832,
+    "v": 16.1,
+    "vy": 2.7,
+    "x": 1
+   },
+   {
+    "d": 1897,
+    "v": 24.7,
+    "vy": -12.4,
+    "x": 1
+   },
+   {
+    "d": 2192,
+    "v": 21.3,
+    "vy": -3.3,
+    "x": 1
+   },
+   {
+    "d": 2256,
+    "v": 21.2,
+    "vy": 0.3,
+    "x": 1
+   },
+   {
+    "d": 2257,
+    "v": 21.2,
+    "vy": 0.1,
+    "x": 1
+   },
+   {
+    "d": 2419,
+    "v": 20,
+    "vy": 3.1,
+    "x": -2
+   },
+   {
+    "d": 2469,
+    "v": 20.4,
+    "vy": -5.4,
+    "x": -2
+   },
+   {
+    "d": 2971,
+    "v": 20.6,
+    "vy": 4.3,
+    "x": -9
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1832 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 6: Big Air bei 3724 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 41,
+  "skipped": 7,
+  "zones": "S220 J692 J695 B475 S746 J645 B421 S761"
+ },
+ {
+  "seed": 8,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 114.7,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 430,
+    "impact": 14.4,
+    "air": 3,
+    "dist": 77,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 453,
+    "impact": 7.6,
+    "air": 0.77,
+    "dist": 20.4,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 691,
+    "impact": 14.4,
+    "air": 3,
+    "dist": 76.9,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 718,
+    "impact": 7.6,
+    "air": 0.77,
+    "dist": 20.5,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1205,
+    "impact": 10,
+    "air": 2.98,
+    "dist": 76.5,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1407,
+    "impact": 3.9,
+    "air": 2.76,
+    "dist": 71.2,
+    "feat": "Großer Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1918,
+    "impact": 16.3,
+    "air": 3.83,
+    "dist": 85.6,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2285,
+    "impact": 5.2,
+    "air": 0.98,
+    "dist": 27.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2484,
+    "impact": 9.9,
+    "air": 2.47,
+    "dist": 64.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 35.003052031924454,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 354,
+    "v": 28.3,
+    "vy": 6,
+    "x": -2
+   },
+   {
+    "d": 432,
+    "v": 28.4,
+    "vy": -8.4,
+    "x": -11
+   },
+   {
+    "d": 615,
+    "v": 28.3,
+    "vy": 6.1,
+    "x": -8
+   },
+   {
+    "d": 697,
+    "v": 28.5,
+    "vy": -8.3,
+    "x": -4
+   },
+   {
+    "d": 1128,
+    "v": 28.3,
+    "vy": 6.1,
+    "x": 10
+   },
+   {
+    "d": 1336,
+    "v": 28.3,
+    "vy": 6.1,
+    "x": 9
+   },
+   {
+    "d": 1833,
+    "v": 24.9,
+    "vy": 4.5,
+    "x": 2
+   },
+   {
+    "d": 2257,
+    "v": 28.8,
+    "vy": -2,
+    "x": 1
+   },
+   {
+    "d": 2419,
+    "v": 28.2,
+    "vy": 4.8,
+    "x": -2
+   },
+   {
+    "d": 2971,
+    "v": 28.3,
+    "vy": 6,
+    "x": -10
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1832 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 6: Big Air bei 3724 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 41,
+  "skipped": 7,
+  "zones": "S220 J692 J695 B475 S746 J645 B421 S761"
+ },
+ {
+  "seed": 8,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 123.4,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 555,
+    "impact": 7.8,
+    "air": 1.93,
+    "dist": 50.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 596,
+    "impact": 6.1,
+    "air": 0.69,
+    "dist": 17.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 721,
+    "impact": 1.5,
+    "air": 0.31,
+    "dist": 8.3,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 1286,
+    "impact": 9.8,
+    "air": 2.12,
+    "dist": 54.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1313,
+    "impact": 7.1,
+    "air": 0.72,
+    "dist": 18.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1859,
+    "impact": 5.8,
+    "air": 2.17,
+    "dist": 48.9,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2265,
+    "impact": 4.6,
+    "air": 1.95,
+    "dist": 49.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2525,
+    "impact": 4.8,
+    "air": 1.98,
+    "dist": 50.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2977,
+    "impact": 3.2,
+    "air": 0.46,
+    "dist": 12.2,
+    "feat": "Step-down XL",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 29.13411184028032,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 505,
+    "v": 27.3,
+    "vy": 2,
+    "x": 50
+   },
+   {
+    "d": 578,
+    "v": 28,
+    "vy": -8.4,
+    "x": 44
+   },
+   {
+    "d": 713,
+    "v": 28,
+    "vy": -6.3,
+    "x": 52
+   },
+   {
+    "d": 1232,
+    "v": 27.2,
+    "vy": 3.7,
+    "x": -58
+   },
+   {
+    "d": 1295,
+    "v": 27.5,
+    "vy": -7.5,
+    "x": -56
+   },
+   {
+    "d": 1810,
+    "v": 23.7,
+    "vy": 2,
+    "x": 41
+   },
+   {
+    "d": 2215,
+    "v": 26.9,
+    "vy": 3.3,
+    "x": 43
+   },
+   {
+    "d": 2474,
+    "v": 27.1,
+    "vy": 3.3,
+    "x": 36
+   },
+   {
+    "d": 2958,
+    "v": 27.6,
+    "vy": -6.1,
+    "x": 55
+   }
+  ],
+  "grinds": [
+   {
+    "d": 2965,
+    "dist": 7.3,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1832 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 6: Big Air bei 3724 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 41,
+  "skipped": 7,
+  "zones": "S220 J692 J695 B475 S746 J645 B421 S761"
+ },
+ {
+  "seed": 15,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 156.3,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 453,
+    "impact": 10.4,
+    "air": 2.26,
+    "dist": 43.8,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 498,
+    "impact": 8.4,
+    "air": 1.04,
+    "dist": 21.1,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 648,
+    "impact": 9.8,
+    "air": 2.12,
+    "dist": 40.4,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 703,
+    "impact": 10.2,
+    "air": 1.21,
+    "dist": 24.2,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1400,
+    "impact": 6.3,
+    "air": 1.72,
+    "dist": 21.6,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 1470,
+    "impact": 10.8,
+    "air": 1.26,
+    "dist": 25,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 1776,
+    "impact": 3.6,
+    "air": 0.65,
+    "dist": 12.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1845,
+    "impact": 3.5,
+    "air": 0.44,
+    "dist": 8.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1895,
+    "impact": 4.4,
+    "air": 0.53,
+    "dist": 10.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1945,
+    "impact": 3.1,
+    "air": 0.42,
+    "dist": 8.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2027,
+    "impact": 3.4,
+    "air": 0.59,
+    "dist": 11.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2277,
+    "impact": 7.3,
+    "air": 1.7,
+    "dist": 30.8,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 2359,
+    "impact": 7,
+    "air": 1.69,
+    "dist": 30.5,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 2924,
+    "impact": 5.3,
+    "air": 1.51,
+    "dist": 17.6,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2992,
+    "impact": 10.7,
+    "air": 1.23,
+    "dist": 23.8,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 29.4795807859566,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 410,
+    "v": 21.5,
+    "vy": 5.8,
+    "x": -5
+   },
+   {
+    "d": 477,
+    "v": 22,
+    "vy": -6.4,
+    "x": -6
+   },
+   {
+    "d": 607,
+    "v": 20.9,
+    "vy": 5.2,
+    "x": -5
+   },
+   {
+    "d": 679,
+    "v": 21.8,
+    "vy": -6.3,
+    "x": -3
+   },
+   {
+    "d": 1378,
+    "v": 13.3,
+    "vy": 2.5,
+    "x": 0
+   },
+   {
+    "d": 1445,
+    "v": 24.2,
+    "vy": -12.1,
+    "x": 0
+   },
+   {
+    "d": 1763,
+    "v": 20.1,
+    "vy": -1.8,
+    "x": 1
+   },
+   {
+    "d": 1822,
+    "v": 20.4,
+    "vy": -4,
+    "x": 0
+   },
+   {
+    "d": 1873,
+    "v": 19.9,
+    "vy": -3.8,
+    "x": 0
+   },
+   {
+    "d": 1928,
+    "v": 20.1,
+    "vy": -3.7,
+    "x": 0
+   },
+   {
+    "d": 2015,
+    "v": 20.1,
+    "vy": -1.8,
+    "x": -1
+   },
+   {
+    "d": 2246,
+    "v": 19.2,
+    "vy": 2.9,
+    "x": -1
+   },
+   {
+    "d": 2329,
+    "v": 19.1,
+    "vy": 2.9,
+    "x": -1
+   },
+   {
+    "d": 2906,
+    "v": 12.2,
+    "vy": 2.3,
+    "x": 1
+   },
+   {
+    "d": 2968,
+    "v": 23.4,
+    "vy": -11.8,
+    "x": 1
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1836,
+    "dist": 14.4,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1885,
+    "dist": 12,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1937,
+    "dist": 8.7,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 2: Mega Air bei 1378 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 2: Kicker (Seitenlinie) bei 1517 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2906 m landet bei Höchsttempo hart (20.2 m/s)"
+  ],
+  "features": 56,
+  "skipped": 2,
+  "zones": "S220 J742 M692 R812 M666 J627 R622"
+ },
+ {
+  "seed": 15,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 121,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 492,
+    "impact": 10.9,
+    "air": 3.31,
+    "dist": 82.7,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 679,
+    "impact": 11.7,
+    "air": 2.84,
+    "dist": 71.3,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 708,
+    "impact": 11.6,
+    "air": 1.12,
+    "dist": 29,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1444,
+    "impact": 11.8,
+    "air": 3.23,
+    "dist": 66.1,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 1473,
+    "impact": 10.8,
+    "air": 1.17,
+    "dist": 27.8,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 1850,
+    "impact": 5.5,
+    "air": 1.04,
+    "dist": 28.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1873,
+    "impact": 0,
+    "air": 0.02,
+    "dist": 0.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1906,
+    "impact": 6.5,
+    "air": 1.22,
+    "dist": 32.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2024,
+    "impact": 2,
+    "air": 0.33,
+    "dist": 9.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2303,
+    "impact": 11.9,
+    "air": 2.25,
+    "dist": 57.4,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 2381,
+    "impact": 11.5,
+    "air": 2.15,
+    "dist": 52.5,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 2962,
+    "impact": 11.7,
+    "air": 2.94,
+    "dist": 55.9,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2997,
+    "impact": 10.7,
+    "air": 1.25,
+    "dist": 28.7,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 33.26320258714288,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 410,
+    "v": 28.2,
+    "vy": 7.6,
+    "x": -6
+   },
+   {
+    "d": 607,
+    "v": 27.7,
+    "vy": 7,
+    "x": -4
+   },
+   {
+    "d": 679,
+    "v": 28.2,
+    "vy": -8.8,
+    "x": 1
+   },
+   {
+    "d": 1378,
+    "v": 22.3,
+    "vy": 4.8,
+    "x": -1
+   },
+   {
+    "d": 1445,
+    "v": 29.1,
+    "vy": -15.2,
+    "x": -1
+   },
+   {
+    "d": 1821,
+    "v": 27.9,
+    "vy": -1.2,
+    "x": 1
+   },
+   {
+    "d": 1872,
+    "v": 27.8,
+    "vy": -0.1,
+    "x": -1
+   },
+   {
+    "d": 1873,
+    "v": 27.8,
+    "vy": -0.3,
+    "x": -1
+   },
+   {
+    "d": 2015,
+    "v": 27.9,
+    "vy": -4.3,
+    "x": -1
+   },
+   {
+    "d": 2246,
+    "v": 27.3,
+    "vy": 4.4,
+    "x": -2
+   },
+   {
+    "d": 2329,
+    "v": 26,
+    "vy": 4.1,
+    "x": -1
+   },
+   {
+    "d": 2906,
+    "v": 20.6,
+    "vy": 4.4,
+    "x": 2
+   },
+   {
+    "d": 2968,
+    "v": 27.5,
+    "vy": -13.7,
+    "x": 1
+   }
+  ],
+  "issues": [
+   "Zone 2: Mega Air bei 1378 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 2: Kicker (Seitenlinie) bei 1517 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2906 m landet bei Höchsttempo hart (20.2 m/s)"
+  ],
+  "features": 56,
+  "skipped": 2,
+  "zones": "S220 J742 M692 R812 M666 J627 R622"
+ },
+ {
+  "seed": 15,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 128.9,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 401,
+    "impact": 3.2,
+    "air": 0.45,
+    "dist": 11.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 558,
+    "impact": 9.7,
+    "air": 2.14,
+    "dist": 54.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 589,
+    "impact": 7.1,
+    "air": 0.73,
+    "dist": 19,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 1179,
+    "impact": 6.6,
+    "air": 1.53,
+    "dist": 34.1,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1366,
+    "impact": 6.8,
+    "air": 1.54,
+    "dist": 34.1,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1917,
+    "impact": 3.2,
+    "air": 0.44,
+    "dist": 11.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2029,
+    "impact": 5.5,
+    "air": 1.02,
+    "dist": 26.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2106,
+    "impact": 0.6,
+    "air": 0.12,
+    "dist": 3.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2209,
+    "impact": 1.8,
+    "air": 0.32,
+    "dist": 8.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2682,
+    "impact": 7.1,
+    "air": 1.49,
+    "dist": 32.5,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2890,
+    "impact": 5.6,
+    "air": 1.43,
+    "dist": 30.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 29.131437671191197,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 381,
+    "v": 27.9,
+    "vy": -2.9,
+    "x": 51
+   },
+   {
+    "d": 503,
+    "v": 27.2,
+    "vy": 3.5,
+    "x": 46
+   },
+   {
+    "d": 570,
+    "v": 27.8,
+    "vy": -7.8,
+    "x": 43
+   },
+   {
+    "d": 1145,
+    "v": 23.1,
+    "vy": 2.7,
+    "x": -61
+   },
+   {
+    "d": 1332,
+    "v": 23,
+    "vy": 2.8,
+    "x": -59
+   },
+   {
+    "d": 1899,
+    "v": 26.4,
+    "vy": -4.7,
+    "x": 41
+   },
+   {
+    "d": 2002,
+    "v": 26.6,
+    "vy": -1,
+    "x": 40
+   },
+   {
+    "d": 2103,
+    "v": 27.3,
+    "vy": -5,
+    "x": 40
+   },
+   {
+    "d": 2201,
+    "v": 27.7,
+    "vy": -4.2,
+    "x": 40
+   },
+   {
+    "d": 2650,
+    "v": 22.6,
+    "vy": 2.7,
+    "x": -53
+   },
+   {
+    "d": 2859,
+    "v": 22.2,
+    "vy": 2.5,
+    "x": -50
+   }
+  ],
+  "grinds": [
+   {
+    "d": 389,
+    "dist": 9,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1906,
+    "dist": 7.5,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 2: Mega Air bei 1378 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 2: Kicker (Seitenlinie) bei 1517 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2906 m landet bei Höchsttempo hart (20.2 m/s)"
+  ],
+  "features": 56,
+  "skipped": 2,
+  "zones": "S220 J742 M692 R812 M666 J627 R622"
+ },
+ {
+  "seed": 22,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 149.3,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 462,
+    "impact": 9.1,
+    "air": 1.96,
+    "dist": 38.6,
+    "feat": "Großer Tisch",
+    "lane": 0
+   },
+   {
+    "d": 503,
+    "impact": 7.3,
+    "air": 0.99,
+    "dist": 20.1,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 692,
+    "impact": 9.5,
+    "air": 2.05,
+    "dist": 38.8,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 744,
+    "impact": 8.4,
+    "air": 1.16,
+    "dist": 22.9,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 1267,
+    "impact": 3.6,
+    "air": 0.45,
+    "dist": 9.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1349,
+    "impact": 2.3,
+    "air": 0.39,
+    "dist": 8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1998,
+    "impact": 7.5,
+    "air": 1.97,
+    "dist": 28.5,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2056,
+    "impact": 9.4,
+    "air": 1.08,
+    "dist": 22,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2778,
+    "impact": 8,
+    "air": 2.07,
+    "dist": 29.9,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2855,
+    "impact": 10.5,
+    "air": 1.22,
+    "dist": 25.5,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 30.173350668291416,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 423,
+    "v": 21.4,
+    "vy": 4.4,
+    "x": -7
+   },
+   {
+    "d": 483,
+    "v": 21.9,
+    "vy": -6.2,
+    "x": -8
+   },
+   {
+    "d": 653,
+    "v": 20.8,
+    "vy": 5.1,
+    "x": -7
+   },
+   {
+    "d": 721,
+    "v": 21.5,
+    "vy": -6.1,
+    "x": -6
+   },
+   {
+    "d": 1245,
+    "v": 21.3,
+    "vy": -1,
+    "x": 0
+   },
+   {
+    "d": 1341,
+    "v": 21,
+    "vy": -2.9,
+    "x": -1
+   },
+   {
+    "d": 1970,
+    "v": 15.3,
+    "vy": 2.6,
+    "x": 0
+   },
+   {
+    "d": 2034,
+    "v": 24.5,
+    "vy": -12.3,
+    "x": 0
+   },
+   {
+    "d": 2748,
+    "v": 15.4,
+    "vy": 3,
+    "x": -1
+   },
+   {
+    "d": 2830,
+    "v": 25.3,
+    "vy": -12.6,
+    "x": -1
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1258,
+    "dist": 13.7,
+    "kind": "rail",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1970 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Mega Air bei 2748 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2748 m landet bei Höchsttempo hart (22 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2799 m verworfen (keine sichere Landung)",
+   "Zone 4: Kicker (Seitenlinie) bei 2863 m verworfen (keine sichere Landung)"
+  ],
+  "features": 59,
+  "skipped": 1,
+  "zones": "S220 J807 R730 B421 M884 R701 J776"
+ },
+ {
+  "seed": 22,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 116.3,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 500,
+    "impact": 10.1,
+    "air": 2.98,
+    "dist": 76.5,
+    "feat": "Großer Tisch",
+    "lane": 0
+   },
+   {
+    "d": 726,
+    "impact": 4.7,
+    "air": 2.91,
+    "dist": 72.8,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 1271,
+    "impact": 3.7,
+    "air": 0.46,
+    "dist": 12.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2051,
+    "impact": 13.4,
+    "air": 3.73,
+    "dist": 81.4,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2824,
+    "impact": 13.7,
+    "air": 3.47,
+    "dist": 75.3,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2860,
+    "impact": 10.4,
+    "air": 1.24,
+    "dist": 30.7,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 34.433638860162645,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 423,
+    "v": 28.3,
+    "vy": 6,
+    "x": -8
+   },
+   {
+    "d": 653,
+    "v": 27.7,
+    "vy": 7.1,
+    "x": -8
+   },
+   {
+    "d": 1245,
+    "v": 28.8,
+    "vy": -5.5,
+    "x": 0
+   },
+   {
+    "d": 1970,
+    "v": 24.2,
+    "vy": 4.4,
+    "x": -1
+   },
+   {
+    "d": 2749,
+    "v": 24,
+    "vy": 5,
+    "x": -1
+   },
+   {
+    "d": 2830,
+    "v": 30.2,
+    "vy": -14.9,
+    "x": -1
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1258,
+    "dist": 13.9,
+    "kind": "rail",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1970 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Mega Air bei 2748 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2748 m landet bei Höchsttempo hart (22 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2799 m verworfen (keine sichere Landung)",
+   "Zone 4: Kicker (Seitenlinie) bei 2863 m verworfen (keine sichere Landung)"
+  ],
+  "features": 59,
+  "skipped": 1,
+  "zones": "S220 J807 R730 B421 M884 R701 J776"
+ },
+ {
+  "seed": 22,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 121.9,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 558,
+    "impact": 9.5,
+    "air": 2.08,
+    "dist": 53.5,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 583,
+    "impact": 6.4,
+    "air": 0.69,
+    "dist": 17.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 810,
+    "impact": 10.2,
+    "air": 2.22,
+    "dist": 56.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 838,
+    "impact": 7.2,
+    "air": 0.73,
+    "dist": 18.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1237,
+    "impact": 5.5,
+    "air": 1.03,
+    "dist": 27.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1374,
+    "impact": 1.6,
+    "air": 0.3,
+    "dist": 8.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2030,
+    "impact": 11.1,
+    "air": 2.97,
+    "dist": 69.6,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2440,
+    "impact": 4.9,
+    "air": 1.67,
+    "dist": 39,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2596,
+    "impact": 6.9,
+    "air": 1.75,
+    "dist": 41.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 32.11399040573979,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 504,
+    "v": 27.2,
+    "vy": 3.4,
+    "x": 48
+   },
+   {
+    "d": 565,
+    "v": 27.6,
+    "vy": -7.6,
+    "x": 45
+   },
+   {
+    "d": 754,
+    "v": 27.1,
+    "vy": 4.1,
+    "x": 52
+   },
+   {
+    "d": 819,
+    "v": 27.4,
+    "vy": -7.5,
+    "x": 55
+   },
+   {
+    "d": 1209,
+    "v": 27.8,
+    "vy": -1.4,
+    "x": 47
+   },
+   {
+    "d": 1366,
+    "v": 28,
+    "vy": -4.7,
+    "x": 44
+   },
+   {
+    "d": 1960,
+    "v": 25.3,
+    "vy": 2.3,
+    "x": 30
+   },
+   {
+    "d": 2401,
+    "v": 24.3,
+    "vy": 2.9,
+    "x": -47
+   },
+   {
+    "d": 2554,
+    "v": 25.1,
+    "vy": 3,
+    "x": -49
+   }
+  ],
+  "issues": [
+   "Zone 3: Big Air bei 1970 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Mega Air bei 2748 m verworfen (keine sichere Landung)",
+   "Zone 4: Mega Air bei 2748 m landet bei Höchsttempo hart (22 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2799 m verworfen (keine sichere Landung)",
+   "Zone 4: Kicker (Seitenlinie) bei 2863 m verworfen (keine sichere Landung)"
+  ],
+  "features": 59,
+  "skipped": 1,
+  "zones": "S220 J807 R730 B421 M884 R701 J776"
+ },
+ {
+  "seed": 29,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 148.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 425,
+    "impact": 9.6,
+    "air": 2.07,
+    "dist": 38.8,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 479,
+    "impact": 10,
+    "air": 1.2,
+    "dist": 23.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 706,
+    "impact": 9.8,
+    "air": 2.12,
+    "dist": 40.2,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 760,
+    "impact": 8.5,
+    "air": 1.17,
+    "dist": 23.3,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1186,
+    "impact": 6.1,
+    "air": 1.12,
+    "dist": 22.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1257,
+    "impact": 0,
+    "air": 0.02,
+    "dist": 0.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1276,
+    "impact": 3.1,
+    "air": 0.41,
+    "dist": 8.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1361,
+    "impact": 6.7,
+    "air": 1.62,
+    "dist": 29,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1447,
+    "impact": 3.1,
+    "air": 0.42,
+    "dist": 8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1942,
+    "impact": 8.7,
+    "air": 1.88,
+    "dist": 38.6,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1991,
+    "impact": 7,
+    "air": 0.86,
+    "dist": 18.1,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2246,
+    "impact": 6.8,
+    "air": 1.44,
+    "dist": 31,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2299,
+    "impact": 10.4,
+    "air": 0.98,
+    "dist": 20,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2872,
+    "impact": 6.2,
+    "air": 1.7,
+    "dist": 21.2,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2943,
+    "impact": 10.8,
+    "air": 1.25,
+    "dist": 24.8,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 29.43596264890876,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 387,
+    "v": 20.5,
+    "vy": 5.2,
+    "x": -6
+   },
+   {
+    "d": 455,
+    "v": 21.5,
+    "vy": -6.1,
+    "x": -7
+   },
+   {
+    "d": 666,
+    "v": 20.9,
+    "vy": 5.2,
+    "x": -6
+   },
+   {
+    "d": 736,
+    "v": 21.7,
+    "vy": -6.2,
+    "x": -6
+   },
+   {
+    "d": 1164,
+    "v": 21.2,
+    "vy": 0.7,
+    "x": -1
+   },
+   {
+    "d": 1257,
+    "v": 20.5,
+    "vy": -0.6,
+    "x": -1
+   },
+   {
+    "d": 1258,
+    "v": 20.4,
+    "vy": -0.9,
+    "x": -1
+   },
+   {
+    "d": 1332,
+    "v": 18.9,
+    "vy": 2.8,
+    "x": -1
+   },
+   {
+    "d": 1430,
+    "v": 19.6,
+    "vy": -3.5,
+    "x": 0
+   },
+   {
+    "d": 1904,
+    "v": 22.1,
+    "vy": 3.7,
+    "x": 3
+   },
+   {
+    "d": 1973,
+    "v": 22.7,
+    "vy": -6.5,
+    "x": 1
+   },
+   {
+    "d": 2215,
+    "v": 22.7,
+    "vy": 2.8,
+    "x": -5
+   },
+   {
+    "d": 2279,
+    "v": 22.3,
+    "vy": -7.4,
+    "x": -8
+   },
+   {
+    "d": 2851,
+    "v": 13.1,
+    "vy": 2.6,
+    "x": 1
+   },
+   {
+    "d": 2918,
+    "v": 24.1,
+    "vy": -12.1,
+    "x": 1
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1268,
+    "dist": 10.9,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1439,
+    "dist": 9,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Tisch bei 1904 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 4: Mega Air bei 2851 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2927 m verworfen (keine sichere Landung)"
+  ],
+  "features": 52,
+  "skipped": 0,
+  "zones": "S220 J796 R572 S816 M812 J817 S762"
+ },
+ {
+  "seed": 29,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 116.7,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 459,
+    "impact": 3.4,
+    "air": 2.91,
+    "dist": 72.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 737,
+    "impact": 7,
+    "air": 2.85,
+    "dist": 71.4,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 753,
+    "impact": 4.3,
+    "air": 0.58,
+    "dist": 15,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1189,
+    "impact": 4.2,
+    "air": 0.53,
+    "dist": 14.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1283,
+    "impact": 5.1,
+    "air": 0.96,
+    "dist": 25.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1386,
+    "impact": 11.4,
+    "air": 2.13,
+    "dist": 53.3,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1450,
+    "impact": 3.2,
+    "air": 0.43,
+    "dist": 10.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1969,
+    "impact": 11.3,
+    "air": 2.46,
+    "dist": 65.5,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1997,
+    "impact": 8.7,
+    "air": 0.9,
+    "dist": 24.2,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2276,
+    "impact": 10.3,
+    "air": 2.27,
+    "dist": 61.8,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2300,
+    "impact": 7.5,
+    "air": 0.75,
+    "dist": 20.5,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2916,
+    "impact": 12.8,
+    "air": 3.21,
+    "dist": 65.1,
+    "feat": "Mega Air",
+    "lane": 0
+   },
+   {
+    "d": 2948,
+    "impact": 10.7,
+    "air": 1.27,
+    "dist": 30.2,
+    "feat": "Mega Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 33.12988646758293,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 387,
+    "v": 27.5,
+    "vy": 7,
+    "x": -7
+   },
+   {
+    "d": 666,
+    "v": 27.8,
+    "vy": 7.1,
+    "x": -6
+   },
+   {
+    "d": 738,
+    "v": 29.8,
+    "vy": -13.8,
+    "x": -6
+   },
+   {
+    "d": 1163,
+    "v": 28.1,
+    "vy": -4.9,
+    "x": 0
+   },
+   {
+    "d": 1257,
+    "v": 27.6,
+    "vy": -1,
+    "x": -1
+   },
+   {
+    "d": 1332,
+    "v": 26.6,
+    "vy": 4.2,
+    "x": -1
+   },
+   {
+    "d": 1430,
+    "v": 26,
+    "vy": -4.6,
+    "x": 0
+   },
+   {
+    "d": 1904,
+    "v": 28.7,
+    "vy": 4.8,
+    "x": 4
+   },
+   {
+    "d": 1973,
+    "v": 28.7,
+    "vy": -7.8,
+    "x": -1
+   },
+   {
+    "d": 2215,
+    "v": 29.1,
+    "vy": 3.8,
+    "x": -6
+   },
+   {
+    "d": 2280,
+    "v": 29.1,
+    "vy": -7.9,
+    "x": -5
+   },
+   {
+    "d": 2851,
+    "v": 22.2,
+    "vy": 4.8,
+    "x": 2
+   },
+   {
+    "d": 2917,
+    "v": 28.5,
+    "vy": -14.1,
+    "x": 1
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1175,
+    "dist": 11.4,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1439,
+    "dist": 9.1,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Tisch bei 1904 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 4: Mega Air bei 2851 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2927 m verworfen (keine sichere Landung)"
+  ],
+  "features": 52,
+  "skipped": 0,
+  "zones": "S220 J796 R572 S816 M812 J817 S762"
+ },
+ {
+  "seed": 29,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 122.6,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 502,
+    "impact": 9.8,
+    "air": 2.13,
+    "dist": 54.5,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 531,
+    "impact": 7,
+    "air": 0.72,
+    "dist": 18.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 685,
+    "impact": 1,
+    "air": 0.21,
+    "dist": 5.6,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 867,
+    "impact": 10.6,
+    "air": 2.32,
+    "dist": 58.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 897,
+    "impact": 7.2,
+    "air": 0.75,
+    "dist": 19.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 1210,
+    "impact": 3.1,
+    "air": 0.43,
+    "dist": 11.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1313,
+    "impact": 3.8,
+    "air": 0.49,
+    "dist": 12.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1364,
+    "impact": 3.1,
+    "air": 0.43,
+    "dist": 10.7,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1426,
+    "impact": 3.7,
+    "air": 0.49,
+    "dist": 12.1,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1844,
+    "impact": 6.8,
+    "air": 1.63,
+    "dist": 43,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1884,
+    "impact": 6.6,
+    "air": 0.7,
+    "dist": 18.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2145,
+    "impact": 8.5,
+    "air": 2,
+    "dist": 51.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2177,
+    "impact": 6.5,
+    "air": 0.7,
+    "dist": 18.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2589,
+    "impact": 9.3,
+    "air": 1.71,
+    "dist": 42.1,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2823,
+    "impact": 8.1,
+    "air": 1.57,
+    "dist": 35.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 29.15377082551034,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 447,
+    "v": 27.2,
+    "vy": 3.5,
+    "x": 45
+   },
+   {
+    "d": 512,
+    "v": 27.6,
+    "vy": -7.6,
+    "x": 44
+   },
+   {
+    "d": 680,
+    "v": 28,
+    "vy": -6.3,
+    "x": 42
+   },
+   {
+    "d": 809,
+    "v": 27.1,
+    "vy": 4.6,
+    "x": 42
+   },
+   {
+    "d": 878,
+    "v": 27.4,
+    "vy": -7.6,
+    "x": 42
+   },
+   {
+    "d": 1189,
+    "v": 27.2,
+    "vy": -4.7,
+    "x": 59
+   },
+   {
+    "d": 1290,
+    "v": 26.4,
+    "vy": -4.6,
+    "x": 59
+   },
+   {
+    "d": 1344,
+    "v": 26,
+    "vy": -4.5,
+    "x": 59
+   },
+   {
+    "d": 1405,
+    "v": 25.5,
+    "vy": -4.3,
+    "x": 59
+   },
+   {
+    "d": 1801,
+    "v": 27.5,
+    "vy": 1.3,
+    "x": -45
+   },
+   {
+    "d": 1866,
+    "v": 28,
+    "vy": -7.8,
+    "x": -41
+   },
+   {
+    "d": 2094,
+    "v": 27.3,
+    "vy": 2.9,
+    "x": -58
+   },
+   {
+    "d": 2159,
+    "v": 27.8,
+    "vy": -7.8,
+    "x": -65
+   },
+   {
+    "d": 2547,
+    "v": 25.9,
+    "vy": 3.2,
+    "x": -52
+   },
+   {
+    "d": 2787,
+    "v": 23.7,
+    "vy": 2.8,
+    "x": -51
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1199,
+    "dist": 9.5,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1301,
+    "dist": 11.2,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1353,
+    "dist": 8.8,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1414,
+    "dist": 9.1,
+    "kind": "rail",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 3: Tisch bei 1904 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 4: Mega Air bei 2851 m landet bei Höchsttempo hart (20.7 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2927 m verworfen (keine sichere Landung)"
+  ],
+  "features": 52,
+  "skipped": 0,
+  "zones": "S220 J796 R572 S816 M812 J817 S762"
+ },
+ {
+  "seed": 36,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 146,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 378,
+    "impact": 9.9,
+    "air": 2.17,
+    "dist": 43.1,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 430,
+    "impact": 9,
+    "air": 1.07,
+    "dist": 22.6,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 601,
+    "impact": 9.8,
+    "air": 2.15,
+    "dist": 42.9,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 657,
+    "impact": 8.9,
+    "air": 1.07,
+    "dist": 22.7,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 1086,
+    "impact": 1.6,
+    "air": 0.32,
+    "dist": 6.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1156,
+    "impact": 3.7,
+    "air": 0.65,
+    "dist": 13.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1194,
+    "impact": 0,
+    "air": 0.02,
+    "dist": 0.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1212,
+    "impact": 4.8,
+    "air": 0.85,
+    "dist": 17.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1279,
+    "impact": 9,
+    "air": 1.8,
+    "dist": 33.8,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1395,
+    "impact": 3.1,
+    "air": 0.42,
+    "dist": 8.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1540,
+    "impact": 7.5,
+    "air": 1.75,
+    "dist": 32.2,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1939,
+    "impact": 7.5,
+    "air": 1.59,
+    "dist": 30.7,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1976,
+    "impact": 5.4,
+    "air": 0.75,
+    "dist": 14.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2204,
+    "impact": 5.1,
+    "air": 1.16,
+    "dist": 23.4,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2252,
+    "impact": 11,
+    "air": 1.54,
+    "dist": 26.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2699,
+    "impact": 10.3,
+    "air": 2.25,
+    "dist": 42.9,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 2758,
+    "impact": 10.6,
+    "air": 1.25,
+    "dist": 25.6,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 2929,
+    "impact": 10.3,
+    "air": 2.24,
+    "dist": 42.8,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 2997,
+    "impact": 10.8,
+    "air": 1.24,
+    "dist": 25.6,
+    "feat": "Tisch XL",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 26.631862697749785,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 335,
+    "v": 21.8,
+    "vy": 4.6,
+    "x": 1
+   },
+   {
+    "d": 407,
+    "v": 23,
+    "vy": -7.2,
+    "x": 5
+   },
+   {
+    "d": 558,
+    "v": 21.8,
+    "vy": 4.6,
+    "x": 7
+   },
+   {
+    "d": 635,
+    "v": 23.1,
+    "vy": -7.1,
+    "x": 4
+   },
+   {
+    "d": 1079,
+    "v": 22.1,
+    "vy": -2.8,
+    "x": 2
+   },
+   {
+    "d": 1142,
+    "v": 21.6,
+    "vy": -1.9,
+    "x": 1
+   },
+   {
+    "d": 1193,
+    "v": 21.3,
+    "vy": -0.8,
+    "x": 1
+   },
+   {
+    "d": 1194,
+    "v": 21.3,
+    "vy": -1,
+    "x": 1
+   },
+   {
+    "d": 1245,
+    "v": 20.1,
+    "vy": 3.1,
+    "x": 0
+   },
+   {
+    "d": 1375,
+    "v": 20.6,
+    "vy": -4,
+    "x": 0
+   },
+   {
+    "d": 1507,
+    "v": 19.6,
+    "vy": 3,
+    "x": -1
+   },
+   {
+    "d": 1908,
+    "v": 20.5,
+    "vy": 3.2,
+    "x": -1
+   },
+   {
+    "d": 1962,
+    "v": 20.9,
+    "vy": -5.7,
+    "x": 0
+   },
+   {
+    "d": 2181,
+    "v": 21.1,
+    "vy": 2.5,
+    "x": 4
+   },
+   {
+    "d": 2226,
+    "v": 18,
+    "vy": -0.7,
+    "x": 7
+   },
+   {
+    "d": 2656,
+    "v": 21.1,
+    "vy": 5.4,
+    "x": -7
+   },
+   {
+    "d": 2732,
+    "v": 22.4,
+    "vy": -6.8,
+    "x": -8
+   },
+   {
+    "d": 2886,
+    "v": 21.1,
+    "vy": 5.3,
+    "x": -8
+   },
+   {
+    "d": 2971,
+    "v": 22.7,
+    "vy": -6.9,
+    "x": -8
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1386,
+    "dist": 11,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 1: Kicker (Seitenlinie) bei 505 m landet bei Höchsttempo hart (17.9 m/s)",
+   "Zone 4: Tisch XL bei 2886 m landet bei Höchsttempo hart (17.6 m/s)",
+   "Zone 6: Big Air bei 4178 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 53,
+  "skipped": 3,
+  "zones": "S220 J711 R709 S808 J695 S804 B541"
+ },
+ {
+  "seed": 36,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 115.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 406,
+    "impact": 12.1,
+    "air": 2.79,
+    "dist": 71.4,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 435,
+    "impact": 10.4,
+    "air": 1.07,
+    "dist": 28.1,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 634,
+    "impact": 12.7,
+    "air": 2.96,
+    "dist": 75.6,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 662,
+    "impact": 10.4,
+    "air": 1.05,
+    "dist": 27.6,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 1164,
+    "impact": 3.2,
+    "air": 0.43,
+    "dist": 12.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1221,
+    "impact": 3.6,
+    "air": 0.47,
+    "dist": 12.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1305,
+    "impact": 12.1,
+    "air": 2.32,
+    "dist": 59.2,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1397,
+    "impact": 3.1,
+    "air": 0.43,
+    "dist": 11.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1564,
+    "impact": 11.9,
+    "air": 2.27,
+    "dist": 56.7,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1974,
+    "impact": 8,
+    "air": 2.51,
+    "dist": 65.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2225,
+    "impact": 5.6,
+    "air": 1.61,
+    "dist": 44.5,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2256,
+    "impact": 10.5,
+    "air": 1.07,
+    "dist": 28.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2730,
+    "impact": 13.5,
+    "air": 2.97,
+    "dist": 74.2,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 2764,
+    "impact": 11.8,
+    "air": 1.27,
+    "dist": 32.6,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 2961,
+    "impact": 13.6,
+    "air": 2.98,
+    "dist": 74.6,
+    "feat": "Tisch XL",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 31.275855484811082,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 335,
+    "v": 28,
+    "vy": 6,
+    "x": 0
+   },
+   {
+    "d": 407,
+    "v": 28.6,
+    "vy": -8.9,
+    "x": 9
+   },
+   {
+    "d": 558,
+    "v": 28.3,
+    "vy": 6.8,
+    "x": 8
+   },
+   {
+    "d": 635,
+    "v": 28.6,
+    "vy": -9.1,
+    "x": 11
+   },
+   {
+    "d": 1142,
+    "v": 29.2,
+    "vy": -3.3,
+    "x": 1
+   },
+   {
+    "d": 1194,
+    "v": 28.6,
+    "vy": -5.6,
+    "x": 0
+   },
+   {
+    "d": 1245,
+    "v": 27.4,
+    "vy": 4.5,
+    "x": 0
+   },
+   {
+    "d": 1375,
+    "v": 27.5,
+    "vy": -1.4,
+    "x": -1
+   },
+   {
+    "d": 1507,
+    "v": 26.7,
+    "vy": 4.4,
+    "x": -1
+   },
+   {
+    "d": 1908,
+    "v": 28.3,
+    "vy": 4.8,
+    "x": -1
+   },
+   {
+    "d": 2181,
+    "v": 29,
+    "vy": 3.6,
+    "x": 5
+   },
+   {
+    "d": 2227,
+    "v": 28.5,
+    "vy": -7,
+    "x": 6
+   },
+   {
+    "d": 2656,
+    "v": 27.8,
+    "vy": 7.1,
+    "x": -8
+   },
+   {
+    "d": 2732,
+    "v": 27.9,
+    "vy": -8.1,
+    "x": -8
+   },
+   {
+    "d": 2886,
+    "v": 27.8,
+    "vy": 7.2,
+    "x": -9
+   },
+   {
+    "d": 2971,
+    "v": 28.2,
+    "vy": -8.2,
+    "x": -8
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1152,
+    "dist": 10.3,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1208,
+    "dist": 15.2,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1386,
+    "dist": 11.1,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 1: Kicker (Seitenlinie) bei 505 m landet bei Höchsttempo hart (17.9 m/s)",
+   "Zone 4: Tisch XL bei 2886 m landet bei Höchsttempo hart (17.6 m/s)",
+   "Zone 6: Big Air bei 4178 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 53,
+  "skipped": 3,
+  "zones": "S220 J711 R709 S808 J695 S804 B541"
+ },
+ {
+  "seed": 36,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 119.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 558,
+    "impact": 8.3,
+    "air": 2.01,
+    "dist": 52.1,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 608,
+    "impact": 7.6,
+    "air": 0.77,
+    "dist": 19.8,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 1212,
+    "impact": 3.2,
+    "air": 0.44,
+    "dist": 11.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1267,
+    "impact": 3.7,
+    "air": 0.49,
+    "dist": 12.7,
+    "feat": "Gap",
+    "lane": 0
+   },
+   {
+    "d": 1367,
+    "impact": 3.2,
+    "air": 0.43,
+    "dist": 11.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1468,
+    "impact": 3.8,
+    "air": 0.5,
+    "dist": 13,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1854,
+    "impact": 3.7,
+    "air": 2,
+    "dist": 51.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2017,
+    "impact": 5.8,
+    "air": 1.92,
+    "dist": 49.5,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2027,
+    "impact": 3.2,
+    "air": 0.33,
+    "dist": 8.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2268,
+    "impact": 4.8,
+    "air": 1.23,
+    "dist": 33,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2302,
+    "impact": 6.8,
+    "air": 0.68,
+    "dist": 17.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2832,
+    "impact": 10.3,
+    "air": 2.27,
+    "dist": 57.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2869,
+    "impact": 7.1,
+    "air": 0.74,
+    "dist": 19.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2998,
+    "impact": 5.9,
+    "air": 1.17,
+    "dist": 31.4,
+    "feat": "Tisch XL",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 29.50791504975934,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 506,
+    "v": 27.4,
+    "vy": 2.3,
+    "x": -31
+   },
+   {
+    "d": 589,
+    "v": 28,
+    "vy": -8.4,
+    "x": -26
+   },
+   {
+    "d": 1192,
+    "v": 27.2,
+    "vy": -5.1,
+    "x": 40
+   },
+   {
+    "d": 1245,
+    "v": 26.7,
+    "vy": -5.1,
+    "x": 40
+   },
+   {
+    "d": 1347,
+    "v": 27,
+    "vy": -5.2,
+    "x": 40
+   },
+   {
+    "d": 1445,
+    "v": 26.9,
+    "vy": -5.2,
+    "x": 39
+   },
+   {
+    "d": 1803,
+    "v": 27.1,
+    "vy": 3.6,
+    "x": 47
+   },
+   {
+    "d": 1968,
+    "v": 27.1,
+    "vy": 3.3,
+    "x": 50
+   },
+   {
+    "d": 2019,
+    "v": 28,
+    "vy": -10,
+    "x": 52
+   },
+   {
+    "d": 2235,
+    "v": 27.6,
+    "vy": 0.9,
+    "x": 53
+   },
+   {
+    "d": 2284,
+    "v": 27.9,
+    "vy": -6.8,
+    "x": 53
+   },
+   {
+    "d": 2774,
+    "v": 27.2,
+    "vy": 3.5,
+    "x": 42
+   },
+   {
+    "d": 2850,
+    "v": 28,
+    "vy": -8.3,
+    "x": 42
+   },
+   {
+    "d": 2967,
+    "v": 27.8,
+    "vy": -2.7,
+    "x": 49
+   }
+  ],
+  "grinds": [
+   {
+    "d": 1200,
+    "dist": 7.7,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1254,
+    "dist": 9.5,
+    "kind": "rail",
+    "clean": true
+   },
+   {
+    "d": 1356,
+    "dist": 8.8,
+    "kind": "box",
+    "clean": true
+   },
+   {
+    "d": 1456,
+    "dist": 10.5,
+    "kind": "rail",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 1: Kicker (Seitenlinie) bei 505 m landet bei Höchsttempo hart (17.9 m/s)",
+   "Zone 4: Tisch XL bei 2886 m landet bei Höchsttempo hart (17.6 m/s)",
+   "Zone 6: Big Air bei 4178 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 53,
+  "skipped": 3,
+  "zones": "S220 J711 R709 S808 J695 S804 B541"
+ },
+ {
+  "seed": 43,
+  "mode": "Spur A aufrecht",
+  "reached": 3000,
+  "time": 142.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 398,
+    "impact": 11.9,
+    "air": 2.35,
+    "dist": 46.2,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 443,
+    "impact": 6.2,
+    "air": 0.72,
+    "dist": 15.4,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 570,
+    "impact": 10.2,
+    "air": 2.21,
+    "dist": 42.1,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 628,
+    "impact": 10.5,
+    "air": 1.23,
+    "dist": 25.1,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 1263,
+    "impact": 7.8,
+    "air": 2.05,
+    "dist": 30.6,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 1320,
+    "impact": 9.4,
+    "air": 1.08,
+    "dist": 22.1,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 1733,
+    "impact": 8.6,
+    "air": 1.85,
+    "dist": 37.8,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1780,
+    "impact": 7.1,
+    "air": 0.86,
+    "dist": 18,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2021,
+    "impact": 6.7,
+    "air": 1.42,
+    "dist": 30.6,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2073,
+    "impact": 10.5,
+    "air": 0.99,
+    "dist": 20.1,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2369,
+    "impact": 10.7,
+    "air": 2.33,
+    "dist": 44.5,
+    "feat": "Riesen-Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2435,
+    "impact": 11,
+    "air": 1.27,
+    "dist": 26.4,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2573,
+    "impact": 11.2,
+    "air": 2.47,
+    "dist": 47.9,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 2639,
+    "impact": 10.5,
+    "air": 1.12,
+    "dist": 23.7,
+    "feat": "Tisch ",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 29.002308210717487,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 352,
+    "v": 21.6,
+    "vy": 4.5,
+    "x": -2
+   },
+   {
+    "d": 427,
+    "v": 22.9,
+    "vy": -7,
+    "x": -1
+   },
+   {
+    "d": 528,
+    "v": 21,
+    "vy": 5.3,
+    "x": 0
+   },
+   {
+    "d": 603,
+    "v": 22.3,
+    "vy": -6.7,
+    "x": 1
+   },
+   {
+    "d": 1233,
+    "v": 15.9,
+    "vy": 2.7,
+    "x": -2
+   },
+   {
+    "d": 1298,
+    "v": 24.6,
+    "vy": -12.4,
+    "x": -1
+   },
+   {
+    "d": 1695,
+    "v": 22,
+    "vy": 3.6,
+    "x": 0
+   },
+   {
+    "d": 1762,
+    "v": 22.6,
+    "vy": -6.4,
+    "x": 2
+   },
+   {
+    "d": 1990,
+    "v": 22.7,
+    "vy": 2.8,
+    "x": 4
+   },
+   {
+    "d": 2053,
+    "v": 22.2,
+    "vy": -7.3,
+    "x": 6
+   },
+   {
+    "d": 2324,
+    "v": 21.2,
+    "vy": 5.5,
+    "x": -6
+   },
+   {
+    "d": 2408,
+    "v": 23,
+    "vy": -7.3,
+    "x": -7
+   },
+   {
+    "d": 2525,
+    "v": 21.8,
+    "vy": 6,
+    "x": -8
+   },
+   {
+    "d": 2615,
+    "v": 23.3,
+    "vy": -7.3,
+    "x": -9
+   }
+  ],
+  "issues": [
+   "Zone 2: Big Air bei 1233 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Riesen-Tisch bei 2324 m landet bei Höchsttempo hart (17.2 m/s)",
+   "Zone 4: Tisch  bei 2525 m landet bei Höchsttempo hart (18.1 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2386 m landet bei Höchsttempo hart (18.6 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2396 m landet bei Höchsttempo hart (17.8 m/s)",
+   "Zone 5: Kicker XL bei 3308 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 5: Kicker (Seitenlinie) bei 3117 m landet bei Höchsttempo hart (18 m/s)"
+  ],
+  "features": 49,
+  "skipped": 6,
+  "zones": "S220 J750 B481 S732 J729 J641 R607"
+ },
+ {
+  "seed": 43,
+  "mode": "Spur A Hocke",
+  "reached": 3000,
+  "time": 115.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 427,
+    "impact": 11.9,
+    "air": 2.96,
+    "dist": 75.6,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 443,
+    "impact": 6.1,
+    "air": 0.55,
+    "dist": 14.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 602,
+    "impact": 12.9,
+    "air": 2.96,
+    "dist": 74,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 634,
+    "impact": 11.7,
+    "air": 1.21,
+    "dist": 31.2,
+    "feat": "Tisch XL",
+    "lane": 0
+   },
+   {
+    "d": 1317,
+    "impact": 15.8,
+    "air": 3.79,
+    "dist": 84,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 1760,
+    "impact": 11.3,
+    "air": 2.45,
+    "dist": 65.3,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 1786,
+    "impact": 8.7,
+    "air": 0.89,
+    "dist": 24,
+    "feat": "Tisch",
+    "lane": 0
+   },
+   {
+    "d": 2051,
+    "impact": 9,
+    "air": 2.24,
+    "dist": 61,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2072,
+    "impact": 6.8,
+    "air": 0.66,
+    "dist": 18,
+    "feat": "Spine (links)",
+    "lane": 0
+   },
+   {
+    "d": 2401,
+    "impact": 13.8,
+    "air": 3.07,
+    "dist": 76.5,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2441,
+    "impact": 11.9,
+    "air": 1.28,
+    "dist": 33.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2606,
+    "impact": 14.5,
+    "air": 3.22,
+    "dist": 80.8,
+    "feat": "Tisch ",
+    "lane": 0
+   },
+   {
+    "d": 2645,
+    "impact": 10.5,
+    "air": 1.12,
+    "dist": 29.5,
+    "feat": "Tisch ",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 34.786676137668415,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 352,
+    "v": 28.1,
+    "vy": 6,
+    "x": -3
+   },
+   {
+    "d": 428,
+    "v": 29.3,
+    "vy": -10.5,
+    "x": 0
+   },
+   {
+    "d": 528,
+    "v": 27.8,
+    "vy": 7.3,
+    "x": 0
+   },
+   {
+    "d": 603,
+    "v": 28,
+    "vy": -8.5,
+    "x": 1
+   },
+   {
+    "d": 1233,
+    "v": 24.7,
+    "vy": 4.4,
+    "x": -3
+   },
+   {
+    "d": 1695,
+    "v": 28.7,
+    "vy": 4.8,
+    "x": 0
+   },
+   {
+    "d": 1762,
+    "v": 28.6,
+    "vy": -7.8,
+    "x": 4
+   },
+   {
+    "d": 1990,
+    "v": 29.1,
+    "vy": 3.8,
+    "x": 4
+   },
+   {
+    "d": 2054,
+    "v": 29.3,
+    "vy": -8.8,
+    "x": 3
+   },
+   {
+    "d": 2325,
+    "v": 27.8,
+    "vy": 7.2,
+    "x": -6
+   },
+   {
+    "d": 2408,
+    "v": 28.3,
+    "vy": -8.7,
+    "x": -7
+   },
+   {
+    "d": 2525,
+    "v": 28.2,
+    "vy": 8,
+    "x": -8
+   },
+   {
+    "d": 2615,
+    "v": 28.5,
+    "vy": -8.7,
+    "x": -10
+   }
+  ],
+  "issues": [
+   "Zone 2: Big Air bei 1233 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Riesen-Tisch bei 2324 m landet bei Höchsttempo hart (17.2 m/s)",
+   "Zone 4: Tisch  bei 2525 m landet bei Höchsttempo hart (18.1 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2386 m landet bei Höchsttempo hart (18.6 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2396 m landet bei Höchsttempo hart (17.8 m/s)",
+   "Zone 5: Kicker XL bei 3308 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 5: Kicker (Seitenlinie) bei 3117 m landet bei Höchsttempo hart (18 m/s)"
+  ],
+  "features": 49,
+  "skipped": 6,
+  "zones": "S220 J750 B481 S732 J729 J641 R607"
+ },
+ {
+  "seed": 43,
+  "mode": "Spur B Hocke",
+  "reached": 3000,
+  "time": 122.7,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 376,
+    "impact": 3.1,
+    "air": 0.44,
+    "dist": 11.6,
+    "feat": "Step-down XL",
+    "lane": 0
+   },
+   {
+    "d": 479,
+    "impact": 10,
+    "air": 2.2,
+    "dist": 56.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 513,
+    "impact": 7.1,
+    "air": 0.73,
+    "dist": 19,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 825,
+    "impact": 10.3,
+    "air": 2.31,
+    "dist": 58.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 860,
+    "impact": 7,
+    "air": 0.74,
+    "dist": 19.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 1206,
+    "impact": 6.5,
+    "air": 1.42,
+    "dist": 32.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1639,
+    "impact": 9.9,
+    "air": 2.15,
+    "dist": 54.9,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1666,
+    "impact": 7.1,
+    "air": 0.72,
+    "dist": 18.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1918,
+    "impact": 7.6,
+    "air": 1.77,
+    "dist": 46.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1954,
+    "impact": 6.8,
+    "air": 0.7,
+    "dist": 18.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2450,
+    "impact": 11.3,
+    "air": 2.52,
+    "dist": 63.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 2496,
+    "impact": 7.8,
+    "air": 0.81,
+    "dist": 20.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   }
+  ],
+  "topSpeed": 29.87100960355871,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 354,
+    "v": 27.9,
+    "vy": -3.2,
+    "x": 51
+   },
+   {
+    "d": 422,
+    "v": 27.2,
+    "vy": 3.3,
+    "x": 52
+   },
+   {
+    "d": 494,
+    "v": 28,
+    "vy": -8.2,
+    "x": 51
+   },
+   {
+    "d": 766,
+    "v": 27.2,
+    "vy": 4,
+    "x": 62
+   },
+   {
+    "d": 841,
+    "v": 28,
+    "vy": -8.2,
+    "x": 66
+   },
+   {
+    "d": 1173,
+    "v": 24,
+    "vy": 2.1,
+    "x": -42
+   },
+   {
+    "d": 1585,
+    "v": 27.2,
+    "vy": 3.7,
+    "x": -40
+   },
+   {
+    "d": 1647,
+    "v": 27.5,
+    "vy": -7.5,
+    "x": -39
+   },
+   {
+    "d": 1872,
+    "v": 27.4,
+    "vy": 2,
+    "x": -37
+   },
+   {
+    "d": 1936,
+    "v": 28,
+    "vy": -7.7,
+    "x": -33
+   },
+   {
+    "d": 2386,
+    "v": 27.1,
+    "vy": 4.4,
+    "x": 42
+   },
+   {
+    "d": 2475,
+    "v": 28,
+    "vy": -8.6,
+    "x": 38
+   }
+  ],
+  "grinds": [
+   {
+    "d": 365,
+    "dist": 10.8,
+    "kind": "box",
+    "clean": true
+   }
+  ],
+  "issues": [
+   "Zone 2: Big Air bei 1233 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 4: Riesen-Tisch bei 2324 m landet bei Höchsttempo hart (17.2 m/s)",
+   "Zone 4: Tisch  bei 2525 m landet bei Höchsttempo hart (18.1 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2386 m landet bei Höchsttempo hart (18.6 m/s)",
+   "Zone 4: Kicker (Seitenlinie) bei 2396 m landet bei Höchsttempo hart (17.8 m/s)",
+   "Zone 5: Kicker XL bei 3308 m landet bei Höchsttempo hart (17.1 m/s)",
+   "Zone 5: Kicker (Seitenlinie) bei 3117 m landet bei Höchsttempo hart (18 m/s)",
+   "Zone 7: Tisch bei 4460 m landet bei Höchsttempo hart (17.7 m/s)"
+  ],
+  "features": 58,
+  "skipped": 6,
+  "zones": "S220 J750 B481 S732 J729 J641 R607 S809"
+ }
+]

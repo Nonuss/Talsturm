@@ -1,0 +1,2754 @@
+[
+ {
+  "seed": 8,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 188.1,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1053,
+    "impact": 8.8,
+    "air": 1.46,
+    "dist": 17.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2790,
+    "impact": 15.6,
+    "air": 2.71,
+    "dist": 35.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2969,
+    "impact": 18.7,
+    "air": 2.77,
+    "dist": 48,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 32.568305542060095,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 6,
+    "x": -20,
+    "zone": "start",
+    "pow": 0.11,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 1037,
+    "v": 12.5,
+    "vy": -2.7,
+    "x": -81
+   },
+   {
+    "d": 2777,
+    "v": 14.1,
+    "vy": 2,
+    "x": -51
+   },
+   {
+    "d": 2921,
+    "v": 19.8,
+    "vy": -5.5,
+    "x": -26
+   }
+  ],
+  "issues": [],
+  "features": 40,
+  "skipped": 5,
+  "zones": "S220 C267 G355 C333 B387 G381 S269 P540 C242 B368 S269 C369 G420"
+ },
+ {
+  "seed": 8,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 156,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1056,
+    "impact": 9.7,
+    "air": 1.38,
+    "dist": 26.2,
+    "feat": "cliff"
+   },
+   {
+    "d": 1086,
+    "impact": 8.5,
+    "air": 1.25,
+    "dist": 25.2,
+    "feat": "cliff"
+   },
+   {
+    "d": 1733,
+    "impact": 6.6,
+    "air": 1.5,
+    "dist": 37.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2568,
+    "impact": 5,
+    "air": 1.12,
+    "dist": 29.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2784,
+    "impact": 21.2,
+    "air": 3.12,
+    "dist": 39.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2957,
+    "impact": 14.8,
+    "air": 1.5,
+    "dist": 31.8,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 34.0419038593601,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 22,
+    "zone": "start",
+    "pow": 0.1,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 1031,
+    "v": 19.8,
+    "vy": -4.1,
+    "x": 92
+   },
+   {
+    "d": 1061,
+    "v": 21.4,
+    "vy": -5.5,
+    "x": 87
+   },
+   {
+    "d": 1697,
+    "v": 26.1,
+    "vy": -0.6,
+    "x": 87
+   },
+   {
+    "d": 2541,
+    "v": 27.2,
+    "vy": 1,
+    "x": 64
+   },
+   {
+    "d": 2777,
+    "v": 13.3,
+    "vy": 1.1,
+    "x": 61
+   },
+   {
+    "d": 2926,
+    "v": 27.3,
+    "vy": -15.7,
+    "x": -22
+   }
+  ],
+  "issues": [],
+  "features": 40,
+  "skipped": 5,
+  "zones": "S220 C267 G355 C333 B387 G381 S269 P540 C242 B368 S269 C369 G420"
+ },
+ {
+  "seed": 8,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 130.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1073,
+    "impact": 3.1,
+    "air": 1.82,
+    "dist": 36,
+    "feat": "cliff"
+   },
+   {
+    "d": 2407,
+    "impact": 6.2,
+    "air": 0.81,
+    "dist": 21.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2442,
+    "impact": 7.5,
+    "air": 0.73,
+    "dist": 19.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2614,
+    "impact": 8.2,
+    "air": 1.47,
+    "dist": 34.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2852,
+    "impact": 11.8,
+    "air": 2.44,
+    "dist": 59.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2985,
+    "impact": 16.3,
+    "air": 3.12,
+    "dist": 64.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 35.97432163591226,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 1038,
+    "v": 20.9,
+    "vy": -3.6,
+    "x": 45
+   },
+   {
+    "d": 2386,
+    "v": 26.9,
+    "vy": -3.5,
+    "x": 46
+   },
+   {
+    "d": 2423,
+    "v": 27.3,
+    "vy": -6,
+    "x": 37
+   },
+   {
+    "d": 2582,
+    "v": 24.2,
+    "vy": 1.4,
+    "x": 28
+   },
+   {
+    "d": 2799,
+    "v": 26.2,
+    "vy": -2.6,
+    "x": 24
+   },
+   {
+    "d": 2921,
+    "v": 23.4,
+    "vy": -5.6,
+    "x": -28
+   }
+  ],
+  "issues": [],
+  "features": 40,
+  "skipped": 5,
+  "zones": "S220 C267 G355 C333 B387 G381 S269 P540 C242 B368 S269 C369 G420"
+ },
+ {
+  "seed": 8,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 161.4,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1051,
+    "impact": 9.4,
+    "air": 1.47,
+    "dist": 20.1,
+    "feat": "cliff"
+   },
+   {
+    "d": 1431,
+    "impact": 2.4,
+    "air": 0.48,
+    "dist": 10.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1825,
+    "impact": 9.1,
+    "air": 2.03,
+    "dist": 44.4,
+    "feat": "Waldkicker",
+    "lane": 1
+   },
+   {
+    "d": 2796,
+    "impact": 15.8,
+    "air": 2.85,
+    "dist": 41.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2957,
+    "impact": 14.9,
+    "air": 1.59,
+    "dist": 31.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 33.45241790279864,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 1032,
+    "v": 14,
+    "vy": -2,
+    "x": 87
+   },
+   {
+    "d": 1421,
+    "v": 23.4,
+    "vy": -3.2,
+    "x": -58
+   },
+   {
+    "d": 1793,
+    "v": 23.3,
+    "vy": 5.2,
+    "x": -16
+   },
+   {
+    "d": 2777,
+    "v": 15.6,
+    "vy": 3,
+    "x": 51
+   },
+   {
+    "d": 2926,
+    "v": 26.3,
+    "vy": -15.5,
+    "x": -23
+   }
+  ],
+  "issues": [],
+  "features": 40,
+  "skipped": 5,
+  "zones": "S220 C267 G355 C333 B387 G381 S269 P540 C242 B368 S269 C369 G420"
+ },
+ {
+  "seed": 8,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 228.1,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 283,
+    "impact": 3.1,
+    "air": 0.75,
+    "dist": 15.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 598,
+    "impact": 3.4,
+    "air": 0.69,
+    "dist": 13.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 836,
+    "impact": 3.5,
+    "air": 0.21,
+    "dist": 4.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1048,
+    "impact": 9.4,
+    "air": 1.47,
+    "dist": 12.4,
+    "feat": "cliff"
+   },
+   {
+    "d": 1494,
+    "impact": 3.2,
+    "air": 0.71,
+    "dist": 10.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2321,
+    "impact": 3.9,
+    "air": 0.81,
+    "dist": 14.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2599,
+    "impact": 9.9,
+    "air": 2.08,
+    "dist": 37.3,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2621,
+    "impact": 3.4,
+    "air": 0.72,
+    "dist": 11.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 2790,
+    "impact": 14.7,
+    "air": 2.48,
+    "dist": 31.4,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 24.80350250807526,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 272,
+    "v": 21.7,
+    "vy": -1,
+    "x": 46
+   },
+   {
+    "d": 589,
+    "v": 19.4,
+    "vy": -0.2,
+    "x": -1
+   },
+   {
+    "d": 833,
+    "v": 21.2,
+    "vy": -6.5,
+    "x": 37
+   },
+   {
+    "d": 1036,
+    "v": 9,
+    "vy": -2.5,
+    "x": -95
+   },
+   {
+    "d": 1486,
+    "v": 14.6,
+    "vy": 1.3,
+    "x": -56
+   },
+   {
+    "d": 2311,
+    "v": 18.7,
+    "vy": 1.5,
+    "x": 24
+   },
+   {
+    "d": 2567,
+    "v": 19.9,
+    "vy": 5.9,
+    "x": 0
+   },
+   {
+    "d": 2613,
+    "v": 16.8,
+    "vy": 3.5,
+    "x": -39
+   },
+   {
+    "d": 2777,
+    "v": 13.4,
+    "vy": 0.9,
+    "x": -50
+   }
+  ],
+  "issues": [],
+  "features": 40,
+  "skipped": 5,
+  "zones": "S220 C267 G355 C333 B387 G381 S269 P540 C242 B368 S269 C369 G420"
+ },
+ {
+  "seed": 15,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 188.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1252,
+    "impact": 9.4,
+    "air": 1.37,
+    "dist": 15.7,
+    "feat": "cliff"
+   },
+   {
+    "d": 2467,
+    "impact": 10.5,
+    "air": 1.48,
+    "dist": 18.6,
+    "feat": "cliff"
+   },
+   {
+    "d": 2673,
+    "impact": 3.8,
+    "air": 1.03,
+    "dist": 21.8,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 24.646293520112973,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 6,
+    "x": -20,
+    "zone": "start",
+    "pow": 0.11,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 1236,
+    "v": 12,
+    "vy": -2.6,
+    "x": -85
+   },
+   {
+    "d": 2448,
+    "v": 13.4,
+    "vy": -3.2,
+    "x": -88
+   },
+   {
+    "d": 2651,
+    "v": 22,
+    "vy": -2.7,
+    "x": -86
+   }
+  ],
+  "issues": [],
+  "features": 39,
+  "skipped": 4,
+  "zones": "S220 G328 C362 C563 B426 G324 C387 B420 S269 G464 C392"
+ },
+ {
+  "seed": 15,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 147.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 452,
+    "impact": 6.8,
+    "air": 1.07,
+    "dist": 30.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1263,
+    "impact": 8.7,
+    "air": 1.54,
+    "dist": 26.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2463,
+    "impact": 4.4,
+    "air": 0.58,
+    "dist": 14.5,
+    "feat": "cliff"
+   },
+   {
+    "d": 2653,
+    "impact": 4.2,
+    "air": 0.18,
+    "dist": 5.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2777,
+    "impact": 2.9,
+    "air": 0.61,
+    "dist": 17,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2999,
+    "impact": 3.4,
+    "air": 0.22,
+    "dist": 6.1,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 30.59190584675205,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 21,
+    "zone": "start",
+    "pow": 0.12,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 422,
+    "v": 29.6,
+    "vy": -4,
+    "x": 86
+   },
+   {
+    "d": 1237,
+    "v": 17.8,
+    "vy": -3.2,
+    "x": 87
+   },
+   {
+    "d": 2449,
+    "v": 27.3,
+    "vy": -9.4,
+    "x": 82
+   },
+   {
+    "d": 2648,
+    "v": 29.4,
+    "vy": -8.3,
+    "x": 87
+   },
+   {
+    "d": 2761,
+    "v": 30,
+    "vy": -8.8,
+    "x": 82
+   },
+   {
+    "d": 2993,
+    "v": 29.9,
+    "vy": -10.1,
+    "x": 98
+   }
+  ],
+  "issues": [],
+  "features": 39,
+  "skipped": 4,
+  "zones": "S220 G328 C362 C563 B426 G324 C387 B420 S269 G464 C392"
+ },
+ {
+  "seed": 15,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 130.3,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 442,
+    "impact": 6.9,
+    "air": 1.02,
+    "dist": 26.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1265,
+    "impact": 6.5,
+    "air": 1.52,
+    "dist": 27.7,
+    "feat": "cliff"
+   },
+   {
+    "d": 1883,
+    "impact": 4.1,
+    "air": 0.43,
+    "dist": 11.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1909,
+    "impact": 2.3,
+    "air": 0.2,
+    "dist": 5.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2059,
+    "impact": 3.3,
+    "air": 0.99,
+    "dist": 26,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2486,
+    "impact": 2.6,
+    "air": 1.85,
+    "dist": 37.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2623,
+    "impact": 3.1,
+    "air": 0.16,
+    "dist": 4.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2645,
+    "impact": 1.8,
+    "air": 0.48,
+    "dist": 12.4,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 29.136023369667072,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 416,
+    "v": 27.9,
+    "vy": -5.6,
+    "x": 39
+   },
+   {
+    "d": 1237,
+    "v": 19.1,
+    "vy": -3.3,
+    "x": 42
+   },
+   {
+    "d": 1872,
+    "v": 27.8,
+    "vy": -6,
+    "x": 49
+   },
+   {
+    "d": 1904,
+    "v": 27.1,
+    "vy": -5.8,
+    "x": 42
+   },
+   {
+    "d": 2033,
+    "v": 26.9,
+    "vy": -0.9,
+    "x": 43
+   },
+   {
+    "d": 2449,
+    "v": 21.3,
+    "vy": -3.7,
+    "x": 37
+   },
+   {
+    "d": 2619,
+    "v": 26.9,
+    "vy": -6.5,
+    "x": 44
+   },
+   {
+    "d": 2633,
+    "v": 26.9,
+    "vy": -5.1,
+    "x": 43
+   }
+  ],
+  "issues": [],
+  "features": 39,
+  "skipped": 4,
+  "zones": "S220 G328 C362 C563 B426 G324 C387 B420 S269 G464 C392"
+ },
+ {
+  "seed": 15,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 162,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 443,
+    "impact": 7.4,
+    "air": 1.23,
+    "dist": 30.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1251,
+    "impact": 8.7,
+    "air": 1.27,
+    "dist": 19.5,
+    "feat": "cliff"
+   },
+   {
+    "d": 1714,
+    "impact": 3.5,
+    "air": 0.49,
+    "dist": 11.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1874,
+    "impact": 3.8,
+    "air": 0.55,
+    "dist": 13.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2470,
+    "impact": 10.8,
+    "air": 1.64,
+    "dist": 27.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2490,
+    "impact": 7.9,
+    "air": 0.87,
+    "dist": 16.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2800,
+    "impact": 2.8,
+    "air": 0.61,
+    "dist": 12.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 27.763470279086693,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 415,
+    "v": 26,
+    "vy": -3.9,
+    "x": 39
+   },
+   {
+    "d": 1234,
+    "v": 15.9,
+    "vy": -2.9,
+    "x": 77
+   },
+   {
+    "d": 1705,
+    "v": 26.2,
+    "vy": -8.5,
+    "x": -64
+   },
+   {
+    "d": 1861,
+    "v": 26,
+    "vy": -4.5,
+    "x": 59
+   },
+   {
+    "d": 2443,
+    "v": 17.3,
+    "vy": -2.5,
+    "x": -108
+   },
+   {
+    "d": 2474,
+    "v": 20,
+    "vy": -6.5,
+    "x": -108
+   },
+   {
+    "d": 2790,
+    "v": 21.2,
+    "vy": -3.3,
+    "x": 80
+   }
+  ],
+  "issues": [],
+  "features": 39,
+  "skipped": 4,
+  "zones": "S220 G328 C362 C563 B426 G324 C387 B420 S269 G464 C392"
+ },
+ {
+  "seed": 15,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 246.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 318,
+    "impact": 3.5,
+    "air": 0.84,
+    "dist": 14.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 598,
+    "impact": 2.3,
+    "air": 0.29,
+    "dist": 5.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2460,
+    "impact": 8.8,
+    "air": 0.99,
+    "dist": 10.1,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 22.36029871727289,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 308,
+    "v": 17.8,
+    "vy": -2.7,
+    "x": -1
+   },
+   {
+    "d": 594,
+    "v": 20.8,
+    "vy": -4.3,
+    "x": -1
+   },
+   {
+    "d": 2450,
+    "v": 11.2,
+    "vy": -4.1,
+    "x": 98
+   }
+  ],
+  "issues": [],
+  "features": 39,
+  "skipped": 4,
+  "zones": "S220 G328 C362 C563 B426 G324 C387 B420 S269 G464 C392"
+ },
+ {
+  "seed": 22,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 183.3,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 2071,
+    "impact": 10.2,
+    "air": 1.49,
+    "dist": 18.9,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 25.685221462843312,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 6,
+    "x": -20,
+    "zone": "start",
+    "pow": 0.13,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 2052,
+    "v": 13.3,
+    "vy": -2.6,
+    "x": -88
+   }
+  ],
+  "issues": [],
+  "features": 52,
+  "skipped": 6,
+  "zones": "S220 G483 S353 F104 P699 C337 B377 G261 P613 C260 B391 G336"
+ },
+ {
+  "seed": 22,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 144.6,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 967,
+    "impact": 3.7,
+    "air": 1.22,
+    "dist": 32.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2080,
+    "impact": 7.2,
+    "air": 0.94,
+    "dist": 22.3,
+    "feat": "cliff"
+   },
+   {
+    "d": 2101,
+    "impact": 5.8,
+    "air": 0.53,
+    "dist": 13.2,
+    "feat": "cliff"
+   },
+   {
+    "d": 2276,
+    "impact": 3.8,
+    "air": 0.54,
+    "dist": 15.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2296,
+    "impact": 2.8,
+    "air": 0.35,
+    "dist": 9.9,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 32.78277626352504,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 22,
+    "zone": "start",
+    "pow": 0.13,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 936,
+    "v": 30.3,
+    "vy": -10.9,
+    "x": 76
+   },
+   {
+    "d": 2058,
+    "v": 25.2,
+    "vy": -6.9,
+    "x": 83
+   },
+   {
+    "d": 2088,
+    "v": 27,
+    "vy": -9,
+    "x": 87
+   },
+   {
+    "d": 2261,
+    "v": 30,
+    "vy": -8.1,
+    "x": 79
+   },
+   {
+    "d": 2286,
+    "v": 30,
+    "vy": -9,
+    "x": 80
+   }
+  ],
+  "issues": [],
+  "features": 52,
+  "skipped": 6,
+  "zones": "S220 G483 S353 F104 P699 C337 B377 G261 P613 C260 B391 G336"
+ },
+ {
+  "seed": 22,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 128.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 469,
+    "impact": 4.7,
+    "air": 0.77,
+    "dist": 19.4,
+    "feat": "Waldkicker",
+    "lane": 1
+   },
+   {
+    "d": 1385,
+    "impact": 2.9,
+    "air": 0.77,
+    "dist": 19.8,
+    "feat": "Tischsprung",
+    "lane": 0
+   },
+   {
+    "d": 1398,
+    "impact": 4.6,
+    "air": 0.48,
+    "dist": 12,
+    "feat": "Tischsprung",
+    "lane": 0
+   },
+   {
+    "d": 1692,
+    "impact": 5.7,
+    "air": 0.58,
+    "dist": 14.7,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1875,
+    "impact": 2.6,
+    "air": 0.28,
+    "dist": 7.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2094,
+    "impact": 7,
+    "air": 1.87,
+    "dist": 37.7,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 29.11173273528673,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 451,
+    "v": 26.1,
+    "vy": -4.2,
+    "x": 28
+   },
+   {
+    "d": 1366,
+    "v": 26,
+    "vy": -1,
+    "x": 52
+   },
+   {
+    "d": 1387,
+    "v": 26.3,
+    "vy": -6.2,
+    "x": 51
+   },
+   {
+    "d": 1678,
+    "v": 26.6,
+    "vy": -5.9,
+    "x": 51
+   },
+   {
+    "d": 1868,
+    "v": 27.3,
+    "vy": -5.5,
+    "x": 35
+   },
+   {
+    "d": 2057,
+    "v": 21.3,
+    "vy": -3.9,
+    "x": 36
+   },
+   {
+    "d": 2976,
+    "v": 25.6,
+    "vy": 2.4,
+    "x": 44
+   }
+  ],
+  "issues": [],
+  "features": 52,
+  "skipped": 6,
+  "zones": "S220 G483 S353 F104 P699 C337 B377 G261 P613 C260 B391 G336"
+ },
+ {
+  "seed": 22,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 151.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 511,
+    "impact": 6.9,
+    "air": 1.14,
+    "dist": 27.5,
+    "feat": "Waldkicker",
+    "lane": 4
+   },
+   {
+    "d": 1405,
+    "impact": 12.9,
+    "air": 2.48,
+    "dist": 54.3,
+    "feat": "Tischsprung",
+    "lane": 0
+   },
+   {
+    "d": 2082,
+    "impact": 10.6,
+    "air": 1.48,
+    "dist": 26.1,
+    "feat": "cliff"
+   },
+   {
+    "d": 2099,
+    "impact": 6.5,
+    "air": 0.61,
+    "dist": 12.3,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 27.392921830756567,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 487,
+    "v": 24.8,
+    "vy": -1.5,
+    "x": -13
+   },
+   {
+    "d": 1359,
+    "v": 24.2,
+    "vy": 7.6,
+    "x": 8
+   },
+   {
+    "d": 2056,
+    "v": 18.9,
+    "vy": -5.3,
+    "x": 98
+   },
+   {
+    "d": 2087,
+    "v": 22.2,
+    "vy": -8.5,
+    "x": 91
+   }
+  ],
+  "issues": [],
+  "features": 52,
+  "skipped": 6,
+  "zones": "S220 G483 S353 F104 P699 C337 B377 G261 P613 C260 B391 G336"
+ },
+ {
+  "seed": 22,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 221.7,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1399,
+    "impact": 3.8,
+    "air": 0.63,
+    "dist": 11.1,
+    "feat": "Tischsprung",
+    "lane": 0
+   },
+   {
+    "d": 2063,
+    "impact": 10.4,
+    "air": 1.43,
+    "dist": 13,
+    "feat": "cliff"
+   },
+   {
+    "d": 2355,
+    "impact": 3,
+    "air": 0.64,
+    "dist": 10.3,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 23.672762107842665,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 1392,
+    "v": 17.8,
+    "vy": -0.3,
+    "x": 59
+   },
+   {
+    "d": 2054,
+    "v": 9.4,
+    "vy": -1.3,
+    "x": -59
+   },
+   {
+    "d": 2347,
+    "v": 16.4,
+    "vy": -2,
+    "x": 70
+   }
+  ],
+  "issues": [],
+  "features": 52,
+  "skipped": 6,
+  "zones": "S220 G483 S353 F104 P699 C337 B377 G261 P613 C260 B391 G336"
+ },
+ {
+  "seed": 29,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 184.6,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1724,
+    "impact": 4.7,
+    "air": 0.68,
+    "dist": 15.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2811,
+    "impact": 8.2,
+    "air": 1.15,
+    "dist": 14.2,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 25.24234552905363,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 7,
+    "x": -21,
+    "zone": "start",
+    "pow": 0.1,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 1708,
+    "v": 24.1,
+    "vy": -4,
+    "x": -79
+   },
+   {
+    "d": 2797,
+    "v": 12.9,
+    "vy": -2.6,
+    "x": -86
+   }
+  ],
+  "issues": [],
+  "features": 53,
+  "skipped": 1,
+  "zones": "S220 C417 S235 P575 B393 C448 G340 C287 C397 G421 S208 P476"
+ },
+ {
+  "seed": 29,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 146.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 436,
+    "impact": 2.5,
+    "air": 0.52,
+    "dist": 13.2,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 467,
+    "impact": 4.8,
+    "air": 0.53,
+    "dist": 13.3,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 1503,
+    "impact": 2.8,
+    "air": 0.98,
+    "dist": 27.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1645,
+    "impact": 3.6,
+    "air": 0.43,
+    "dist": 11.7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1667,
+    "impact": 3,
+    "air": 0.27,
+    "dist": 7.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1811,
+    "impact": 2.7,
+    "air": 0.35,
+    "dist": 10.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2480,
+    "impact": 3.1,
+    "air": 0.33,
+    "dist": 9.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2818,
+    "impact": 7.3,
+    "air": 1.12,
+    "dist": 21.6,
+    "feat": "cliff"
+   },
+   {
+    "d": 2835,
+    "impact": 7,
+    "air": 0.7,
+    "dist": 14.2,
+    "feat": "cliff"
+   },
+   {
+    "d": 2932,
+    "impact": 6.3,
+    "air": 0.78,
+    "dist": 16.7,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 30.662116885032265,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 23,
+    "zone": "start",
+    "pow": 0.11,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 423,
+    "v": 26.1,
+    "vy": -3,
+    "x": 73
+   },
+   {
+    "d": 454,
+    "v": 26.4,
+    "vy": -6.4,
+    "x": 72
+   },
+   {
+    "d": 1475,
+    "v": 29,
+    "vy": -4.9,
+    "x": 76
+   },
+   {
+    "d": 1633,
+    "v": 30,
+    "vy": -10.6,
+    "x": 94
+   },
+   {
+    "d": 1660,
+    "v": 30,
+    "vy": -9.3,
+    "x": 97
+   },
+   {
+    "d": 1801,
+    "v": 30,
+    "vy": -6.9,
+    "x": 88
+   },
+   {
+    "d": 2472,
+    "v": 30,
+    "vy": -8.8,
+    "x": 74
+   },
+   {
+    "d": 2796,
+    "v": 19.9,
+    "vy": -3.3,
+    "x": 86
+   },
+   {
+    "d": 2821,
+    "v": 21.5,
+    "vy": -6.2,
+    "x": 88
+   },
+   {
+    "d": 2915,
+    "v": 22.8,
+    "vy": -6.9,
+    "x": 85
+   }
+  ],
+  "issues": [],
+  "features": 53,
+  "skipped": 1,
+  "zones": "S220 C417 S235 P575 B393 C448 G340 C287 C397 G421 S208 P476"
+ },
+ {
+  "seed": 29,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 130.5,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1132,
+    "impact": 3.1,
+    "air": 0.57,
+    "dist": 15.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1462,
+    "impact": 1.9,
+    "air": 0.51,
+    "dist": 13.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1843,
+    "impact": 2.7,
+    "air": 0.38,
+    "dist": 9.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2518,
+    "impact": 5.5,
+    "air": 1.01,
+    "dist": 27,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2632,
+    "impact": 3.7,
+    "air": 0.17,
+    "dist": 4.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2815,
+    "impact": 6.4,
+    "air": 1.1,
+    "dist": 21.2,
+    "feat": "cliff"
+   },
+   {
+    "d": 2921,
+    "impact": 1.5,
+    "air": 0.24,
+    "dist": 5.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 28.623099980417877,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 1116,
+    "v": 27.4,
+    "vy": -3.3,
+    "x": 36
+   },
+   {
+    "d": 1449,
+    "v": 27.6,
+    "vy": -6.3,
+    "x": 37
+   },
+   {
+    "d": 1833,
+    "v": 25.8,
+    "vy": -5.6,
+    "x": 37
+   },
+   {
+    "d": 2492,
+    "v": 27.4,
+    "vy": -0.2,
+    "x": 38
+   },
+   {
+    "d": 2628,
+    "v": 27.7,
+    "vy": -7.9,
+    "x": 38
+   },
+   {
+    "d": 2793,
+    "v": 20,
+    "vy": -3.4,
+    "x": 41
+   },
+   {
+    "d": 2915,
+    "v": 24,
+    "vy": -6,
+    "x": 39
+   }
+  ],
+  "issues": [],
+  "features": 53,
+  "skipped": 1,
+  "zones": "S220 C417 S235 P575 B393 C448 G340 C287 C397 G421 S208 P476"
+ },
+ {
+  "seed": 29,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 153,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 391,
+    "impact": 3.8,
+    "air": 0.93,
+    "dist": 23.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 466,
+    "impact": 2.3,
+    "air": 0.47,
+    "dist": 11.4,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 613,
+    "impact": 3.4,
+    "air": 1.11,
+    "dist": 24.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1361,
+    "impact": 3,
+    "air": 0.41,
+    "dist": 10.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1844,
+    "impact": 2.7,
+    "air": 0.36,
+    "dist": 8.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2301,
+    "impact": 3.9,
+    "air": 0.95,
+    "dist": 23.5,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2807,
+    "impact": 7.9,
+    "air": 1.1,
+    "dist": 13.2,
+    "feat": "cliff"
+   }
+  ],
+  "topSpeed": 26.882236835820855,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 371,
+    "v": 25.4,
+    "vy": -1.3,
+    "x": 66
+   },
+   {
+    "d": 455,
+    "v": 24.8,
+    "vy": -2.6,
+    "x": 0
+   },
+   {
+    "d": 590,
+    "v": 22.6,
+    "vy": 0,
+    "x": -81
+   },
+   {
+    "d": 1354,
+    "v": 25.4,
+    "vy": -2.7,
+    "x": 11
+   },
+   {
+    "d": 1837,
+    "v": 25,
+    "vy": -4.1,
+    "x": 30
+   },
+   {
+    "d": 2282,
+    "v": 25.3,
+    "vy": -0.8,
+    "x": -37
+   },
+   {
+    "d": 2796,
+    "v": 12.2,
+    "vy": -0.9,
+    "x": 83
+   }
+  ],
+  "issues": [],
+  "features": 53,
+  "skipped": 1,
+  "zones": "S220 C417 S235 P575 B393 C448 G340 C287 C397 G421 S208 P476"
+ },
+ {
+  "seed": 29,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 234.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 257,
+    "impact": 3,
+    "air": 0.63,
+    "dist": 12.8,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 277,
+    "impact": 3.2,
+    "air": 0.8,
+    "dist": 16.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 522,
+    "impact": 1,
+    "air": 1.24,
+    "dist": 18.4,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 2
+   },
+   {
+    "d": 1176,
+    "impact": 2.6,
+    "air": 0.23,
+    "dist": 4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1447,
+    "impact": 2.9,
+    "air": 0.76,
+    "dist": 12.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1811,
+    "impact": 3.3,
+    "air": 0.43,
+    "dist": 7,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2026,
+    "impact": 6.9,
+    "air": 1.68,
+    "dist": 27.6,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2071,
+    "impact": 2,
+    "air": 1.17,
+    "dist": 17,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 2803,
+    "impact": 8.2,
+    "air": 1.12,
+    "dist": 11.9,
+    "feat": "cliff"
+   },
+   {
+    "d": 2920,
+    "impact": 4.1,
+    "air": 0.64,
+    "dist": 6.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 23.557435683451015,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 246,
+    "v": 21,
+    "vy": -2.4,
+    "x": 67
+   },
+   {
+    "d": 264,
+    "v": 21,
+    "vy": 0.1,
+    "x": 57
+   },
+   {
+    "d": 509,
+    "v": 15.5,
+    "vy": 2.7,
+    "x": -91
+   },
+   {
+    "d": 1174,
+    "v": 17.6,
+    "vy": -2.6,
+    "x": 10
+   },
+   {
+    "d": 1438,
+    "v": 17.3,
+    "vy": 1,
+    "x": 2
+   },
+   {
+    "d": 1805,
+    "v": 16.7,
+    "vy": -2,
+    "x": 83
+   },
+   {
+    "d": 2006,
+    "v": 17.4,
+    "vy": 3.3,
+    "x": 2
+   },
+   {
+    "d": 2059,
+    "v": 15.3,
+    "vy": 3.1,
+    "x": -53
+   },
+   {
+    "d": 2795,
+    "v": 11,
+    "vy": -2.2,
+    "x": -60
+   },
+   {
+    "d": 2915,
+    "v": 10.4,
+    "vy": -1.4,
+    "x": 68
+   }
+  ],
+  "issues": [],
+  "features": 53,
+  "skipped": 1,
+  "zones": "S220 C417 S235 P575 B393 C448 G340 C287 C397 G421 S208 P476"
+ },
+ {
+  "seed": 36,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 191.9,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 891,
+    "impact": 10.5,
+    "air": 1.49,
+    "dist": 15.6,
+    "feat": "cliff"
+   },
+   {
+    "d": 1132,
+    "impact": 4.8,
+    "air": 1.12,
+    "dist": 14.5,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 25.515380363606308,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 7,
+    "x": -21,
+    "zone": "start",
+    "pow": 0.11,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 876,
+    "v": 11,
+    "vy": -2.1,
+    "x": -90
+   },
+   {
+    "d": 1117,
+    "v": 13.8,
+    "vy": 4.1,
+    "x": -81
+   }
+  ],
+  "issues": [
+   "Zone 5: Big Air bei 1708 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 10: Big Air bei 3365 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 27,
+  "skipped": 5,
+  "zones": "S220 G426 C400 F109 C355 B475 F196 S347 F149 B384 B527 F161 C340 S267"
+ },
+ {
+  "seed": 36,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 152.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 400,
+    "impact": 3.8,
+    "air": 0.64,
+    "dist": 16,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 913,
+    "impact": 7.7,
+    "air": 1.82,
+    "dist": 33.9,
+    "feat": "cliff"
+   },
+   {
+    "d": 1126,
+    "impact": 2.8,
+    "air": 0.47,
+    "dist": 9.7,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 30.657606891949747,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 22,
+    "zone": "start",
+    "pow": 0.12,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 384,
+    "v": 25.7,
+    "vy": -4.7,
+    "x": 81
+   },
+   {
+    "d": 880,
+    "v": 19.6,
+    "vy": -3.2,
+    "x": 79
+   },
+   {
+    "d": 1117,
+    "v": 21.1,
+    "vy": -2.5,
+    "x": 92
+   }
+  ],
+  "issues": [
+   "Zone 5: Big Air bei 1708 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 10: Big Air bei 3365 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 27,
+  "skipped": 5,
+  "zones": "S220 G426 C400 F109 C355 B475 F196 S347 F149 B384 B527 F161 C340 S267"
+ },
+ {
+  "seed": 36,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 133.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 424,
+    "impact": 5.2,
+    "air": 0.98,
+    "dist": 25.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 905,
+    "impact": 8.3,
+    "air": 1.68,
+    "dist": 32.4,
+    "feat": "cliff"
+   },
+   {
+    "d": 1123,
+    "impact": 2.1,
+    "air": 0.31,
+    "dist": 6.4,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1224,
+    "impact": 6.7,
+    "air": 1.37,
+    "dist": 30,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1309,
+    "impact": 8.9,
+    "air": 1.72,
+    "dist": 41.8,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   }
+  ],
+  "topSpeed": 29.309750699327218,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 399,
+    "v": 26.6,
+    "vy": -3.3,
+    "x": 44
+   },
+   {
+    "d": 874,
+    "v": 20,
+    "vy": -2.8,
+    "x": 34
+   },
+   {
+    "d": 1117,
+    "v": 21.2,
+    "vy": -2.5,
+    "x": 46
+   },
+   {
+    "d": 1194,
+    "v": 22.6,
+    "vy": -0.3,
+    "x": 43
+   },
+   {
+    "d": 1268,
+    "v": 25.3,
+    "vy": -0.3,
+    "x": 51
+   }
+  ],
+  "issues": [
+   "Zone 5: Big Air bei 1708 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 10: Big Air bei 3365 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 27,
+  "skipped": 5,
+  "zones": "S220 G426 C400 F109 C355 B475 F196 S347 F149 B384 B527 F161 C340 S267"
+ },
+ {
+  "seed": 36,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 167.2,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 436,
+    "impact": 5,
+    "air": 1.02,
+    "dist": 25.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 898,
+    "impact": 8.2,
+    "air": 1.46,
+    "dist": 23.8,
+    "feat": "cliff"
+   },
+   {
+    "d": 1124,
+    "impact": 3.1,
+    "air": 0.44,
+    "dist": 6.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1318,
+    "impact": 9.2,
+    "air": 2.16,
+    "dist": 47.8,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 1413,
+    "impact": 11.2,
+    "air": 1.83,
+    "dist": 38.6,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 1839,
+    "impact": 18.1,
+    "air": 2.95,
+    "dist": 69,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 2310,
+    "impact": 4.5,
+    "air": 0.78,
+    "dist": 18.1,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 32.64129333377196,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 415,
+    "v": 25.7,
+    "vy": -2.2,
+    "x": 45
+   },
+   {
+    "d": 882,
+    "v": 17,
+    "vy": -2.9,
+    "x": -25
+   },
+   {
+    "d": 1117,
+    "v": 15.8,
+    "vy": -2,
+    "x": 110
+   },
+   {
+    "d": 1278,
+    "v": 23.5,
+    "vy": 4.1,
+    "x": 62
+   },
+   {
+    "d": 1381,
+    "v": 22.1,
+    "vy": 3.3,
+    "x": -21
+   },
+   {
+    "d": 1773,
+    "v": 25.6,
+    "vy": 0.3,
+    "x": -13
+   },
+   {
+    "d": 2296,
+    "v": 25.5,
+    "vy": -9.4,
+    "x": -50
+   }
+  ],
+  "issues": [
+   "Zone 5: Big Air bei 1708 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 10: Big Air bei 3365 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 27,
+  "skipped": 5,
+  "zones": "S220 G426 C400 F109 C355 B475 F196 S347 F149 B384 B527 F161 C340 S267"
+ },
+ {
+  "seed": 36,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 234.9,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 889,
+    "impact": 6.7,
+    "air": 1,
+    "dist": 9.7,
+    "feat": "cliff"
+   },
+   {
+    "d": 1463,
+    "impact": 4.2,
+    "air": 0.82,
+    "dist": 14.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1759,
+    "impact": 10.5,
+    "air": 2.57,
+    "dist": 41,
+    "feat": "Big Air",
+    "lane": 0
+   },
+   {
+    "d": 1778,
+    "impact": 9.3,
+    "air": 0.96,
+    "dist": 17.5,
+    "feat": "Big Air",
+    "lane": 0
+   }
+  ],
+  "topSpeed": 25.925349098624075,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 884,
+    "v": 10,
+    "vy": -1.3,
+    "x": -21
+   },
+   {
+    "d": 1451,
+    "v": 18.5,
+    "vy": 0.6,
+    "x": -19
+   },
+   {
+    "d": 1721,
+    "v": 17.6,
+    "vy": 4.6,
+    "x": -8
+   },
+   {
+    "d": 1763,
+    "v": 21.7,
+    "vy": -10.7,
+    "x": 10
+   }
+  ],
+  "issues": [
+   "Zone 5: Big Air bei 1708 m landet bei Höchsttempo hart (19.9 m/s)",
+   "Zone 10: Big Air bei 3365 m landet bei Höchsttempo hart (19.9 m/s)"
+  ],
+  "features": 27,
+  "skipped": 5,
+  "zones": "S220 G426 C400 F109 C355 B475 F196 S347 F149 B384 B527 F161 C340 S267"
+ },
+ {
+  "seed": 43,
+  "mode": "Frei -85 aufrecht",
+  "reached": 3000,
+  "time": 174.9,
+  "crashes": [],
+  "landings": [],
+  "topSpeed": 25.500722072962805,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 6,
+    "x": -20,
+    "zone": "start",
+    "pow": 0.12,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 2999,
+    "v": 15.2,
+    "vy": -3.6,
+    "x": -86
+   }
+  ],
+  "issues": [],
+  "features": 50,
+  "skipped": 3,
+  "zones": "S220 G427 S260 P474 B309 C333 S305 F161 C317 C335 G331 C240 P601"
+ },
+ {
+  "seed": 43,
+  "mode": "Frei +85 Hocke",
+  "reached": 3000,
+  "time": 141.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 522,
+    "impact": 4.8,
+    "air": 1.05,
+    "dist": 27.3,
+    "feat": "Waldkicker",
+    "lane": 2
+   },
+   {
+    "d": 699,
+    "impact": 1.5,
+    "air": 0.45,
+    "dist": 12.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1729,
+    "impact": 2.4,
+    "air": 0.44,
+    "dist": 12.7,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 31.099347579429367,
+  "stuck": 1,
+  "hits": 0,
+  "respawns": 0,
+  "stuckAt": [
+   {
+    "d": 8,
+    "x": 22,
+    "zone": "start",
+    "pow": 0.1,
+    "sl": 0.24
+   }
+  ],
+  "takeoffs": [
+   {
+    "d": 497,
+    "v": 26.7,
+    "vy": -2.3,
+    "x": 98
+   },
+   {
+    "d": 687,
+    "v": 30,
+    "vy": -11.2,
+    "x": 91
+   },
+   {
+    "d": 1716,
+    "v": 29.9,
+    "vy": -6.4,
+    "x": 86
+   },
+   {
+    "d": 2998,
+    "v": 25.8,
+    "vy": -6.6,
+    "x": 83
+   }
+  ],
+  "issues": [],
+  "features": 50,
+  "skipped": 3,
+  "zones": "S220 G427 S260 P474 B309 C333 S305 F161 C317 C335 G331 C240 P601"
+ },
+ {
+  "seed": 43,
+  "mode": "Frei +40 Hocke",
+  "reached": 3000,
+  "time": 126.9,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 502,
+    "impact": 6.1,
+    "air": 1.24,
+    "dist": 32.3,
+    "feat": "Waldkicker",
+    "lane": 2
+   },
+   {
+    "d": 1419,
+    "impact": 4.9,
+    "air": 0.77,
+    "dist": 19.2,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1719,
+    "impact": 7.5,
+    "air": 1.67,
+    "dist": 43.9,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 2034,
+    "impact": 1.7,
+    "air": 0.4,
+    "dist": 10.3,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 29.310189324325638,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 473,
+    "v": 26.8,
+    "vy": -1.6,
+    "x": 56
+   },
+   {
+    "d": 1399,
+    "v": 26.2,
+    "vy": -6,
+    "x": 47
+   },
+   {
+    "d": 1676,
+    "v": 27.6,
+    "vy": -0.3,
+    "x": 33
+   },
+   {
+    "d": 2023,
+    "v": 28,
+    "vy": -10,
+    "x": 39
+   },
+   {
+    "d": 2999,
+    "v": 22,
+    "vy": -4.6,
+    "x": 39
+   }
+  ],
+  "issues": [],
+  "features": 50,
+  "skipped": 3,
+  "zones": "S220 G427 S260 P474 B309 C333 S305 F161 C317 C335 G331 C240 P601"
+ },
+ {
+  "seed": 43,
+  "mode": "Quer-Slalom Hocke",
+  "reached": 3000,
+  "time": 147.8,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 458,
+    "impact": 4.9,
+    "air": 1.06,
+    "dist": 26,
+    "feat": "Waldkicker",
+    "lane": 2
+   },
+   {
+    "d": 508,
+    "impact": 12.6,
+    "air": 2.05,
+    "dist": 46.5,
+    "feat": "Waldkicker",
+    "lane": 2
+   },
+   {
+    "d": 600,
+    "impact": 0.7,
+    "air": 0.22,
+    "dist": 4.3,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1886,
+    "impact": 3,
+    "air": 0.47,
+    "dist": 11.6,
+    "feat": "Kicker",
+    "lane": 0
+   },
+   {
+    "d": 1979,
+    "impact": 2.4,
+    "air": 0.27,
+    "dist": 6.6,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 27.08195231873124,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 440,
+    "v": 25.1,
+    "vy": -0.8,
+    "x": 39
+   },
+   {
+    "d": 474,
+    "v": 24.2,
+    "vy": 4.8,
+    "x": 14
+   },
+   {
+    "d": 596,
+    "v": 20.2,
+    "vy": -2.6,
+    "x": -93
+   },
+   {
+    "d": 1876,
+    "v": 25.5,
+    "vy": -4.4,
+    "x": 60
+   },
+   {
+    "d": 1972,
+    "v": 26,
+    "vy": -6.5,
+    "x": 100
+   },
+   {
+    "d": 2998,
+    "v": 22.5,
+    "vy": -3.2,
+    "x": 76
+   }
+  ],
+  "issues": [],
+  "features": 50,
+  "skipped": 3,
+  "zones": "S220 G427 S260 P474 B309 C333 S305 F161 C317 C335 G331 C240 P601"
+ },
+ {
+  "seed": 43,
+  "mode": "Quer-Slalom aufrecht",
+  "reached": 3000,
+  "time": 207.4,
+  "crashes": [],
+  "landings": [
+   {
+    "d": 1119,
+    "impact": 3.4,
+    "air": 0.72,
+    "dist": 13.2,
+    "feat": "Kicker (Seitenlinie)",
+    "lane": 1
+   },
+   {
+    "d": 1410,
+    "impact": 2.9,
+    "air": 0.77,
+    "dist": 14.1,
+    "feat": "-",
+    "lane": -1
+   },
+   {
+    "d": 1695,
+    "impact": 4.8,
+    "air": 0.43,
+    "dist": 8.9,
+    "feat": "-",
+    "lane": -1
+   }
+  ],
+  "topSpeed": 24.077234841680376,
+  "stuck": 0,
+  "hits": 0,
+  "respawns": 0,
+  "takeoffs": [
+   {
+    "d": 1108,
+    "v": 18.6,
+    "vy": 0.9,
+    "x": -37
+   },
+   {
+    "d": 1400,
+    "v": 18.9,
+    "vy": -1.6,
+    "x": 47
+   },
+   {
+    "d": 1690,
+    "v": 22.5,
+    "vy": -7.2,
+    "x": -43
+   },
+   {
+    "d": 2999,
+    "v": 13,
+    "vy": -4.4,
+    "x": 103
+   }
+  ],
+  "issues": [],
+  "features": 50,
+  "skipped": 3,
+  "zones": "S220 G427 S260 P474 B309 C333 S305 F161 C317 C335 G331 C240 P601"
+ }
+]
