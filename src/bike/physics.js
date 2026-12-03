@@ -52,7 +52,7 @@ export const BIKE = {
 
 // Haftung je Boden (KONZEPT Abschnitt 3). Phase 1: überall „Erde fest“.
 // Bremsen je Taste (Hebel vorn, hinten): Pfeil runter beide, links nur hinten, rechts nur vorn
-export const BRAKE_KEYS = { both: [0.28, 0.55], rear: [0, 1], front: [1, 0] };
+export const BRAKE_KEYS = { both: [0.27, 0.42], rear: [0, 1], front: [1, 0] };
 
 export const GROUND = {
   erde: { name: 'Erde fest', mu: 0.95, muWet: 0.6, crr: 1 },
@@ -362,22 +362,23 @@ export class BikePhysics {
       ACC.addScaledVector(v, -drag / vv);
     }
 
-    // ---- Seitenkraft: die Reifen bauen Querrutschen ab, geteilt nach Radlast, begrenzt durch den Reibkreis
+    // ---- Seitenkraft: die Reifen bauen Querrutschen ab, geteilt nach Radlast, begrenzt durch den Reibkreis.
+    // Die Auslastung zählt nur, was die Kurve und der Hang verlangen; schafft ein Rad seinen Teil nicht, übernimmt das andere den Rest.
     let fySum = 0;
     if (grounded) {
-      const need = -(M * vLat / B.slipTau + ACC.dot(tL));
-      const nSum = this.w[0].N + this.w[1].N;
-      for (let i = 0; i < 2; i++) {
-        const W = this.w[i];
-        if (!W.contact) { W.Fy = 0; W.util = 0; continue; }
-        const want = need * W.N / Math.max(1, nSum);
-        const Fy = clamp(want, -W.cap, W.cap);
-        W.Fy = Fy;
-        W.util = Math.abs(want) / Math.max(1, W.cap);
-        fySum += Fy;
-      }
+      const side = ACC.dot(tL);
+      const need = -(M * vLat / B.slipTau + side);
+      const turn = M * vH * this.yawRate - side;
+      const nSum = Math.max(1, this.w[0].N + this.w[1].N);
+      const [wf, wr] = this.w;
+      let fr = wr.contact ? clamp(need * wr.N / nSum, -wr.cap, wr.cap) : 0;
+      let ff = wf.contact ? clamp(need - fr, -wf.cap, wf.cap) : 0;
+      if (wr.contact) fr = clamp(need - ff, -wr.cap, wr.cap);
+      wf.Fy = ff; wr.Fy = fr;
+      for (const W of this.w) W.util = W.contact ? Math.abs(turn * W.N / nSum) / Math.max(1, W.cap) : 0;
+      fySum = ff + fr;
       ACC.addScaledVector(tL, fySum);
-    }
+    } else for (const W of this.w) { W.Fy = 0; W.util = 0; }
     for (const W of this.w) W.utilS += ((W.contact ? W.util : 0) - W.utilS) * Math.min(1, dt / 0.05);
 
     // ---- Nicken in der Luft: der Fahrer dreht das Rad (W vorn runter, S hinten runter), sonst langsam zur Flugbahn
@@ -438,7 +439,8 @@ export class BikePhysics {
     if (i !== 0 || this.w[1].contact === undefined) return;
     const rel = this.pitchRel || 0;
     this.lastTouch = { impact: W.touch, rel };
-    if (W.touch > 2.3 && rel < -12 && this.hard <= 0) {
+    // nach einer Landung auf dem Hinterrad ist das Nachsetzen des Vorderrads normal
+    if (W.touch > 2.3 && rel < -12 && this.hard <= 0 && this.landT > 0.35) {
       this.hard = 0.5;
       this.vel.multiplyScalar(0.88);
       this.events.push({ type: 'hardland', why: 'Vorderrad zuerst aufgesetzt' });

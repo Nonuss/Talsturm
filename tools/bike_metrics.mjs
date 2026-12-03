@@ -72,10 +72,11 @@ function row(name, ist, ziel, ok, note = '') { rows.push({ name, ist, ziel, ok, 
   const v0 = 40 / 3.6;
   const b = bike(flat, v0);
   const [bf, br] = BRAKE_KEYS.both;
-  const r = run(b, () => ({ ...IDLE(), weight: -1, brakeF: bf, brakeR: br }), 6, (t, bb) => bb.speed < 0.05 || bb.crashed > 0);
+  let lockR = 0, lockF = 0;
+  const r = run(b, () => ({ ...IDLE(), weight: -1, brakeF: bf, brakeR: br }), 6, (t, bb) => { lockF += bb.w[0].lock ? DT : 0; lockR += bb.w[1].lock ? DT : 0; return bb.speed < 0.05 || bb.crashed > 0; });
   const dist = -b.pos.z;
   const c = crashOf(r);
-  row('Bremsweg aus 40 km/h, beide Bremsen, Gewicht hinten', `${dist.toFixed(1)} m`, '9 bis 12 m, kein Überschlag', dist >= 9 && dist <= 12 && !c, c ? 'Sturz: ' + c.why : `${r.t.toFixed(2)} s`);
+  row('Bremsweg aus 40 km/h, beide Bremsen, Gewicht hinten', `${dist.toFixed(1)} m`, '9 bis 12 m, kein Überschlag', dist >= 9 && dist <= 12 && !c, c ? 'Sturz: ' + c.why : `${r.t.toFixed(2)} s, blockiert vorn ${lockF.toFixed(2)} s, hinten ${lockR.toFixed(2)} s`);
   if (VERBOSE) console.log(r.log.join('\n'));
 }
 
