@@ -14,7 +14,7 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
 | Vorlage | `ski-vorlage.nosync/` = Gipfelsturm v60 (Commit 279b96f), nur lesen, nie ändern, nichts ins Ski-Repository pushen |
-| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/talsturm` noch nicht angelegt (Noah), danach online unter `https://nonuss.github.io/talsturm/` |
+| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/Talsturm` (öffentlich, seit 3.12. gepusht), online unter `https://nonuss.github.io/Talsturm/`, sobald Pages auf „GitHub Actions“ steht |
 
 ## Entscheidungen (2026-12-02, Planungschat)
 
@@ -108,7 +108,7 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 
 ## Offen
 
-- Noah legt `Nonuss/talsturm` an, danach erster Push und GitHub Pages (Befehl steht im Verlauf vom 3.12.).
+- GitHub Pages ist noch nicht eingeschaltet: Der erste Lauf hat das Spiel gebaut, nur das Veröffentlichen scheiterte. Noah stellt unter Settings, Pages die Quelle auf „GitHub Actions“, danach den Lauf neu starten.
 - Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
 - Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
 - Bunny Hop ist in Phase 1 nur ein Stoß nach oben; Vorspannen und Fahrer als eigene Masse kommen in Phase 2.
@@ -145,7 +145,7 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 - Alle Speicherschlüssel auf `talsturm_` (`grep -r gipfelsturm_ src` leer), Gipfelsturm-Berichte nach `docs/gipfelsturm/`.
 - `CLAUDE.md` nach Vault-Vorlage, `docs/FORTSCHRITT.md` und `docs/KONZEPT.md`; im Projektordner zeigen beide Dateien auf den neuen Ort.
 - Geprüft: Build ohne Fehler, Freeride und Rennen starten ohne Konsolenfehler, im Speicher nur `talsturm_`-Schlüssel.
-- Offen: Repository anlegen (Noah) und erster Push. Befehl, im Projektordner auszuführen: `gh repo create Nonuss/talsturm --public --source=spiel.nosync --remote=origin --push`, danach unter Settings, Pages die Quelle „GitHub Actions“ wählen.
+- Repository `Nonuss/Talsturm` von Noah im Browser angelegt, `main` gepusht (3.12.). Pages noch einschalten.
 
 ### 2026-12-02: Planung
 
