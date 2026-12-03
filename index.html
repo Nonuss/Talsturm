@@ -2,164 +2,17 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Talsturm, Bergab mit dem Bike</title>
-  <meta name="theme-color" content="#2f6fd0" />
-  <meta name="description" content="Mountainbike-Spiel im Browser: endloser Sommerberg und Downhill-Rennen. Läuft nach dem ersten Laden auch offline." />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Talsturm Vorschau</title>
+  <meta name="robots" content="noindex" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Talsturm" />
-  <link rel="stylesheet" href="/src/style.css" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #9fb8c8; }
+    #c { display: block; width: 100%; height: 100%; }
+  </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <canvas id="snap" aria-hidden="true"></canvas>
-  <div id="modeLoad" class="hidden" role="status" aria-live="polite"><span id="modeLoadText">Berg wird erzeugt</span><i></i></div>
-
-  <div id="tut" class="hidden" role="status" aria-live="polite">
-    <div class="tstep" id="tutStep"></div>
-    <div class="ttext" id="tutText"></div>
-    <div class="tbar"><i id="tutFill"></i></div>
-    <button id="tutSkip" type="button">Überspringen</button>
-  </div>
-  <div id="hud" class="hidden">
-    <div class="panel tl">
-      <div class="label" id="lblMain">Zeit</div>
-      <div id="time" class="big">0:00.00</div>
-      <div id="best" class="small"></div>
-    </div>
-    <div class="panel tr">
-      <div class="label" id="lblSide">Tore</div>
-      <div id="gates" class="big">0<span>/0</span></div>
-      <div id="penalty" class="small"></div>
-    </div>
-    <div class="speedo">
-      <div id="speed">0</div>
-      <div class="unit">km/h</div>
-      <div class="bar"><div id="speedfill"></div></div>
-    </div>
-    <div id="progress"><div id="progfill"></div><div id="progdot"></div><div class="flag">ZIEL</div></div>
-    <div id="msg"></div>
-    <div id="rew" class="hidden" aria-hidden="true"><span>Zurückspulen</span><div class="rbar"><i id="rewFill"></i></div></div>
-    <div id="zone"></div>
-    <button id="fsBtn" aria-label="Vollbild an oder aus" title="Vollbild (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
-    <canvas id="minimap" width="150" height="230"></canvas>
-    <div id="hint" aria-hidden="true"><span><kbd>A</kbd><kbd>D</kbd>lenken</span><span><kbd>W</kbd>Hocke</span><span><kbd>S</kbd>bremsen</span><span><kbd>Leer</kbd>springen</span><span class="nh"><kbd>1</kbd>bis<kbd>0</kbd>Spezialtricks</span><span class="nh"><kbd>Q</kbd>zurückspulen</span><span><kbd>Esc</kbd>Menü</span></div>
-  </div>
-
-  <div id="count"></div>
-
-  <div id="menu" class="menu">
-    <div class="mtop">
-      <div class="brand">Talsturm <small id="ver" title="Spielversion"></small></div>
-      <div class="mcount" aria-hidden="true"><b id="mIdx">01</b><span>/ 03</span></div>
-    </div>
-    <button class="marrow prev" id="mPrev" aria-label="Vorheriger Modus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
-    <button class="marrow next" id="mNext" aria-label="Nächster Modus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
-
-    <div class="mmain">
-      <div class="kicker" id="menuKicker"></div>
-      <h1 id="mName" aria-live="polite"></h1>
-      <p class="mline" id="mLine"></p>
-      <div class="racepick hidden" id="racePick">
-        <div class="seg disc" id="optDisc" role="group" aria-label="Disziplin (Pfeil hoch und runter)"><button data-v="sl">Slalom</button><button data-v="gs">Riesentorlauf</button><button data-v="sg">Super-G</button><button data-v="dh">Abfahrt</button></div>
-        <button id="cupOpen" type="button" aria-expanded="false" aria-controls="cupBox">Weitere Rennen ansehen</button>
-      </div>
-      <div class="cupbox hidden" id="cupBox">
-        <button id="cupBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Zurück zu den Hauptrennen</button>
-        <div class="cuplist" id="optCup" role="group" aria-label="Weitere Rennen (Pfeil hoch und runter, Ziffern 1 bis 0)"></div>
-      </div>
-      <div class="mrow">
-        <button id="startBtn" class="cta">Start <small>Enter</small></button>
-        <div class="mbest"><span id="mBestLbl">Bestzeit</span><b id="mBest"></b></div>
-        <div class="seg gear" id="optGear" role="group" aria-label="Ausrüstung (Taste B)"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div>
-      </div>
-      <div id="loading">Lade Berg …</div>
-    </div>
-
-    <div class="mdots" id="mDots" role="group" aria-label="Modus wählen"></div>
-
-    <div class="mtools">
-      <button aria-haspopup="dialog" id="shopBtn">Shop</button>
-      <button data-dlg="dlgOutfit" aria-haspopup="dialog">Outfit</button>
-      <button data-dlg="dlgSettings" aria-haspopup="dialog">Einstellungen</button>
-      <button data-dlg="dlgKeys" aria-haspopup="dialog">Steuerung</button>
-      <button data-dlg="dlgDonate" aria-haspopup="dialog" id="donateBtn" hidden>Unterstützen</button>
-    </div>
-
-    <div class="dlg hidden" id="dlgDonate" role="dialog" aria-label="Unterstützen">
-      <header><b>Unterstützen</b><button class="x" aria-label="Schließen">×</button></header>
-      <p class="donate">Talsturm ist gratis und ohne Werbung. Wenn dir das Spiel Spaß macht, kannst du die Weiterentwicklung mit einer kleinen Spende unterstützen.</p>
-      <p class="donate small">Ganz freiwillig: Du bekommst dafür nichts im Spiel, alle fahren mit denselben Chancen. Die Zahlung läuft über eine externe Seite, die sich in einem neuen Fenster öffnet.</p>
-      <a id="donateLink" class="cta donatecta">Unterstützen</a>
-    </div>
-
-
-    <div class="dlg hidden" id="dlgOutfit" role="dialog" aria-label="Outfit">
-      <header><b>Outfit</b><button class="x" aria-label="Schließen">×</button></header>
-      <div class="owned seg" id="ownedOutfits" role="group" aria-label="Gekaufte Outfits"></div>
-      <p class="ownedhint" id="ownedHint"></p>
-      <div class="outfit">
-        <div class="row"><span>Jacke</span><div class="swatches" id="swJacket"></div><input type="color" id="colJacket" aria-label="Eigene Jackenfarbe" /></div>
-        <div class="row"><span>Akzent</span><div class="swatches" id="swAccent"></div><input type="color" id="colAccent" aria-label="Eigene Akzentfarbe" /></div>
-        <div class="row"><span>Hose</span><div class="swatches" id="swPants"></div><input type="color" id="colPants" aria-label="Eigene Hosenfarbe" /></div>
-      </div>
-    </div>
-
-    <div class="dlg hidden" id="dlgSettings" role="dialog" aria-label="Einstellungen">
-      <header><b>Einstellungen</b><button class="x" aria-label="Schließen">×</button></header>
-      <div class="outfit">
-        <div class="row"><span>Grafik</span><div class="seg" id="quality"><button data-q="auto">Auto</button><button data-q="ultra" class="notouch">Ultra</button><button data-q="high">Hoch</button><button data-q="mid">Mittel</button><button data-q="low">Niedrig</button><button data-q="minimal">Sparsam</button></div></div>
-        <div class="row"><span>Tutorial</span><div class="seg"><button id="tutStart" type="button">Starten</button></div></div>
-        <div class="row"><span>Ton</span><div class="seg" id="optSound"><button data-v="1">An</button><button data-v="0">Aus</button></div></div>
-        <div class="row"><span>Kamera</span><div class="seg" id="optCam"><button data-v="0">Verfolger</button><button data-v="1">Ego-Sicht</button></div></div>
-        <div class="row"><span>Geist der Bestzeit</span><div class="seg" id="optGhost"><button data-v="auto">Auto</button><button data-v="on">An</button><button data-v="off">Aus</button></div></div>
-        <div class="row touchonly"><span>Lenkung</span><div class="seg" id="optSteer"><button data-v="tilt">Neigen</button><button data-v="thumb">Daumen</button><button data-v="stick">Joystick</button></div></div>
-        <div class="row fsrow"><span>Vollbild</span><div class="seg" id="optFs"><button data-v="1">An</button><button data-v="0">Aus</button></div></div>
-      </div>
-    </div>
-
-    <div class="dlg hidden wide" id="dlgKeys" role="dialog" aria-label="Steuerung">
-      <header><b>Steuerung</b><button class="x" aria-label="Schließen">×</button></header>
-      <div class="keys">
-        <div><kbd>A</kbd><kbd>D</kbd><span>Lenken</span><kbd>W</kbd><span>Hocke</span><kbd>S</kbd><span>Bremsen</span><kbd class="wide">Leertaste</kbd><span>Springen</span></div>
-        <div class="air"><em>In der Luft</em><kbd>S</kbd><span>Backflip</span><kbd>W</kbd><span>Frontflip</span><kbd>A</kbd><kbd>D</kbd><span>Spin, halbe Drehung landet rückwärts</span></div>
-        <div class="air"><em>Spezialtricks</em><kbd>1</kbd><span>Cork 720</span><kbd>2</kbd><span>Rodeo 540</span><kbd>3</kbd><span>Japan Air</span><kbd>4</kbd><span>Iron Cross</span><kbd>5</kbd><span>Doppel-Backflip (viel Luft nötig)</span><kbd>6</kbd><span>Misty 720</span><kbd>7</kbd><span>Flatspin 540</span><kbd>8</kbd><span>Double Cork 1080 (viel Luft nötig)</span><kbd>9</kbd><span>Daffy</span><kbd>0</kbd><span>Triple Cork 1440 (sehr viel Luft nötig)</span></div>
-        <div class="air"><em>Grabs</em><kbd class="wide">Leertaste</kbd><span>Safety</span><kbd>←</kbd><span>Mute</span><kbd>→</kbd><span>Tail</span></div>
-        <div class="air"><em>Rail und Box</em><span>über die Rampe auffahren und bis zum Ende rutschen, man fällt nicht herunter; A und D lehnen leicht zur Seite, Leertaste springt ab</span></div>
-        <div class="air"><em>Sonst</em><kbd>E</kbd><span>Ski-Trick am Boden: Nose Butter mit Park Twin, Powder Slash mit Powder 118</span><kbd>A/D</kbd><span>auf Rail und Box kräftig halten: drehen (Swap)</span><kbd>Q</kbd><span>halten: Zurückspulen (bis 8 s, nicht im Heli)</span><kbd>F</kbd><span>Respawn-Punkt</span><kbd>T</kbd><span>dorthin zurück</span><kbd>C</kbd><span>Kamera</span><kbd>V</kbd><span>Vollbild</span><kbd>M</kbd><span>Ton</span><kbd>B</kbd><span>Ski oder Snowboard (im Menü)</span><kbd>Esc</kbd><span>Menü</span></div>
-      </div>
-      <div class="touchkeys">
-        <div><b>Handy quer halten.</b> Neigen wie ein Lenkrad lenkt, oder mit dem Daumen ziehen. Oder unter Einstellungen den <b>Joystick</b> wählen: links unten aufsetzen, zur Seite lenkt, nach unten Hocke, nach oben bremsen (beides kombinierbar); in der Luft zur Seite drehen, nach unten Frontflip, nach oben Backflip.</div>
-        <div>Knöpfe: <b>Sprung</b> (in der Luft halten für einen Grab), <b>Hocke</b>, <b>Bremse</b>.</div>
-        <div>In der Luft: <b>nach oben wischen</b> Backflip, <b>nach unten wischen</b> Frontflip, <b>seitlich wischen und halten</b> Grab, <b>neigen</b> Spin. Der <b>Stern</b> zeigt einen Spezialtrick mit eigener Kamera, wenn die Flugzeit reicht. Am Boden macht der Stern mit dem Park Twin einen Nose Butter, mit dem Powder 118 einen Powder Slash.</div>
-        <div>Rechts oben: Menü, Kamera, Zurückspulen (halten), Respawn-Punkt (tippen = zurück, halten = neu setzen). Lenkung (Neigen oder Daumen) unter Einstellungen.</div>
-      </div>
-    </div>
-  </div>
-
-  <div id="tour" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText">
-    <svg id="tourSvg" aria-hidden="true"><path id="tourDim" fill-rule="evenodd" /><path id="tourRing" /></svg>
-    <div id="tourCard">
-      <div class="tstep" id="tourStep"></div>
-      <div aria-live="polite"><b id="tourTitle"></b><p id="tourText"></p></div>
-      <div class="tourbtns"><button id="tourSkip" type="button">Überspringen</button><button id="tourNext" type="button">Weiter</button></div>
-    </div>
-  </div>
-
-  <div id="finish" class="overlay hidden">
-    <div class="card">
-      <div class="kicker" id="finTitle">Im Ziel</div>
-      <h1 id="finTime">0:00.00</h1>
-      <div class="stats" id="finStats"></div>
-      <button id="againBtn" class="cta">Nochmal <small>R</small></button>
-      <button id="menuBtn" class="ghost">Menü <small>Esc</small></button>
-      <a id="finDonate" class="findonate" hidden>Gefällt dir Talsturm? Unterstützen</a>
-    </div>
-  </div>
-
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -11,7 +11,6 @@
 //  5. Hindernisse, Wand-Regel ab 60 Grad, Stürze mit Grund in Klartext.
 // Achsen: Fahrtrichtung bei heading 0 ist -z (wie im Ski-Spiel), rechts ist +x, oben +y.
 import * as THREE from 'three';
-import * as C from '../course.js';
 
 const G = 9.81;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -59,17 +58,8 @@ export const GROUND = {
 };
 
 // ---------------------------------------------------------------- Gelände-Schnittstelle
-/** Gelände aus course.js (Spiel und Bot). Der Messstand gibt eigene Testböden mit derselben Form. */
-export const courseTerrain = {
-  ground: (x, z, y) => C.groundAt(x, z, y),
-  normal: (x, z, y, out) => C.groundNormal(x, z, y, out),
-  surface: () => GROUND.erde,
-  edge: (x, z) => C.surfaceAt(x, z).edge,
-  colliders: (z, cb, x) => C.nearColliders(z, cb, x),
-  bounds: (d) => C.bounds(d),
-  meshEnd: () => C.MESH_D1,
-  centerX: (d) => C.centerX(d),
-};
+// Das Gelände wird übergeben (Spiel: src/terrain/terrain.js, Messstand: eigene Testböden) mit
+// ground(x,z,y), normal(x,z,y,out), surface(x,z), edge(x,z), colliders(z,cb,x), bounds(d), meshEnd(), centerX(d).
 
 const tN = new THREE.Vector3(), tT = new THREE.Vector3(), tL = new THREE.Vector3();
 const FH = new THREE.Vector3(), FR = new THREE.Vector3(), FF = new THREE.Vector3(), FU = new THREE.Vector3();
@@ -82,7 +72,8 @@ function wheelState() {
 }
 
 export class BikePhysics {
-  constructor(terrain = courseTerrain) {
+  constructor(terrain) {
+    if (!terrain) throw new Error('BikePhysics braucht ein Gelände');
     this.T = terrain;
     this.B = BIKE;
     this.pos = new THREE.Vector3();        // Schwerpunkt
