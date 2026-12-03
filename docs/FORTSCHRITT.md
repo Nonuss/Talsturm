@@ -6,15 +6,15 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Phase 1 (Rad-Prototyp) gebaut und gemessen; offen ist Noahs Testfahrt von drei Minuten (eigentliche Abnahme). Phase 0 fertig bis auf den ersten Push. |
-| Letzter Prüflauf | 3.12.2026: `node tools/bike_metrics.mjs` 10 von 10 im Zielband; `node tools/bike_bot.mjs` alle vier Rennpisten vorsichtig ohne Sturz, 10.000 Zufallsstarts ohne NaN und ohne Durchfallen; `npm run build` ohne Fehler |
+| Aktuelle Phase | Phase 1 (Rad-Prototyp) gebaut und gemessen; offen ist Noahs Testfahrt von drei Minuten (eigentliche Abnahme). Auf Noahs Wunsch vorgezogen: Grundoptik Sommer-Trail aus Phase 4 (Boden, Pflanzen, Holz, Licht, Staub). Phase 0 fertig. |
+| Letzter Prüflauf | 3.12.2026 nach dem Sommer-Umbau: `node tools/bike_metrics.mjs` 10 von 10 im Zielband; `node tools/bike_bot.mjs` alle vier Rennpisten vorsichtig ohne Sturz, 10.000 Zufallsstarts ohne NaN und ohne Durchfallen; `npm run build` ohne Fehler; online ohne Konsolenfehler |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `talsturm-v1` (noch nie veröffentlicht; beim ersten Push bleibt v1) |
+| Cache | `talsturm-v2` (online seit 3.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (Taste N schaltet Ski und Rad, I blendet die Debug-Anzeige aus) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
 | Vorlage | `ski-vorlage.nosync/` = Gipfelsturm v60 (Commit 279b96f), nur lesen, nie ändern, nichts ins Ski-Repository pushen |
-| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/Talsturm` (öffentlich, seit 3.12. gepusht), online unter `https://nonuss.github.io/Talsturm/`, sobald Pages auf „GitHub Actions“ steht |
+| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/Talsturm` (öffentlich), online unter `https://nonuss.github.io/Talsturm/` (Pages über GitHub Actions, jeder Push auf `main` veröffentlicht) |
 
 ## Entscheidungen (2026-12-02, Planungschat)
 
@@ -108,7 +108,6 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 
 ## Offen
 
-- GitHub Pages ist noch nicht eingeschaltet: Der erste Lauf hat das Spiel gebaut, nur das Veröffentlichen scheiterte. Noah stellt unter Settings, Pages die Quelle auf „GitHub Actions“, danach den Lauf neu starten.
 - Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
 - Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
 - Bunny Hop ist in Phase 1 nur ein Stoß nach oben; Vorspannen und Fahrer als eigene Masse kommen in Phase 2.
@@ -120,11 +119,24 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 - Genauer Veröffentlichungstag im Frühjahr 2027 (Noah).
 - Markenrecherche „Talsturm“ (nur Websuche gemacht, kein Spiel mit dem Namen gefunden).
 - Fels-Modelle aus `models.glb` übernehmbar oder neu bauen.
+- Sommer-Optik, noch offen: Menütexte und Menü-Hintergrund sind noch Ski („Pulverhänge“, Disziplinen, Ski und Snowboard), Rennserien-Stimmungen (`cup.js`) noch Winter, Grasschicht nahe am Fahrer (`powder.js` ist aus), Lärchen und Buchen (erster Lärchen-Versuch in Blender sah nach Palme aus und wurde verworfen), Signatur-Moment im Anlieger. Der Sessellift steht noch an der Rennpiste (passt zum Bikepark, Bike-Haken fehlen).
+- Pflanzen am Trail: rund 12.000 Stück im Freeride; gezeichnet werden nur Abschnitte bis rund 200 m (Ultra 260 m), auf Mittel, Niedrig und Sparsam ausgedünnt nach der Baumdichte. Bildzeit auf schwachen Geräten in Phase 7 messen.
 - Dual Slalom und Enduro nach dem Start.
 - Ob Gipfelsturm-Spieler ein Willkommens-Trikot bekommen.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-03: Sommer-Trail (Grundoptik aus Phase 4 vorgezogen)
+
+- Auf Noahs Wunsch nach dem ersten Online-Gang: „Es soll wirklich nach Biketrail aussehen.“
+- `src/snow.js` wird `src/ground.js`: Erdspur je Spur mit leichtem Schlängeln (`course.trailMeander`), dunkle glatte Fahrlinie, Kiesel, rötlicher Lehm in Flecken, abgefahrener Saum; Erde an Sprüngen und Anliegern (`piste.surfLook`); Wiese mit Halmen und Blüten, Waldboden, Fels mit Schichtung; Reifen- und Bremsspuren über die Spuren-Textur; Gegenlicht lässt Gras leuchten.
+- Blender (`tools/blender_trail.py`, `public/models/trail.glb`, 53 KB): Holzzaun mit gespaltenen Pfosten, Trailpfosten mit Farbkappe statt Pistenstangen, Farn, Baumstumpf, Grasbüschel mit und ohne Blüten. Winter-Modelle aus `models.glb` werden beim Laden umgefärbt (Schneeweiß zu Nadelgrün, Fels, Holz).
+- Licht und Himmel: später Nachmittag, Sonne im Gegenlicht, warmes Sonnenlicht, Fernberge mit Wald, Almwiesen, warmem Fels, Altschnee nur in hohen Rinnen.
+- Dunst: Gelände bekam vorher am Sichtende vollen Nebel und leuchtete weiß vor den Fernbergen. Jetzt steigt der Nebel so an wie der Dunst der Fernberge (Freeride bis `max(3000, Sicht mal 3,5)` m, Rennen 12.500 m). Der Boden spiegelt den Himmel nur noch zu 15 Prozent (vorher glänzte ferner Boden im flachen Blick).
+- Staub hinter dem Hinterrad nach Boden und Rutschen, Erdbrocken beim Rutschen, Pollen statt Diamantstaub, Reifenspuren je Rad.
+- Prüfung: Messstand 10 von 10, Bot ohne Sturz im vorsichtigen Stil, Build ohne Fehler, keine Konsolenfehler lokal und online. Standbilder `docs/img/sommer-wiese.jpg`, `sommer-wald.jpg`, `sommer-waldbahn.jpg`, `sommer-rennen.jpg`.
+- Commit 7c93a89, Cache `talsturm-v2`, online.
 
 ### 2026-12-03: Phase 1 Rad-Prototyp
 
