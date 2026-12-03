@@ -39,7 +39,7 @@ export class TrailLine {
     this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
     for (let i = this.zp.length; i < this.zones.length; i++) {
       const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
-      this.zp.push({ grade: K.grade[0] + r() * (K.grade[1] - K.grade[0]), width: K.width[0] + r() * (K.width[1] - K.width[0]) });
+      this.zp.push({ grade: K.grade[0] + r() * (K.grade[1] - K.grade[0]), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1 });
     }
   }
   _zoneIdx(s) {
@@ -59,6 +59,8 @@ export class TrailLine {
   }
   gradeAt(s) { return this._blend(s, 'grade', 10); }
   widthAt(s) { return this._blend(s, 'width', 5); }
+  /** Stärke des Geländereliefs neben dem Trail (in steilen Kehren schwächer), weich über ±20 m. */
+  reliefAt(s) { return this._blend(s, 'relief', 20); }
 
   /** Richtungsregler: neue Zielrichtung je Teilstück, Drehrate höchstens 1/Radius. */
   _stepHeading(s, h, x) {
@@ -155,16 +157,26 @@ export class TrailLine {
       const dx = this.X[i] - x, dz = this.Z[i] - z, d = dx * dx + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
-    // Feinsuche auf den beiden Nachbarstücken
-    let bs = best, bdd = Infinity;
+    // Feinsuche auf den beiden Nachbarstücken, dann Nachiteration auf der glatten Kurve (stetig in x, z)
+    let s = best;
+    let bdd = Infinity;
     for (const i of [best - 1, best]) {
       if (i < 0) continue;
       const ax = this.X[i], az = this.Z[i], ex = this.X[i + 1] - ax, ez = this.Z[i + 1] - az;
       const t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1);
       const px = ax + ex * t - x, pz = az + ez * t - z, d = px * px + pz * pz;
-      if (d < bdd) { bdd = d; bs = i + t; }
+      if (d < bdd) { bdd = d; s = i + t; }
     }
-    const p = this.at(bs);
-    return { s: bs, u: (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading) };
+    let u = 0;
+    for (let it = 0; it < 4; it++) {
+      const i = Math.min(Math.floor(s), this.fin - 1), f = s - i;
+      const px = this.X[i] + (this.X[i + 1] - this.X[i]) * f, pz = this.Z[i] + (this.Z[i + 1] - this.Z[i]) * f;
+      const h = this.H[i] + (this.H[i + 1] - this.H[i]) * f, kap = this.H[i + 1] - this.H[i];
+      const along = (x - px) * Math.sin(h) - (z - pz) * Math.cos(h);
+      u = (x - px) * Math.cos(h) + (z - pz) * Math.sin(h);
+      if (it === 3) break;
+      s = Math.max(0, s + clamp(along / Math.max(0.3, 1 - kap * u), -2, 2));
+    }
+    return { s, u };
   }
 }

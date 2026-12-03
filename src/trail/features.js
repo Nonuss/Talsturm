@@ -97,12 +97,26 @@ export function featureDy(line, s, u) {
   return { dy: 0, surface: 'erde', deck: null };
 }
 
-/** Aktive Umfahrung bei s: Seite, Versatz der Mitte (m, weich ein- und ausgefädelt über 8 m), Breite. */
+/** Aktive Umfahrungen bei s (weich ein- und ausgefädelt über 8 m). Liefert die Ausdehnung des Fahrbereichs
+ *  nach links und rechts (m, ab Trailmitte) und je Umfahrung Seite, Mitte und Breite; null, wenn keine aktiv ist. */
 export function bypassAt(line, s) {
-  const f = findFeature(line, s - 12) || findFeature(line, s) || findFeature(line, s + 12);
-  if (!f || !f.bypass) return null;
-  const b = f.bypass, k = smoothstep(b.s0 - 8, b.s0, s) * (1 - smoothstep(b.s1, b.s1 + 8, s));
-  return k > 0 ? { side: b.side, center: b.side * b.offset * k, width: b.width, k } : null;
+  line.ensure(s + 12);
+  const F = line.features;
+  let lo = 0, hi = F.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].s1 + 12 < s) lo = m + 1; else hi = m; }
+  let left = 0, right = 0;
+  const items = [];
+  for (let i = lo; i < F.length && F[i].s0 - 12 <= s; i++) {
+    const b = F[i].bypass;
+    if (!b) continue;
+    const k = smoothstep(b.s0 - 8, b.s0, s) * (1 - smoothstep(b.s1, b.s1 + 8, s));
+    if (k <= 0) continue;
+    const it = { side: b.side, center: b.side * b.offset * k, width: b.width, k, feature: F[i] };
+    items.push(it);
+    const e = b.offset * k + b.width / 2;
+    if (b.side > 0) right = Math.max(right, e); else left = Math.max(left, e);
+  }
+  return items.length ? { left, right, items } : null;
 }
 
 // ---------------------------------------------------------------- Entwurf einzelner Hindernisse

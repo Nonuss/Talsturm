@@ -49,12 +49,17 @@ export const BIKE = {
   trailLoss: 0.08,               // Verluste durch Unebenheiten und Federung (1/s mal Tempo), hält das Endtempo realistisch
 };
 
-// Haftung je Boden (KONZEPT Abschnitt 3). Phase 1: überall „Erde fest“.
+// Haftung je Boden (KONZEPT Abschnitt 3, Startwerte zum Abstimmen).
 // Bremsen je Taste (Hebel vorn, hinten): Pfeil runter beide, links nur hinten, rechts nur vorn
 export const BRAKE_KEYS = { both: [0.27, 0.42], rear: [0, 1], front: [1, 0] };
 
 export const GROUND = {
   erde: { name: 'Erde fest', mu: 0.95, muWet: 0.6, crr: 1 },
+  lose: { name: 'Erde lose', mu: 0.65, muWet: 0.5, crr: 1.6 },
+  wurzel: { name: 'Wurzeln', mu: 0.55, muWet: 0.25, crr: 1 },
+  fels: { name: 'Fels', mu: 0.85, muWet: 0.55, crr: 0.8 },
+  holz: { name: 'Holz', mu: 0.8, muWet: 0.45, crr: 0.8 },
+  gras: { name: 'Gras', mu: 0.6, muWet: 0.4, crr: 2.5 },
 };
 
 // ---------------------------------------------------------------- Gelände-Schnittstelle

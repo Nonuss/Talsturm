@@ -1,0 +1,114 @@
+// Gelände um den Trail (Entwurf 5.1) mit der Schnittstelle, die src/bike/physics.js erwartet.
+// Aufbau: Der Hang fällt nur mit z und folgt der Trailhöhe (so liegen alle Kehrenschenkel auf demselben Hang).
+// Der Trail ist flach in den Hang geschnitten (plus Anlieger-Neigung und Hindernisse), Umfahrungen verbreitern ihn.
+// Außerhalb geht die Fläche über 2,5 m weich in den Hang über; weiter weg kommt sanftes Relief dazu.
+import { clamp, smoothstep, fbm, mulberry32 } from '../mathutil.js';
+import { featureDy, bypassAt } from '../trail/features.js';
+import { GROUND } from '../bike/physics.js';
+
+const BLEND = 2.5;       // Böschung: Übergang vom Trail in den Hang (m)
+const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
+const BUCKET = 8;        // Bäume nach z einsortiert (m)
+const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08 };
+
+export function makeTerrain(line) {
+  // Lage zum Trail: Strecke, seitlicher Abstand, Abstand außerhalb des Fahrbereichs (Trail plus Umfahrung)
+  const where = (x, z) => {
+    const n = line.nearest(x, z), p = line.at(n.s), w = p.width / 2;
+    let uL = -w, uR = w;
+    const b = bypassAt(line, n.s);
+    if (b) { uR = Math.max(w, b.right); uL = -Math.max(w, b.left); }
+    const out = n.u > uR ? n.u - uR : n.u < uL ? uL - n.u : 0;
+    return { s: n.s, u: n.u, p, uL, uR, out };
+  };
+  // Hang: Trailhöhe als Funktion von z, dazu Relief abseits des Trails (in steilen Kehren schwächer)
+  const hill = (x, z, out) => {
+    const p = line.at(line.sAtZ(z));
+    if (out < 3) return p.y;
+    const steep = line.reliefAt(p.s);   // in Kehren schwächer, weich über ±20 m
+    return p.y + 1.5 * steep * (fbm(x / 45 + 100, z / 45) * 2 - 1) * smoothstep(3, 15, out);
+  };
+  const height = (x, z) => {
+    const W = where(x, z);
+    const uc = clamp(W.u, W.uL, W.uR);
+    const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + featureDy(line, W.s, W.u).dy;
+    if (W.out <= 0) return P;
+    return P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+  };
+  const ground = (x, z, y) => {
+    const W = where(x, z);
+    if (W.out <= 0) {
+      const f = featureDy(line, W.s, W.u);
+      if (f.deck !== null) {
+        const top = W.p.y + f.deck;
+        if (y >= top - 0.3) return top;
+      }
+    }
+    return height(x, z);
+  };
+
+  // Bäume: je Trailstück zufällig gestreut, nie im Fahrbereich, nach z einsortiert
+  const trees = [], buckets = new Map(), cells = new Set();
+  const trailDist = (x, z) => where(x, z).out;
+  function cell(c) {
+    if (cells.has(c)) return;
+    cells.add(c);
+    const rnd = mulberry32(line.seed * 4099 + c * 2654435 + 11);
+    const s0 = c * CELL, kind = line.zoneAt(s0 + CELL / 2).kind, n = Math.round(CELL * TREES[kind] * (0.6 + rnd() * 0.8));
+    for (let k = 0; k < n; k++) {
+      const s = s0 + rnd() * CELL, p = line.at(s);
+      const u = (rnd() < 0.5 ? -1 : 1) * (p.width / 2 + 0.8 + Math.pow(rnd(), 1.6) * 35);
+      const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
+      if (trailDist(x, z) < 0.8) continue;
+      const t = { x, z, r: 0.18 + rnd() * 0.22, h: 14 + rnd() * 16 };
+      trees.push(t);
+      const key = Math.floor(z / BUCKET);
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(t);
+    }
+  }
+  const treesNear = (z) => {
+    const sA = Math.max(0, Math.floor(line.sAtZ(z + 45) / CELL)), sB = Math.ceil(line.sAtZ(z - 45) / CELL);
+    for (let c = sA; c <= sB; c++) cell(c);
+  };
+
+  return {
+    height,
+    ground,
+    normal: (x, z, y, out) => {
+      const e = 0.1;
+      const hx = (ground(x + e, z, y) - ground(x - e, z, y)) / (2 * e), hz = (ground(x, z + e, y) - ground(x, z - e, y)) / (2 * e);
+      return out.set(-hx, 1, -hz).normalize();
+    },
+    surface: (x, z) => {
+      const W = where(x, z);
+      return W.out > 0.3 ? GROUND.gras : GROUND[featureDy(line, W.s, W.u).surface];
+    },
+    edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
+    colliders: (z, cb, x) => {
+      treesNear(z);
+      const k = Math.floor(z / BUCKET);
+      for (let j = k - 1; j <= k + 1; j++) {
+        const list = buckets.get(j);
+        if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
+      }
+    },
+    bounds: (d) => ({ c: line.at(line.sAtZ(-d)).x, u: 120 }),
+    meshEnd: () => Infinity,
+    centerX: (d) => line.at(line.sAtZ(-d)).x,
+    trees,
+    treesNear,
+    trailDist,
+    /** Startplatz nach Sturz oder Neustart: Trailmitte ohne Hindernis im Umkreis von 4 m, lieber zurück als vor. */
+    respawnAt(s) {
+      line.ensure(s + 60);
+      const clear = (q) => !line.features.some((f) => q + 4.5 >= f.s0 && q - 4.5 <= f.s1);
+      let back = s;
+      while (back > Math.max(0, s - 30) && !clear(back)) back -= 0.5;
+      let r = back;
+      if (!clear(back)) { r = s; while (!clear(r)) r += 0.5; }
+      const p = line.at(r);
+      return { s: r, x: p.x, z: p.z, heading: p.heading };
+    },
+  };
+}
