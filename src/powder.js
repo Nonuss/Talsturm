@@ -3,7 +3,7 @@
 // der unberührte Schnee steht als Wall daneben und davor. So steht der Fahrer in einer Spur, statt im Boden zu verschwinden.
 import * as THREE from 'three';
 import * as C from './course.js';
-import { makeSnowMaterial } from './snow.js';
+import { makeGroundMaterial } from './ground.js';
 
 const LAYER_MAX = 0.3;     // Schichtdicke bei vollem Pulver (m)
 // Die Schicht liegt mit ihrem Grund knapp unter dem Boden. Wo sie dünn ist (Rand, wenig Pulver), deckt der Boden sie also
@@ -12,6 +12,7 @@ const LAYER_MAX = 0.3;     // Schichtdicke bei vollem Pulver (m)
 export const PATCH_SINK = 0.07;
 
 export class PowderPatch {
+  static enabled = false;
   constructor(scene, cell = 0.5, n = 37) {
     this.cell = cell;
     this.world = null;   // für das Gitter der Endlos-Stücke (world.usE, world.rowsE)
@@ -44,7 +45,7 @@ export class PowderPatch {
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     this.geo = g;
-    this.mesh = new THREE.Mesh(g, makeSnowMaterial({ patch: true }));
+    this.mesh = new THREE.Mesh(g, makeGroundMaterial({ patch: true }));
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.visible = false;
@@ -109,7 +110,8 @@ export class PowderPatch {
 
   update(px, pz, active) {
     const m = this.mesh;
-    if (!active) { m.visible = false; return; }
+    // Talsturm: kein Tiefschnee, die Schicht bleibt aus (wird in Phase 4 zur Grasschicht)
+    if (!active || !PowderPatch.enabled) { m.visible = false; return; }
     const cell = this.cell, n = this.n, half = (n - 1) / 2;
     const cx = Math.round(px / cell) * cell, cz = Math.round(pz / cell) * cell;
     if (cx === this.cx && cz === this.cz && m.visible) return;

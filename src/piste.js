@@ -555,7 +555,7 @@ export function Hof(d) {
 }
 
 // ------------------------------------------------------------------ Oberflächenmasken
-export const SI = { edge: 1e9, groom: 0, pow: 0, forest: 0, lane: 0, u: 0, lx: 0, kind: 0, hub: 0, valley: 0 };
+export const SI = { edge: 1e9, groom: 0, pow: 0, forest: 0, lane: 0, u: 0, lx: 0, kind: 0, hub: 0, valley: 0, dirt: 0 };
 /** Abstand zur nächsten Spur, Pflege-Grad, Pulverschnee und Waldanteil an Position (x, d). */
 export function surf(x, d) {
   const c = props(d);
@@ -576,7 +576,24 @@ export function surf(x, d) {
   SI.pow = clamp(c.pow * patch * open * (1 - groom) * (1 - 0.7 * smoothstep(0.7, 1.1, slopeNow(c))), 0, 1);
   const clump = smoothstep(0.34, 0.6, fbm(x / 95 + S.seed * 0.37, d / 95));
   SI.forest = clamp(c.forest * (0.35 + 0.9 * clump), 0, 1);
+  SI.dirt = 0;
   return SI;
+}
+/** Wie surf, dazu Erde an gebauten Features (Sprünge, Anlieger, Wellen, Auffahrten): Stärke aus deren Höhe. Nur für die Optik. */
+export function surfLook(x, d) {
+  const r = surf(x, d);
+  const c = props(d < 0 ? 0 : d), dc = d < 0 ? 0 : d;
+  let m = 0;
+  for (let zj = Math.max(0, c.zi - 1); zj <= c.zi + 1 && zj < S.Z.length; zj++) {
+    const feats = S.Z[zj].feats;
+    for (let k = 0; k < feats.length; k++) {
+      const f = feats[k];
+      if (dc < f.s0 || dc > f.s1) continue;
+      if (f.kind === 'jump' || f.kind === 'berm' || f.kind === 'roller' || f.kind === 'onramp' || f.kind === 'lip') m = Math.max(m, Math.abs(featRel(f, dc, x, c)));
+    }
+  }
+  r.dirt = smoothstep(0.05, 0.5, m);
+  return r;
 }
 const slopeNow = (c) => c.slope;
 

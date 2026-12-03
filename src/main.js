@@ -9,7 +9,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as C from './course.js';
 import { World, loadModels, SUN_DIR } from './world.js';
-import { SnowTracks, snowUniforms } from './snow.js';
+import { GroundTracks, groundUniforms } from './ground.js';
 import { SkiPhysics } from './physics.js';
 import { BikePhysics, BRAKE_KEYS } from './bike/physics.js';
 import { DebugBike } from './bike/debugbike.js';
@@ -210,7 +210,9 @@ function readBikeInput() {
   const b = rk.ArrowDown ? BRAKE_KEYS.both : [0, 0];
   bikeInp.brakeF = Math.max(b[0], rk.ArrowRight ? BRAKE_KEYS.front[0] : 0);
   bikeInp.brakeR = Math.max(b[1], rk.ArrowLeft ? BRAKE_KEYS.rear[1] : 0);
+  if (devAuto) devAuto(bikeInp, phys);   // Testhilfe: Bot fährt im Browser (window.__game.setAuto)
 }
+let devAuto = null;
 const audio = new GameAudio();
 
 // Dynamische Auflösung: startet scharf (bis zur vollen Pixeldichte der Stufe) und regelt nur so weit herunter,
@@ -262,11 +264,11 @@ function applyQuality() {
     world.setLowQuality(Q.lowq);
     if (Q.shadow > 0) world.setShadowSize(Q.shadow);
     world.setShadowArea(Q.shadowArea);
-    if (C.cfg.endless) scene.fog.far = Q.view - 30;
+    if (C.cfg.endless) scene.fog.far = C.summerFogFar(Q.view);
   }
   if (dust) dust.points.visible = Q.dust;
   if (patch && Q.patch > 0 && patch.cell !== Q.patch) { const old = patch; scene.remove(old.mesh); old.geo.dispose(); patch = new PowderPatch(scene, Q.patch, Math.round(18 / Q.patch) + 1); }
-  if (patch) { patch.world = world; patch.grid = Q.grid; patch.syncDefines(Q.lowq); snowUniforms.uPatchCell.value = patch.cell; patch.reset(); }
+  if (patch) { patch.world = world; patch.grid = Q.grid; patch.syncDefines(Q.lowq); groundUniforms.uPatchCell.value = patch.cell; patch.reset(); }
   if (world) world.setUltra(Q.ultra, patch ? [patch.mesh.material] : []);
   if (world) world.setTreeDetail(Q.ultra);
   if (world) world.setSkyLight(Q.ultra, renderer);
@@ -1927,6 +1929,56 @@ function stampTracks() {
   hasPrevSki = true;
 }
 
+// ---------------------------------------------------------------- Rad: Reifenspuren und Staub
+const bikePrev = [{ ok: false, x: 0, z: 0 }, { ok: false, x: 0, z: 0 }];
+/** Je Rad ein schmales Band von der letzten zur jetzigen Achsposition; blockiert oder rutschend wird es breiter und rau. */
+function stampBikeTracks() {
+  const b = phys;
+  if (b.crashed > 0) { tracks.blob(b.pos.x, b.pos.z, 0.8, 0.7, 0.6); bikePrev[0].ok = bikePrev[1].ok = false; return; }
+  for (let i = 0; i < 2; i++) {
+    const W = b.w[i], q = bikePrev[i];
+    if (!W.contact) { q.ok = false; continue; }
+    const x = W.ax, z = W.az;
+    if (q.ok) {
+      const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz);
+      if (l < 0.12) continue;
+      if (l < 3) {
+        const slide = clamp(Math.max(W.lock ? 1 : 0, (W.utilS || 0) - 0.85) , 0, 1);
+        const hw = 0.045 + 0.05 * slide, nx = -dz / l * hw, nz = dx / l * hw;
+        const depth = clamp(0.35 + W.N / (b.B.mass * 9.81) * 0.35, 0, 1);
+        tracks.quad(q.x - nx, q.z - nz, -1, q.x + nx, q.z + nz, 1, x + nx, z + nz, 1, x - nx, z - nz, -1, depth, slide * 0.9);
+      }
+    }
+    q.ok = true; q.x = x; q.z = z;
+  }
+}
+let dustAcc = 0;
+/** Staubfahne hinter dem Hinterrad: leicht beim Rollen, schwer beim Bremsen und Rutschen; hängt in der Luft. */
+function emitBikeDust(dt) {
+  const b = phys, W = b.w[1];
+  if (b.crashed > 0 || !W.contact || b.speed < 1.5) return;
+  const sf = C.surfaceLook(W.ax, W.az);
+  const soil = clamp(sf.groom * 0.8 + sf.dirt, 0.15, 1);
+  const slide = clamp(Math.max(W.lock ? 1 : 0, (W.utilS || 0) - 0.8, b.w[0].lock ? 0.6 : 0) * 1.5, 0, 1.5);
+  const inten = (0.12 + slide * 1.4 + b.lev[1] * 0.3) * soil;
+  dustAcc += inten * Math.min(b.speed, 16) * 9 * dt * Q.fx;
+  let n = Math.min(Q.ultra ? 60 : 36, Math.floor(dustAcc));
+  dustAcc -= n;
+  if (dustAcc > 50) dustAcc = 0;
+  const v = b.vel, r = b.right, nrm = b.normal;
+  const side = b.slip ? -Math.sign(b.slip) : 0;
+  while (n-- > 0) {
+    const x = W.ax + (Math.random() - 0.5) * 0.2, z = W.az + (Math.random() - 0.5) * 0.2, y = W.ay - b.B.r + 0.06;
+    const up = 0.3 + Math.random() * (0.9 + slide * 1.2), out = (Math.random() - 0.5 + side * 0.6) * (0.6 + slide * 1.6);
+    spray.emit(x, y, z, v.x * 0.22 + r.x * out + nrm.x * up, nrm.y * up, v.z * 0.22 + r.z * out + nrm.z * up,
+      0.22 + Math.random() * 0.35 + slide * 0.25, 1.4 + Math.random() * 1.8 + slide, 0.25, 0.2 + slide * 0.12, 3.2, 1.4);
+  }
+  // kleine Erdbrocken beim Rutschen
+  if (slide > 0.5) for (let k = 0, m = Math.round(3 * Q.fx); k < m; k++) {
+    spray.emit(W.ax, W.ay - b.B.r + 0.05, W.az, v.x * 0.4 + r.x * side * 2 + (Math.random() - 0.5), 1 + Math.random() * 1.5, v.z * 0.4 + r.z * side * 2 + (Math.random() - 0.5), 0.05 + Math.random() * 0.04, 0.7, 9.8, 0.9, 0, 0.3);
+  }
+}
+
 let sprayAcc = 0, powAcc = 0;
 /** Tiefschnee: die Skier ziehen eine große, träge Pulverfahne hinter sich her. */
 function emitPowder(dt) {
@@ -2436,12 +2488,13 @@ function tick(dt, render) {
       ghost.play(game.mode === 'countdown' ? 0 : game.time, gr && ghostOn(), dt);
     }
     updateCamera(dt, time);
-    if (!rewinding) { stampTracks(); emitSpray(dt); emitCrash(dt); }
+    if (!rewinding) { if (RAD) { stampBikeTracks(); emitBikeDust(dt); } else { stampTracks(); emitSpray(dt); } emitCrash(dt); }
     rew.fx += ((rew.on ? 1 : 0) - rew.fx) * (1 - Math.exp(-dt * 10));
     grade.uniforms.uRew.value = rew.fx < 0.003 ? 0 : rew.fx;
     rewindHud();
     tutUpdate(dt);
     spray.setFocus(tV.set(phys.pos.x, phys.pos.y + 0.9, phys.pos.z));
+    spray.setSun(SUN_DIR);
     spray.update(dt);
     if (Q.dust) dust.update(time, camera);
     snowfall.update(time, camera);
@@ -2519,7 +2572,7 @@ function ultraUniforms() {
     blob.renderOrder = 5;
     scene.add(blob);
   }
-  tracks = new SnowTracks(renderer);
+  tracks = new GroundTracks(renderer);
   patch = new PowderPatch(scene);
   spray = new Spray(scene);
   dust = new DiamondDust(scene);
@@ -2541,6 +2594,7 @@ function ultraUniforms() {
     // Testhilfe: freie Kamera für Standbilder (Position, Blickpunkt), rendert genau ein Bild
     shot: (px, py, pz, lx, ly, lz, fov = 55) => { camera.position.set(px, py, pz); camera.fov = fov; camera.near = 0.3; camera.updateProjectionMatrix(); camera.lookAt(lx, ly, lz); world.sky.position.copy(camera.position); if (Q.ultra) ultraUniforms(); composer.render(); },
     ultraUniforms, gtao, ufx, skiTrick: () => skiTrick, startSkiTrick, watchPerformance, renderScale: () => renderScale, qualSetting: () => qualSetting, setGear, setupDonate, shop3d: () => shop3d, SPECIALS, startSpecial, special: () => special, airLeft, timeScale: () => timeScale, specCam, edge: () => boardEdge, finishRun, renderMode, shop, applyEquip,
+        setAuto: (fn) => { devAuto = fn; },
         advance: (sec, noRender) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, !noRender && i === n - 1); },
   };
   requestAnimationFrame((t) => { last = t; frame(t); });

@@ -11,7 +11,8 @@ function rng(seed) {
 }
 // Farben wie die Vorlage (Nadeln, Unterseite, Schnee), damit Ultra den Wald verfeinert statt umzufärben
 const NEEDLE = [0.024, 0.118, 0.055], NEEDLE_TIP = [0.04, 0.15, 0.07], NEEDLE_DARK = [0.012, 0.042, 0.022];
-const SNOW = [0.86, 0.905, 0.97], SNOW_EDGE = [0.74, 0.8, 0.88];
+// Talsturm (Sommer): wo im Winter Schnee lag, sitzen frische, hellere Triebe
+const SNOW = [0.06, 0.19, 0.06], SNOW_EDGE = [0.045, 0.155, 0.055];
 const BARK = [0.13, 0.095, 0.07];
 
 // Innerer Nadelkern: dunkler, leicht gezackter Kegel um den Stamm. Echte Fichten sind oben nicht durchsichtig; ohne

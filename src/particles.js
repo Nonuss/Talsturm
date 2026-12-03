@@ -1,4 +1,5 @@
-// Schneestaub (Gischt an den Kanten) und schwebende Eiskristalle in der Luft.
+// Staub und Erdbrocken hinter den Reifen, Pollen und Staubkörner im Sonnenlicht.
+// Staub leuchtet, wenn die Sonne vor dem Blick steht (Gegenlicht): Streuung nach dem Winkel zwischen Blick und Sonne.
 import * as THREE from 'three';
 
 export class Spray {
@@ -20,20 +21,24 @@ export class Spray {
     g.setAttribute('aData', new THREE.BufferAttribute(this.data, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 600 }, uFocus: { value: new THREE.Vector3() } },
-      vertexShader: `attribute vec3 aData; varying float vA; uniform float uScale; uniform vec3 uFocus;
+      uniforms: { uScale: { value: 600 }, uFocus: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1.0, 0.82, 0.55) } },
+      vertexShader: `attribute vec3 aData; varying float vA; varying float vGlow; uniform float uScale; uniform vec3 uFocus; uniform vec3 uSun;
         void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+          vGlow = pow(max(dot(normalize(wp - cameraPosition), uSun), 0.0), 5.0);
           float dist = -mv.z;
           // Wolken nahe an der Kamera werden durchsichtig, damit der Fahrer bei Stürzen sichtbar bleibt
           vA = aData.y * mix(0.3, 1.0, smoothstep(2.0, 8.0, dist));
           // große Wolken werden nahe am Fahrer durchsichtig: die Figur bleibt auch bei Sturz und im Pulver sichtbar
           vA *= mix(1.0, mix(0.55, 1.0, smoothstep(1.5, 5.5, length(position - uFocus))), aData.z);
           gl_PointSize = aData.x * uScale / max(0.1, dist); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying float vA;
+      fragmentShader: `varying float vA; varying float vGlow; uniform vec3 uSunCol;
         void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q);
           float a = smoothstep(0.5, 0.05, d) * vA; if (a < 0.004) discard;
-          vec3 col = mix(vec3(0.78, 0.86, 1.0), vec3(1.0), smoothstep(0.25, -0.35, q.y) * 0.8 + 0.2);
-          gl_FragColor = vec4(col * 0.98, a); }`,
+          // trockene Erde: oben sonnig warm, unten im Eigenschatten; im Gegenlicht hell durchleuchtet
+          vec3 col = mix(vec3(0.36, 0.29, 0.22), vec3(0.72, 0.6, 0.45), smoothstep(0.25, -0.35, q.y) * 0.7 + 0.3);
+          col += uSunCol * vGlow * 1.6;
+          gl_FragColor = vec4(col, a * (1.0 + vGlow * 0.6)); }`,
       transparent: true, depthWrite: false,
     });
     this.points = new THREE.Points(g, this.mat);
@@ -72,6 +77,7 @@ export class Spray {
   }
 
   setFocus(p) { this.mat.uniforms.uFocus.value.copy(p); }
+  setSun(v) { this.mat.uniforms.uSun.value.copy(v); }
 
   resize(h, fov) {
     this.mat.uniforms.uScale.value = h / (2 * Math.tan((fov * Math.PI) / 360));
@@ -93,17 +99,17 @@ export class DiamondDust {
       vertexShader: `attribute float aRnd; uniform float uTime; uniform vec3 uCam; uniform float uScale; varying float vA;
         void main(){
           vec3 box = vec3(60., 26., 60.);
-          vec3 w = position * box + vec3(uTime*1.3 + sin(uTime*0.7 + aRnd*40.)*0.6, -uTime*(0.5 + aRnd*0.6), uTime*0.4);
+          vec3 w = position * box + vec3(uTime*0.5 + sin(uTime*0.7 + aRnd*40.)*0.8, sin(uTime*0.4 + aRnd*20.)*0.5 - uTime*0.05, uTime*0.25);
           w = mod(w - uCam, box) - box*0.5 + uCam;
           vec4 mv = viewMatrix * vec4(w, 1.0);
           float dist = -mv.z;
           float tw = pow(0.5 + 0.5*sin(uTime*(3. + aRnd*9.) + aRnd*100.), 6.0);
-          vA = (0.18 + 0.82*tw) * smoothstep(30., 18., dist) * smoothstep(0.6, 3.0, dist);
-          gl_PointSize = (0.035 + 0.05*aRnd) * uScale / max(0.3, dist);
+          vA = (0.25 + 0.75*tw) * smoothstep(30., 14., dist) * smoothstep(1.5, 5.0, dist);
+          gl_PointSize = (0.01 + 0.016*aRnd) * uScale / max(0.3, dist);
           gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying float vA;
         void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA; if (a < 0.01) discard;
-          gl_FragColor = vec4(vec3(1.6, 1.65, 1.8), a); }`,
+          gl_FragColor = vec4(vec3(1.7, 1.45, 0.95), a * 0.8); }`,
       transparent: true, depthWrite: false,
     });
     this.points = new THREE.Points(g, this.mat);

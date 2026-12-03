@@ -194,6 +194,11 @@ export function terrainNormal(x, z, out) {
 
 /** Oberfläche an (x, z): Abstand zur Spur (edge < 0 = auf der Spur), Pflege-Grad, Pulverschnee, Wald. */
 export const SF = { edge: 0, groom: 0, pow: 0, forest: 0, u: 0 };
+/** Wie surfaceAt, mit Erde an Features (nur für die Darstellung). */
+export function surfaceLook(x, z) {
+  if (cfg.endless) return P.surfLook(x, -z);
+  const r = surfaceAt(x, z); r.dirt = 0; return r;
+}
 export function surfaceAt(x, z) {
   if (cfg.endless) return P.surf(x, -z);
   const d = -z;
@@ -729,7 +734,43 @@ export function genChunk(i) {
     else if (pick < 0.46) addD('Log', x, dd, { rot: r3 * 3.14, scale: 0.9 + r2 * 0.5 });
     else if (pick < 0.62) addD('DeadTree', x, dd, { rot: r3 * 6.28, scale: 0.8 + r2 * 0.6, r: 0.35, type: 'baum' });
   }
+  // ---- Trailrand: Gras, Blumen, Farn und Stümpfe (nur Optik, eigener Zufall, damit der Rest gleich bleibt)
+  const RP = mulberry32((Math.imul(cfg.seed + 77, 2246822519) ^ Math.imul(i + 5000, 3266489917)) >>> 0);
+  for (let dd = d0; dd < d1; dd += 1.1) {
+    const c = P.props(dd);
+    const lanes = [];
+    for (let q = 0; q < NL; q++) if (c.lw[q] >= 0.3 && c.lg[q] > 0.4) lanes.push(c.lx[q]);
+    trailPlants(decor, RP, dd, lanes, (x, d) => P.surf(x, d).forest, (x, z) => P.heightP(x, z), (x, d) => P.inFeatureZone(x, d, 0));
+  }
   return out;
+}
+
+/** Nebelweite im Endlos-Berg: am Sichtende rund ein Viertel Dunst, gleich wie die Fernberge in etwa 3 km. */
+export function summerFogFar(view) { return Math.max(3000, view * 3.5); }
+
+/** Schlängeln der Erdspur um die Spurmitte (m); Boden-Shader und Pflanzen am Rand nutzen denselben Wert. */
+export function trailMeander(d) { return (vnoise(d * 0.021, 3.7) - 0.5) * 3.2 + Math.sin(d * 0.061) * 0.8; }
+
+/** Pflanzen beiderseits der Erdspur an Position d: Gras dicht am Rand, Blumen in der Wiese, Farn und Stümpfe im Wald. */
+export function trailPlants(decor, R, d, lanes, forestAt, hAt, featAt) {
+  for (const lx of lanes) {
+    const cx = lx + trailMeander(d);
+    if (featAt(cx, d)) continue;
+    for (const side of [-1, 1]) {
+      const n = 2 + (R() < 0.5 ? 1 : 0);
+      for (let k = 0; k < n; k++) {
+        const off = 1.45 + R() * R() * 3.0, dd = d + R() * 1.1;
+        const x = cx + side * off, z = -dd;
+        const fo = forestAt(x, dd);
+        const r = R();
+        let m = 'GrassTuft', sc = 0.6 + R() * 0.6;
+        if (fo > 0.35 && r < 0.35) { m = 'Fern'; sc = 0.7 + R() * 0.7; }
+        else if (fo > 0.35 && r < 0.38) { m = 'Stump'; sc = 0.7 + R() * 0.6; }
+        else if (fo < 0.3 && r < 0.22) m = 'GrassTuftF';
+        decor.push({ m, x, z, y: hAt(x, z) - 0.02, rot: R() * 6.28, scale: sc });
+      }
+    }
+  }
 }
 export function dropChunk(i) {
   for (let k = i * 5; k < i * 5 + 5; k++) { colliders.delete(k); decks.delete(k); }

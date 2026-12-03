@@ -3,16 +3,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as C from './course.js';
-import { makeSnowMaterial, snowUniforms } from './snow.js';
+import { makeGroundMaterial, groundUniforms } from './ground.js';
 import { Q } from './quality.js';
 import { ultraTrees } from './ultratrees.js';
 import { CRAG_GLSL } from './ultraglsl.js';
 
 export async function loadModels() {
-  const gltf = await new GLTFLoader().loadAsync('models/models.glb');
+  const loader = new GLTFLoader();
+  const [gltf, trail] = await Promise.all([loader.loadAsync('models/models.glb'), loader.loadAsync('models/trail.glb')]);
   const m = {};
   gltf.scene.traverse((o) => {
     if (o.isMesh) { o.geometry.userData.shared = true; m[o.name] = o.geometry; }
+  });
+  summerize(m);
+  // Trail-Modelle aus tools/blender_trail.py (schon in Sommerfarben)
+  trail.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    g.userData.shared = true;
+    m[o.name] = g;
+    // Halme und Wedel wie der Boden darunter beleuchten (Normalen fast nach oben), sonst sind sie von hinten schwarz
+    if (/^(GrassTuft|GrassTuftF|Fern)$/.test(o.name)) {
+      const nr = g.attributes.normal, v = new THREE.Vector3();
+      for (let i = 0; i < nr.count; i++) { v.set(nr.getX(i) * 0.25, Math.abs(nr.getY(i)) * 0.25 + 0.75, nr.getZ(i) * 0.25).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
+    }
   });
   // gespiegelter Wegweiser (Pfeil nach links): Geometrie und Dreiecksreihenfolge spiegeln
   if (m.SignArrow) {
@@ -26,9 +40,34 @@ export async function loadModels() {
   return m;
 }
 
-export const SUN_DIR = new THREE.Vector3(-0.52, 0.56, -0.64).normalize(); // Richtung ZUR Sonne
+/** Talsturm: Die Modelle stammen aus dem Winter. Schneeweiße Eckpunktfarben (hell, kaum Farbe) werden je Modell ersetzt:
+ *  Bäume bekommen helle Nadelspitzen, Felsen Kalkgrau mit Moos, Dächer und Holz dunkles Holz. */
+function summerize(m) {
+  const rule = (name) => /^Tree|DeadTree|Bush/.test(name) ? 'tree' : /^Rock/.test(name) ? 'rock' : 'wood';
+  for (const [name, g] of Object.entries(m)) {
+    const col = g.attributes && g.attributes.color;
+    if (!col || /^Sk_|^Snow|Ice|Heli|Gate|Banner|Finish|StartHut|PisteMarker|SignArrow|Park|Rail/.test(name)) continue;
+    const kind = rule(name), n = col.count;
+    for (let i = 0; i < n; i++) {
+      const r = col.getX(i), gg = col.getY(i), b = col.getZ(i);
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+      if (mx < 0.35 || mx - mn > 0.35 || b < r) continue;   // nur weißlich-kühle Töne = Schnee
+      const k = Math.min(1, (mx - 0.35) / 0.4);
+      const h = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      let t;
+      if (kind === 'tree') t = [0.045 + 0.03 * h, 0.14 + 0.05 * h, 0.05];
+      else if (kind === 'rock') t = h < 0.3 ? [0.09, 0.12, 0.04] : [0.36 + 0.08 * h, 0.345 + 0.07 * h, 0.31 + 0.05 * h];
+      else t = [0.16 + 0.05 * h, 0.11 + 0.03 * h, 0.07];
+      col.setXYZ(i, r + (t[0] - r) * k, gg + (t[1] - gg) * k, b + (t[2] - b) * k);
+    }
+    col.needsUpdate = true;
+  }
+}
+
+export const SUN_DIR = new THREE.Vector3(-0.5, 0.4, -0.77).normalize(); // Richtung ZUR Sonne: später Nachmittag, vor dem Fahrer (Gegenlicht)
 const SUN_DEFAULT = SUN_DIR.clone();
-const HAZE = new THREE.Color().setRGB(0.62, 0.77, 0.95);
+const HAZE = new THREE.Color().setRGB(0.6, 0.69, 0.79);
+const PLANT = /^(GrassTuft|GrassTuftF|Fern|Stump)$/;
 const TREE_NAMES = ['TreeA', 'TreeB', 'TreeC'];
 const LOD_R1 = 110, LOD_R2 = 380;   // Ultra: bis hier feinste, bis hier mittlere Fassung der Fichte, dahinter grobe
 
@@ -40,12 +79,13 @@ export class World {
     this.models = models;
     this.propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
     this.glossMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    this.snowMat = makeSnowMaterial();
+    this.snowMat = makeGroundMaterial();
     this._o = new THREE.Object3D();
     this._col = new THREE.Color();
     this._shear = new THREE.Matrix4();
     this.course = null;
     this.chunks = new Map();
+    this.plants = new Set();   // Pflanzen am Trail: nur nah zeichnen (viele kleine Dreiecke)
     this.cables = [];
     this.grp = scene;
     this.buildLights();
@@ -69,28 +109,34 @@ export class World {
       this.scene.remove(this.course);
     }
     this.chunks.clear();
+    this.plants.clear();
     this.mountains.scale.set(1, 1, 1);
     this.cables = [];
     this.chairs = null;
     this.course = new THREE.Group();
     this.scene.add(this.course);
     this.grp = this.course;
-    snowUniforms.uClip.value.set(0, 0, 1e9);
+    groundUniforms.uClip.value.set(0, 0, 1e9);
     this.setSun(SUN_DEFAULT);
     this.mountains.visible = true;
     if (C.cfg.endless) {
-      this.scene.fog.near = 230;   // weiter vorne klar sehen, Nebel erst in der Ferne
-      this.scene.fog.far = Q.view - 30;
+      // Sommer: dünner Dunst wie an den Fernbergen; voller Nebel am Sichtende ließ fernes Gelände weiß leuchten
+      this.scene.fog.near = 0;
+      this.scene.fog.far = C.summerFogFar(Q.view);
       this.job = null;
       this.buildColumnsE(Q.grid);
       this.buildStart();
       this.updateChunks(0, true);
     } else {
-      this.scene.fog.near = 220;
-      this.scene.fog.far = 2300;
+      // Sommer: Dunst so dünn wie an den Fernbergen (die rechnen ihren eigenen), sonst leuchtet fernes Gelände weiß davor
+      // gleicher Anstieg wie der Dunst der Fernberge (0,04 + Abstand / 15000): in 3 km rund ein Viertel
+      this.scene.fog.near = 0;
+      this.scene.fog.far = 12500;
       this.mountains.position.set(0, 0, 0);
       this.buildTerrainRace();
-      this.addInstances(C.trees, C.rocks, C.markers, this.grp, 90);
+      const plants = [], RP = C.mulberry32(4242);
+      for (let d = C.MESH_D0 + 5; d < C.MESH_D1 - 5; d += 1.1) C.trailPlants(plants, RP, d, [C.centerX(d)], (x, dd) => 0.85 * C.smoothstep(6, 30, Math.abs(x - C.centerX(dd)) - C.halfWidth(dd)), (x, z) => C.height(x, z), () => false);
+      this.addInstances(C.trees, C.rocks, C.markers, this.grp, 90, plants);
       this.buildStart();
       this.buildProps();
       this.buildLift();
@@ -103,9 +149,9 @@ export class World {
   buildLights() {
     const s = this.scene;
     s.fog = new THREE.Fog(HAZE, 220, 2300);
-    this.hemi = new THREE.HemisphereLight(new THREE.Color().setRGB(0.5, 0.68, 1.0), new THREE.Color().setRGB(0.72, 0.8, 1.0), 1.05);
+    this.hemi = new THREE.HemisphereLight(new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
     s.add(this.hemi);
-    const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.94, 0.84), 2.7);
+    const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.86, 0.66), 3.0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
     const S = 95;
@@ -117,14 +163,14 @@ export class World {
     sun.shadow.radius = 2.5;
     s.add(sun, sun.target);
     this.sun = sun;
-    snowUniforms.uSunDir.value.copy(SUN_DIR);
+    groundUniforms.uSunDir.value.copy(SUN_DIR);
     this._lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
     this._ly = new THREE.Vector3().crossVectors(SUN_DIR, this._lx).normalize();
   }
 
   setSun(v) {
     SUN_DIR.copy(v).normalize();
-    snowUniforms.uSunDir.value.copy(SUN_DIR);
+    groundUniforms.uSunDir.value.copy(SUN_DIR);
     this.updateSkyEnv();
     this._lx.crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
     this._ly.crossVectors(SUN_DIR, this._lx).normalize();
@@ -135,11 +181,11 @@ export class World {
   setMood(m, keepSunFog) {
     m = m || {};
     const u = this.sky.material.uniforms, c = (o, v, d) => o.setRGB(...(v || d));
-    c(u.uZen.value, m.zen, [0.07, 0.24, 0.66]); c(u.uMid.value, m.mid, [0.26, 0.52, 0.92]); c(u.uHor.value, m.hor, [0.62, 0.77, 0.95]);
-    c(u.uHalo.value, m.halo, [1.0, 0.86, 0.62]); c(u.uCloud.value, m.cloud, [1, 1, 1]);
+    c(u.uZen.value, m.zen, [0.09, 0.27, 0.62]); c(u.uMid.value, m.mid, [0.3, 0.52, 0.84]); c(u.uHor.value, m.hor, [0.7, 0.76, 0.82]);
+    c(u.uHalo.value, m.halo, [1.0, 0.78, 0.5]); c(u.uCloud.value, m.cloud, [1, 1, 1]);
     u.uCloudK.value = m.cloudK ?? 1; u.uStars.value = m.stars || 0; u.uMoon.value = m.moon || 0;
-    c(this.sun.color, m.sunCol, [1.0, 0.94, 0.84]); this.sun.intensity = m.sunI ?? 2.7;
-    c(this.hemi.color, m.hemiSky, [0.5, 0.68, 1.0]); c(this.hemi.groundColor, m.hemiGround, [0.72, 0.8, 1.0]);
+    c(this.sun.color, m.sunCol, [1.0, 0.86, 0.66]); this.sun.intensity = m.sunI ?? 3.0;
+    c(this.hemi.color, m.hemiSky, [0.55, 0.66, 0.9]); c(this.hemi.groundColor, m.hemiGround, [0.36, 0.32, 0.2]);
     this.moodHemi = m.hemiI ?? 1.05;
     this.hemi.intensity = this.moodHemi * (this.skyLightOn ? this.hemiK ?? 0.5 : 1);
     this.mood = m;
@@ -163,7 +209,7 @@ export class World {
     this.lampLights = [];
     this.lamps = [];
     this.lampKind = kind || null;
-    snowUniforms.uLampN.value = 0;
+    groundUniforms.uLampN.value = 0;
     if (!kind) return;
     const flood = kind === 'flood', g = new THREE.Group();
     const pts = [];
@@ -196,7 +242,7 @@ export class World {
     this.scene.add(g);
     this.lampGrp = g;
     this.lamps = pts;
-    snowUniforms.uLampCol.value.setRGB(...(flood ? [1.0, 0.93, 0.8] : [1.0, 0.55, 0.22]));
+    groundUniforms.uLampCol.value.setRGB(...(flood ? [1.0, 0.93, 0.8] : [1.0, 0.55, 0.22]));
     for (let i = 0; i < 2; i++) {
       const L = new THREE.PointLight(flood ? 0xfff0d8 : 0xff9a45, 0, flood ? 60 : 14, flood ? 1.4 : 2);
       this.scene.add(L); this.lampLights.push(L);
@@ -205,14 +251,14 @@ export class World {
   /** Lampen fürs Bild: die 24 nächsten an der Kamera in den Schnee-Shader, zwei Punktlichter an die nächsten am Fahrer. */
   updateLamps(cam, pos, time) {
     if (!this.lamps || !this.lamps.length) return;
-    const flood = this.lampKind === 'flood', L = this.lamps, U = snowUniforms.uLamps.value;
+    const flood = this.lampKind === 'flood', L = this.lamps, U = groundUniforms.uLamps.value;
     const near = L.map((p, i) => [(p.px - cam.x) ** 2 + (p.pz - cam.z) ** 2, i]).sort((a, b) => a[0] - b[0]);
     const k = Math.min(24, near.length);
     for (let j = 0; j < k; j++) {
       const p = L[near[j][1]], fl = flood ? 1 : 0.85 + 0.15 * Math.sin(time * 13 + p.d) * Math.sin(time * 7.3 + p.d * 1.7);
       U[j].set(p.px, p.pz, p.r, p.I * fl);
     }
-    snowUniforms.uLampN.value = k;
+    groundUniforms.uLampN.value = k;
     const nr = L.map((p, i) => [(p.x - pos.x) ** 2 + (p.z - pos.z) ** 2, i]).sort((a, b) => a[0] - b[0]);
     this.lampLights.forEach((Lt, j) => {
       const p = L[nr[j][1]], fl = flood ? 1 : 0.8 + 0.2 * Math.sin(time * 11 + p.d * 2);
@@ -365,8 +411,8 @@ export class World {
   // ------------------------------------------------------------ Himmel
   buildSky() {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.07, 0.24, 0.66) }, uMid: { value: new THREE.Color().setRGB(0.26, 0.52, 0.92) },
-        uHor: { value: new THREE.Color().setRGB(0.62, 0.77, 0.95) }, uHalo: { value: new THREE.Color().setRGB(1.0, 0.86, 0.62) }, uCloud: { value: new THREE.Color(1, 1, 1) },
+      uniforms: { uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.09, 0.27, 0.62) }, uMid: { value: new THREE.Color().setRGB(0.3, 0.52, 0.84) },
+        uHor: { value: new THREE.Color().setRGB(0.7, 0.76, 0.82) }, uHalo: { value: new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: new THREE.Color(1, 1, 1) },
         uCloudK: { value: 1 }, uStars: { value: 0 }, uMoon: { value: 0 } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
@@ -438,17 +484,18 @@ export class World {
   makeStrip(ds) {
     const us = this.us, cols = us.length, rows = ds.length, nrm = this._nrm;
     const pos = new Float32Array(rows * cols * 3), nor = new Float32Array(rows * cols * 3);
-    const aP = new Float32Array(rows * cols), aU = new Float32Array(rows * cols), aW = new Float32Array(rows * cols), aA = new Float32Array(rows * cols).fill(1);
+    const aP = new Float32Array(rows * cols), aU = new Float32Array(rows * cols), aW = new Float32Array(rows * cols), aA = new Float32Array(rows * cols).fill(1), aFo = new Float32Array(rows * cols);
     let k = 0;
     for (let r = 0; r < rows; r++) {
-      const d = ds[r], cx = C.centerX(d), w = C.halfWidth(d);
+      const d = ds[r], cx = C.centerX(d), w = C.halfWidth(d), mean = C.trailMeander(d);
       for (let c = 0; c < cols; c++, k++) {
         const x = cx + us[c], z = -d;
         pos[k * 3] = x; pos[k * 3 + 1] = C.height(x, z); pos[k * 3 + 2] = z;
         C.terrainNormal(x, z, nrm);
         nor[k * 3] = nrm.x; nor[k * 3 + 1] = nrm.y; nor[k * 3 + 2] = nrm.z;
         aP[k] = 1 - C.smoothstep(-1.5, 2.5, Math.abs(us[c]) - w);
-        aU[k] = us[c];
+        aU[k] = us[c] - mean;
+        aFo[k] = 0.85 * C.smoothstep(6, 30, Math.abs(us[c]) - w);
       }
     }
     const idx = new Uint32Array((rows - 1) * (cols - 1) * 6);
@@ -466,6 +513,7 @@ export class World {
     g.setAttribute('aU', new THREE.BufferAttribute(aU, 1));
     g.setAttribute('aPow', new THREE.BufferAttribute(aW, 1));
     g.setAttribute('aAO', new THREE.BufferAttribute(aA, 1));
+    g.setAttribute('aFor', new THREE.BufferAttribute(aFo, 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.snowMat);
@@ -514,16 +562,16 @@ export class World {
     const t0 = performance.now();
     while (job.r < job.n) {
       const d = job.i * C.CHUNK + (job.r - 1) * dstep;
-      const hub = C.centerX(d);
+      const hub = C.centerX(d), mean = C.trailMeander(d);
       let k = job.r * cols;
       for (let c = 0; c < cols; c++, k++) {
         const x = hub + us[c];
         job.X[k] = x;
         job.H[k] = C.height(x, -d);
-        const sf = C.surfaceAt(x, -d);
+        const sf = C.surfaceLook(x, -d);
         job.aP[k] = sf.groom;
-        job.aU[k] = sf.u;
-        job.aW[k] = sf.pow;
+        job.aU[k] = sf.u - mean;
+        job.aW[k] = sf.dirt;
         job.aF[k] = sf.forest;
       }
       job.r++;
@@ -536,7 +584,7 @@ export class World {
     const us = this.usE, cols = us.length, rows = this.rowsE, dstep = C.CHUNK / rows;
     const n = (rows + 1) * cols;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-    const aP = new Float32Array(n), aU = new Float32Array(n), aW = new Float32Array(n), aA = new Float32Array(n);
+    const aP = new Float32Array(n), aU = new Float32Array(n), aW = new Float32Array(n), aA = new Float32Array(n), aFo = new Float32Array(n);
     let k = 0;
     for (let r = 0; r <= rows; r++) {
       const jr = (r + 1) * cols, d = job.i * C.CHUNK + r * dstep;
@@ -549,13 +597,13 @@ export class World {
         const inv = 1 / Math.sqrt(hx * hx + 1 + hd * hd);
         pos[k * 3] = job.X[j]; pos[k * 3 + 1] = job.H[j]; pos[k * 3 + 2] = -d;
         nor[k * 3] = -hx * inv; nor[k * 3 + 1] = inv; nor[k * 3 + 2] = hd * inv;
-        aP[k] = job.aP[j]; aU[k] = job.aU[j]; aW[k] = job.aW[j];
+        aP[k] = job.aP[j]; aU[k] = job.aU[j]; aW[k] = job.aW[j]; aFo[k] = job.aF[j];
         // Geländeform als Schattierung (Hohlraum dunkler, Kuppe heller) + Waldboden: macht Features auch ohne Schatten lesbar
         const du = Math.max(0.5, Math.abs(us[c1] - us[c0]) / 2);
         const lx = (job.H[jr + c1] + job.H[jr + c0] - 2 * job.H[j]) / (du * du * (c1 === c0 ? 1 : 1));
         const lz = (job.H[j + cols] + job.H[j - cols] - 2 * job.H[j]) / (dstep * dstep);
         const cav = C.clamp(1 - 5.5 * (lx * (du > 3 ? 0.35 : 1) + lz), 0.58, 1.14);
-        aA[k] = cav * (1 - 0.2 * job.aF[j]);
+        aA[k] = cav * (1 - 0.12 * job.aF[j]);
       }
     }
     if (!this.idxE || this.idxE.length !== rows * (cols - 1) * 6) {
@@ -576,6 +624,7 @@ export class World {
     g.setAttribute('aU', new THREE.BufferAttribute(aU, 1));
     g.setAttribute('aPow', new THREE.BufferAttribute(aW, 1));
     g.setAttribute('aAO', new THREE.BufferAttribute(aA, 1));
+    g.setAttribute('aFor', new THREE.BufferAttribute(aFo, 1));
     g.setIndex(new THREE.BufferAttribute(this.idxE, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.snowMat);
@@ -597,7 +646,7 @@ export class World {
       if (i < i0 || i > i1) {
         g.traverse((o) => {
           if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-          if (o.isInstancedMesh) o.dispose();
+          if (o.isInstancedMesh) { o.dispose(); this.plants.delete(o); }
         });
         this.course.remove(g);
         this.chunks.delete(i);
@@ -797,9 +846,19 @@ export class World {
     }
     if (decor.length) {
       const byName = new Map();
-      for (const d of decor) { if (!this.models[d.m]) continue; if (!byName.has(d.m)) byName.set(d.m, []); byName.get(d.m).push(d); }
-      for (const [name, list] of byName) {
-        const im = new THREE.InstancedMesh(this.models[name], this.propMat, list.length);
+      for (const d of decor) {
+        if (!this.models[d.m]) continue;
+        const plant = PLANT.test(d.m);
+        // Pflanzen: auf schwächeren Stufen ausgedünnt; im Rennen in Abschnitte geteilt, damit nur nahe gezeichnet werden
+        if (plant && Q.trees < 1 && Math.abs(Math.sin(d.x * 12.9898 + d.z * 78.233) * 43758.5453) % 1 > Q.trees) continue;
+        const key = d.m + (plant && segLen ? '|' + Math.floor((-d.z - C.MESH_D0) / segLen) : '');
+        if (!byName.has(key)) byName.set(key, []);
+        byName.get(key).push(d);
+      }
+      for (const [key, list] of byName) {
+        const name = key.split('|')[0];
+        const geo = name === 'SnowFence' && this.models.TrailFence ? this.models.TrailFence : this.models[name];   // Sommer: Holzzaun statt Schneezaun
+        const im = new THREE.InstancedMesh(geo, this.propMat, list.length);
         list.forEach((t, i) => {
           o.position.set(t.x, t.y, t.z);
           o.rotation.set(0, t.rot, 0);
@@ -810,24 +869,26 @@ export class World {
           if (name === 'SnowFence') { const b = 0.78 + 0.4 * Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233)); im.setColorAt(i, col.setRGB(b, b * 0.97, b * 0.95)); } else im.setColorAt(i, t.col ? col.setRGB(t.col[0], t.col[1], t.col[2]) : col.setRGB(1, 1, 1));
         });
         im.computeBoundingSphere();
-        im.castShadow = name !== 'Bush' && name !== 'IceCluster';
+        im.castShadow = !/^(Bush|IceCluster|GrassTuft|GrassTuftF|Fern)$/.test(name);
         im.receiveShadow = true;
         parent.add(im);
+        if (PLANT.test(name)) { im.userData.plant = true; this.plants.add(im); }
       }
     }
     if (markers.length) {
-      const im = new THREE.InstancedMesh(this.models.PisteMarker, this.propMat, markers.length);
+      const post = !!this.models.TrailPost;
+      const im = new THREE.InstancedMesh(post ? this.models.TrailPost : this.models.PisteMarker, this.propMat, markers.length);
+      const cap = post ? new THREE.InstancedMesh(this.models.TrailPostCap, this.propMat, markers.length) : null;
       markers.forEach((t, i) => {
         o.position.set(t.x, t.y, t.z);
-        o.rotation.set(0, 0, 0);
-        o.scale.setScalar(t.big ? 2.3 : t.kicker || t.cliff ? 1.5 : 1);
+        o.rotation.set(0, (t.x * 7.31 + t.z * 3.17) % 6.28, 0);
+        o.scale.setScalar(t.big ? 1.8 : t.kicker || t.cliff ? 1.3 : 1);
         o.updateMatrix();
         im.setMatrixAt(i, o.matrix);
-        im.setColorAt(i, t.col ? col.setRGB(t.col[0], t.col[1], t.col[2]) : t.big ? col.setRGB(2.6, 1.6, 0.2) : t.kicker ? col.setRGB(0.25, 0.6, 2.2) : t.cliff ? col.setRGB(2.4, 0.25, 0.3) : col.setRGB(1, 1, 1));
+        const c = t.col ? col.setRGB(t.col[0], t.col[1], t.col[2]) : t.big ? col.setRGB(2.6, 1.6, 0.2) : t.kicker ? col.setRGB(0.25, 0.6, 2.2) : t.cliff ? col.setRGB(2.4, 0.25, 0.3) : col.setRGB(1, 1, 1);
+        if (cap) { cap.setMatrixAt(i, o.matrix); cap.setColorAt(i, c); im.setColorAt(i, col.setRGB(1, 1, 1)); } else im.setColorAt(i, c);
       });
-      im.frustumCulled = false;
-      im.castShadow = true;
-      parent.add(im);
+      for (const m of cap ? [im, cap] : [im]) { m.frustumCulled = false; m.castShadow = true; parent.add(m); }
     }
   }
 
@@ -1138,17 +1199,17 @@ export class World {
   vec3 nb = bumpN(vCP, nn, h);
   float lo = max(dot(nn, uSunM), 0.0), ln = max(dot(nb, uSunM), 0.0);
   diffuseColor.rgb *= clamp((0.55 + 1.05 * ln) / (0.55 + 1.05 * lo), 0.6, 1.5);
-  float haze = clamp(0.1 + length(vCW - cameraPosition) / 11000.0, 0.1, 0.62);
-  vec3 hz = vec3(0.62, 0.77, 0.95);
+  float haze = clamp(0.04 + length(vCW - cameraPosition) / 15000.0, 0.04, 0.5);
+  vec3 hz = vec3(0.6, 0.69, 0.79);
   // Schnee in den Rinnen der Felswände (nicht in senkrechten Stellen)
   float face = smoothstep(0.62, 0.48, nn.y);
-  float gully = smoothstep(0.5, 0.12, r1) * face * smoothstep(0.18, 0.4, nb.y);
+  float gully = smoothstep(0.5, 0.12, r1) * face * smoothstep(0.18, 0.4, nb.y) * smoothstep(650.0, 1150.0, vCP.y) * 0.6;   // Sommer: Altschnee nur hoch oben
   vec3 snowC = mix(mix(vec3(0.56, 0.66, 0.86), vec3(0.96, 0.975, 1.0), clamp(ln * 1.4, 0.0, 1.0)), hz, haze);
   diffuseColor.rgb = mix(diffuseColor.rgb, snowC, gully * 0.8);
   // Fels an steilen Stellen und auf Rippenkämmen im Schnee; Felsbänder etwas dunkler
   float rockA = smoothstep(0.62, 0.44, nb.y) * smoothstep(0.3, 0.55, nn.y) * (0.45 + 0.55 * r1);
   diffuseColor.rgb *= 1.0 - 0.16 * face * (1.0 - gully) * (1.0 - haze);   // Felswände kräftiger
-  vec3 rockC = vec3(0.27, 0.28, 0.32) * (0.85 - 0.2 * band) * (0.55 + 1.05 * ln) * (0.85 + 0.3 * n3(vCP / 9.0));
+  vec3 rockC = vec3(0.36, 0.34, 0.31) * (0.85 - 0.2 * band) * (0.55 + 1.05 * ln) * (0.85 + 0.3 * n3(vCP / 9.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, hz, haze), rockA * 0.8);
 }
 #endif`);
@@ -1172,8 +1233,9 @@ export class World {
       const nrm = g.attributes.normal;
       const col = new Float32Array(p.count * 3);
       const c = new THREE.Color(), tmp = new THREE.Color();
-      const snow = new THREE.Color().setRGB(0.95, 0.97, 1.0), snowSh = new THREE.Color().setRGB(0.5, 0.62, 0.86);
-      const rock = new THREE.Color().setRGB(0.3, 0.33, 0.4), wood = new THREE.Color().setRGB(0.09, 0.17, 0.16);
+      // Sommer: Wald unten, Almwiesen auf flachen Hängen, Kalkfels in den Wänden, Altschnee nur hoch oben in Rinnen
+      const snow = new THREE.Color().setRGB(0.92, 0.93, 0.95), snowSh = new THREE.Color().setRGB(0.52, 0.6, 0.75);
+      const wood = new THREE.Color().setRGB(0.045, 0.09, 0.05), meadow = new THREE.Color().setRGB(0.2, 0.28, 0.08), meadowDry = new THREE.Color().setRGB(0.34, 0.33, 0.14);
       for (let i = 0; i < p.count; i++) {
         const y = p.getY(i) / H, ny = nrm.getY(i);
         const lit = Math.max(0, nrm.getX(i) * light.x + ny * light.y + nrm.getZ(i) * light.z);
@@ -1181,16 +1243,22 @@ export class World {
         const nz = C.vnoise(px / 60 + seed, pz / 60);
         const n2 = C.fbm(px / 140 + seed * 1.3, pz / 140 + y * 5);
         const n3 = C.vnoise(px / 22 + seed, pz / 22);
-        if (y < 0.16 + nz * 0.1) c.copy(wood).multiplyScalar(0.6 + lit * 0.9);
-        else if (ny < 0.58 + nz * 0.12) {
-          // Fels: Schichtung, wechselnde Grautöne, Schnee in Rinnen und auf Bändern statt einer grauen Fläche
+        const shade = 0.5 + lit * 1.0;
+        if (y < 0.22 + nz * 0.12) c.copy(wood).multiplyScalar(0.7 + lit * 0.8);
+        else if (ny < 0.6 + nz * 0.12) {
+          // Fels: Schichtung, warme Grautöne, Grasbänder auf Absätzen, Altschnee nur ganz oben in Rinnen
           const strata = 0.5 + 0.5 * Math.sin(y * 85 + n2 * 9 + n3 * 2);
-          c.setRGB(0.27 + 0.1 * n2, 0.285 + 0.08 * n2, 0.33 + 0.05 * n2);
-          c.multiplyScalar((0.62 + 0.34 * strata) * (0.55 + lit * 1.05) * (0.85 + 0.3 * n3));
-          const dust = Math.min(1, Math.max(0, (ny - 0.2 + (n2 - 0.5) * 0.6 + (strata > 0.8 ? 0.18 : 0)) * 2.4));
-          c.lerp(tmp.copy(snowSh).lerp(snow, Math.min(1, lit * 1.4)), dust * 0.8);
+          c.setRGB(0.3 + 0.12 * n2, 0.27 + 0.1 * n2, 0.23 + 0.06 * n2);
+          c.multiplyScalar((0.62 + 0.34 * strata) * shade * (0.85 + 0.3 * n3));
+          const ledge = Math.min(1, Math.max(0, (ny - 0.22 + (n2 - 0.5) * 0.6) * 2.4)) * (y < 0.75 ? 1 : 0.3);
+          c.lerp(tmp.copy(meadow).multiplyScalar(shade), ledge * 0.75);
+          const old = Math.min(1, Math.max(0, (y - 0.78 + (n2 - 0.5) * 0.25) * 6)) * (ny > 0.35 ? 1 : 0.4) * (n3 > 0.55 ? 1 : 0.25);
+          c.lerp(tmp.copy(snowSh).lerp(snow, Math.min(1, lit * 1.4)), old * 0.85);
         }
-        else c.copy(snowSh).lerp(snow, Math.min(1, lit * 1.5));
+        else {
+          c.copy(meadow).lerp(meadowDry, Math.min(1, Math.max(0, n2 * 1.4 - 0.2))).multiplyScalar(shade);
+          if (y > 0.8 + nz * 0.08) c.lerp(tmp.setRGB(0.4, 0.37, 0.3).multiplyScalar(shade), 0.5);   // hoch oben: karger Rasen mit Geröll statt Schnee
+        }
         c.lerp(HAZE, haze);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
       }
@@ -1209,12 +1277,15 @@ export class World {
     ];
     for (const [x, z, Rr, H] of defs) {
       const dist = Math.hypot(x, z + 1200);
-      peak(x, z, -900, Rr, H, R() * 50, C.clamp(0.1 + dist / 11000, 0.1, 0.62));
+      peak(x, z, -900, Rr, H, R() * 50, C.clamp(0.04 + dist / 15000, 0.04, 0.5));
     }
   }
 
   update(dt, time, camPos, playerPos, nextGate) {
     this.sky.position.copy(camPos);
+    // Pflanzen nur bis rund 200 m: weiter weg sind sie kleiner als ein Bildpunkt, kosten aber die meisten Dreiecke
+    const far = Q.ultra ? 260 : 190;
+    for (const im of this.plants) { const b = im.boundingSphere; if (b) im.visible = b.center.distanceTo(camPos) - b.radius < far; }
     if (Q.ultra) this.updateTreeLod(camPos);
     this.sky.material.uniforms.uTime.value = time;
     this.updateSun(playerPos);
