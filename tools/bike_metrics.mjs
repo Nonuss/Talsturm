@@ -156,6 +156,40 @@ function drop35(inpFn) {
   row('Ruhelage auf ebenem Boden (1 bis 6 s)', `Nicken schwankt ${jit.toFixed(3)}°, Federweg ${sj.toFixed(2)} mm`, 'Nicken < 0,2°, Federweg ruhig', jit < 0.2 && sj < 1 && !crashOf(r), `Lage ${(b.pitch * DEG).toFixed(2)}°, Sag vorn ${(b.w[0].s / b.B.travel[0] * 100).toFixed(0)} %, hinten ${(b.w[1].s / b.B.travel[1] * 100).toFixed(0)} %, Wegdriften ${(drift * 100).toFixed(1)} cm`);
 }
 
+// ---------------------------------------------------------------- 9 bis 12 Verzeihende Landung (Entwurf 5.6)
+/** Rad knapp über einem Hang in der Luft, Nicken und Gieren relativ zur Fläche vorgegeben. */
+function airLand(p, relPitchDeg, yawDeg, speed) {
+  const b = bike(slope(p), speed);
+  b.pos.y += 0.35;
+  b.pitch += relPitchDeg / DEG;
+  b.heading += yawDeg / DEG;
+  b.vel.set(0, -p * speed - 1.5, -speed);
+  b.pitchV = 0; b.grounded = false; b.airTime = 0.5;
+  const r = run(b, () => IDLE(), 2);
+  return { land: r.ev.find((e) => e.type === 'land'), c: crashOf(r) };
+}
+{
+  const a = airLand(0.2, -30, 0, 8);
+  row('Landung 30 Grad Nase unten, 20 % Gefälle, 8 m/s', a.c ? a.c.why : a.land ? (a.land.clean ? 'sauber' : 'hart') : 'keine Landung', 'sauber, kein Sturz', !!(a.land && a.land.clean && !a.c), a.land ? `Nicken ${a.land.dPitch.toFixed(0)}°` : '');
+  const y = airLand(0.2, 0, 30, 8);
+  row('Landung 30 Grad quer zur Flugrichtung', y.c ? y.c.why : y.land ? (y.land.clean ? 'sauber' : 'hart') : 'keine Landung', 'sauber, kein Sturz', !!(y.land && y.land.clean && !y.c), y.land ? `Gieren ${y.land.dYaw.toFixed(0)}°` : '');
+}
+{
+  const b = bike(slope(0.25), 30 / 3.6);
+  const [bf, br] = BRAKE_KEYS.both;
+  const r = run(b, () => ({ ...IDLE(), brakeF: bf, brakeR: br }), 8, (t, bb) => bb.speed < 0.3 || bb.crashed > 0);
+  const c = crashOf(r);
+  row('Beide Bremsen aus 30 km/h, 25 % Gefälle, Gewicht Mitte', c ? c.why : `steht nach ${(-b.pos.z).toFixed(1)} m`, 'kein Sturz', !c);
+}
+{
+  const b = bike(slope(0.25), 0);
+  b.pos.y += 0.5; b.pitch = 30 / DEG; b.pitchV = 0; b.grounded = false; b.airTime = 0.2;
+  b.vel.set(0, 8 * Math.sin(30 / DEG), -8 * Math.cos(30 / DEG));
+  const r = run(b, () => IDLE(), 3);
+  const land = r.ev.find((e) => e.type === 'land'), c = crashOf(r);
+  row('Luft ohne Eingabe, 30-Grad-Kante, 25 % Gefälle', land ? `Nicken zur Fläche ${land.dPitch.toFixed(0)}° nach ${land.airTime.toFixed(2)} s` : 'keine Landung', 'höchstens 15 Grad zur Fläche', !!(land && Math.abs(land.dPitch) <= 15), c ? 'danach: ' + c.why + ' (Aufprall, kein Winkelfehler)' : '');
+}
+
 // ---------------------------------------------------------------- 8 Kosten je Spielbild
 {
   const b = bike(slope(0.15), 8);

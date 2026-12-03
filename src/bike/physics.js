@@ -118,6 +118,7 @@ export class BikePhysics {
     this.pow = 0; this.off = 0; this.sink = 0; this.grind = null; this.onDeck = false;
     this.sprint = B.sprintJ;
     this.landT = 9; this.lastLand = null; this.hard = 0;
+    this.lsT = 0; this.lsV = undefined;
     this.washT = 0; this.endoWhy = '';
     this.frontBrakeT = 0;
     this.hopCool = 0;
@@ -383,9 +384,9 @@ export class BikePhysics {
       const air = smooth(0.06, 0.3, this.airTime);
       if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * 3.4 - this.pitchV) * Math.min(1, 5 * air * dt);
       else {
-        // ohne Eingabe hält der Fahrer das Rad ruhig und dreht es langsam zur Flugbahn
-        const vh = Math.hypot(v.x, v.z), path = Math.atan2(v.y, Math.max(0.5, vh));
-        this.pitchV += ((path - this.pitch) * 0.8 * smooth(0.2, 0.6, this.airTime) - this.pitchV) * Math.min(1, 3 * air * dt);
+        // ohne Eingabe dreht der Fahrer das Rad zur Neigung der voraussichtlichen Landestelle (Zeitkonstante rund 0,5 s)
+        const target = this.landingSlope();
+        this.pitchV += ((target - this.pitch) * 2 * smooth(0.2, 0.5, this.airTime) - this.pitchV) * Math.min(1, 4 * air * dt);
       }
     }
 
@@ -443,7 +444,29 @@ export class BikePhysics {
     }
   }
 
-  /** Landung: Aufprall, Winkel zur Landefläche, sauber oder hart. */
+  /** Neigung des Geländes (in Fahrtrichtung) an der Stelle, wo die Flugbahn voraussichtlich aufsetzt.
+   *  Alle 1/30 s neu berechnet; ohne Treffer innerhalb von 2,5 s die Neigung der Flugbahn. */
+  landingSlope() {
+    const p = this.pos, v = this.vel, T = this.T;
+    this.lsT = (this.lsT || 0) - 1;
+    if (this.lsT > 0 && this.lsV !== undefined) return this.lsV;
+    this.lsT = 8;
+    const fx = Math.sin(this.heading), fz = -Math.cos(this.heading);
+    let res = Math.atan2(v.y, Math.max(0.5, Math.hypot(v.x, v.z)));
+    for (let t = 0.05; t < 2.5; t += 0.05) {
+      const x = p.x + v.x * t, z = p.z + v.z * t, y = p.y + v.y * t - 0.5 * G * t * t;
+      const g = T.ground(x, z, y);
+      if (y - 0.75 <= g) {
+        const a = T.ground(x + fx * 0.6, z + fz * 0.6, y), b = T.ground(x - fx * 0.6, z - fz * 0.6, y);
+        res = Math.atan2(a - b, 1.2);
+        break;
+      }
+    }
+    this.lsV = res;
+    return res;
+  }
+
+  /** Landung: Aufprall, Winkel zur Landefläche, sauber oder hart (Entwurf 5.6: sauber bis 35 Grad Nicken, 30 Grad Gieren). */
   land(n, xs) {
     const v = this.vel, p = this.pos;
     const vn = -v.dot(n);
@@ -454,14 +477,14 @@ export class BikePhysics {
     let dYaw = 0;
     if (vh > 1) { dYaw = Math.atan2(v.x, -v.z) - this.heading; dYaw = Math.abs(Math.atan2(Math.sin(dYaw), Math.cos(dYaw))) / DEG; }
     const dist = Math.hypot(p.x - this.airStart.x, p.z - this.airStart.z);
-    const clean = Math.abs(dPitch) <= 20 && dYaw <= 25;
+    const clean = Math.abs(dPitch) <= 35 && dYaw <= 30;
     this.lastLand = { impact: vn, dPitch, dYaw, clean, front: this.w[0].contact && !this.w[1].contact };
     this.landT = 0;
     this.events.push({ type: 'land', impact: Math.max(0, vn), airTime: this.airTime, dist, clean, dPitch, dYaw });
     if (dYaw > 50) this.crash('Landung quer zur Fahrtrichtung');
     else if (vn > 7.5) this.crash('Landung zu hart');
-    else if (dPitch < -45) this.crash('Landung zu steil auf dem Vorderrad');
-    else if (dPitch > 55) this.crash('Landung zu flach, nach hinten gekippt');
+    else if (dPitch < -50) this.crash('Landung zu steil auf dem Vorderrad');
+    else if (dPitch > 60) this.crash('Landung zu flach, nach hinten gekippt');
     else if (!clean) { this.hard = 0.4; v.multiplyScalar(0.9); }
   }
 
