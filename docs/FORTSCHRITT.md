@@ -6,13 +6,15 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Phase 0 (Grundlage), noch nicht begonnen |
-| Letzter Prüflauf | keiner, bisher nur geplant |
-| Offene Fehler | keine |
+| Aktuelle Phase | Phase 1 (Rad-Prototyp) gebaut und gemessen; offen ist Noahs Testfahrt von drei Minuten (eigentliche Abnahme). Phase 0 fertig bis auf den ersten Push. |
+| Letzter Prüflauf | 3.12.2026: `node tools/bike_metrics.mjs` 10 von 10 im Zielband; `node tools/bike_bot.mjs` alle vier Rennpisten vorsichtig ohne Sturz, 10.000 Zufallsstarts ohne NaN und ohne Durchfallen; `npm run build` ohne Fehler |
+| Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
+| Cache | `talsturm-v1` (noch nie veröffentlicht; beim ersten Push bleibt v1) |
+| Lokal | `npm run dev`, dann `http://localhost:5184` (Taste N schaltet Ski und Rad, I blendet die Debug-Anzeige aus) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
 | Vorlage | `ski-vorlage.nosync/` = Gipfelsturm v60 (Commit 279b96f), nur lesen, nie ändern, nichts ins Ski-Repository pushen |
-| Code | `spiel.nosync/` (wird in Phase 0 angelegt), Repository `Nonuss/talsturm`, online unter `https://nonuss.github.io/talsturm/` |
+| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/talsturm` noch nicht angelegt (Noah), danach online unter `https://nonuss.github.io/talsturm/` |
 
 ## Entscheidungen (2026-12-02, Planungschat)
 
@@ -106,6 +108,15 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 
 ## Offen
 
+- Noah legt `Nonuss/talsturm` an, danach erster Push und GitHub Pages (Befehl steht im Verlauf vom 3.12.).
+- Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
+- Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
+- Bunny Hop ist in Phase 1 nur ein Stoß nach oben; Vorspannen und Fahrer als eigene Masse kommen in Phase 2.
+- Die Radkontakte rechnen ohne Schräglage (Aufstandspunkte unter dem Rahmen); die Darstellung kippt um die Aufstandslinie. Reicht für Phase 1, in Phase 2 prüfen.
+- Gipfelsturm-Pisten haben Kuppen von fast flach auf 40 Grad (bei rund 1.270 m und 2.025 m in Super-G und Abfahrt): mit mehr als rund 30 km/h fliegt man über den Steilhang und schlägt durch. Lesbar, aber für Räder später entschärfen (Phase 3, eigene Strecken).
+- Unerreichbare Heli-Reste: `src/physics.js` (Ski) prüft noch `cfg.heli`, `src/piste.js` hat Heli-Stilzonen, `src/snow.js` HELISUN-Abschnitte. Laufen nie, beim Umbau in Phase 3 und 4 entfernen.
+- `tools/piste_validate.mjs` schreibt seine Berichte noch nach `docs/` statt `docs/gipfelsturm/`.
+- Noch Ski-Texte: Tutorial (im Rad-Modus abgeschaltet), Dialog Steuerung, Menü-Hintergrundfahrt (fährt mit dem Rad und Ski-Eingaben), Spuren im Schnee (zwei Ski-Linien), Geist zeichnet die Ski-Haltung auf. Alles Phase 2 bis 6.
 - Genauer Veröffentlichungstag im Frühjahr 2027 (Noah).
 - Markenrecherche „Talsturm“ (nur Websuche gemacht, kein Spiel mit dem Namen gefunden).
 - Fels-Modelle aus `models.glb` übernehmbar oder neu bauen.
@@ -114,6 +125,27 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-03: Phase 1 Rad-Prototyp
+
+- `src/bike/physics.js`: eigenes Modell nach `KONZEPT.md` Abschnitt 3, ohne Bibliothek, läuft gleich in Node und im Spiel. Radkontakt mit Radius-Filter (fünf Punkte), Reifen als steife Feder mit masseloser Achse, Federung mit progressivem Ende, Dämpfer mit Druck- und Zugstufe (ab 0,4 m/s flacher) und Durchschlag, implizit gelöst. Reibkreis je Rad, Bremshebel mit Zugzeit 0,1 s, Blockieren mit Hysterese, Treten (350 W Dauer, kurz 900 W, leer ab rund 50 km/h), Lenken über Ziel-Schräglage (42 Grad, Zeitkonstante 0,14 s), unter 3 m/s direktes Lenken, Gewicht plus minus 0,2 m und Lenker-Moment des Fahrers, Luftsteuerung, Landung sauber oder hart, Aufsetzen des Vorderrads nach Stufen, Hindernisse und Wand-Regel aus Gipfelsturm, zwei Teilschritte mit 240 Hz. Boden überall Erde fest (µ 0,95).
+- Angepasst gegenüber dem Konzept, mit Grund: Ziel-Schräglage 42 statt 50 Grad, weil auf Erde fest (µ 0,95) bei 50 Grad jede volle Kurve wegrutschen würde (tan 42° = 0,9). Verluste im Gelände (0,08 je s mal Tempo) zusätzlich zum Luftwiderstand, sonst läge das Endtempo auf 30 Prozent bei rund 93 km/h.
+- `tools/bike_metrics.mjs`, Ist gegen Ziel: Kurvenantwort 0,33 s (Ziel 0,25 bis 0,40); Bremsweg aus 40 km/h 9,6 m ohne Blockieren (9 bis 12); nur Vorderbremse mit Gewicht vorn aus 30 km/h: Überschlag nach 0,36 s; Stufe 10 cm: ruhig nach 0,49 s; Stufe 35 cm ohne Eingabe harte Landung (Vorderrad setzt mit 2,8 m/s bei minus 16 Grad auf), mit Gewicht hinten und mit Bunny Hop sauber; Endtempo 30 Prozent 58 km/h (45 bis 60); Ruhelage zittert nicht (0,000 Grad); 2 bis 3 µs je Spielschritt.
+- `tools/bike_bot.mjs`: vorsichtig auf allen vier Pisten ohne Sturz, alle Tore. Mittel und schnell stürzen nur an den zwei großen Kuppen („Federung durchgeschlagen, Landung zu hart“) und im Riesentorlauf schnell einmal „Vorderrad weggerutscht“. 10.000 Zufallsstarts mit Zufallseingaben, schräg und aus der Luft: 0 NaN, 0 Durchfallen, tiefster Punkt 0,0 cm unter dem Gelände; alle Stürze mit Grund in Klartext.
+- Fehler gefunden und behoben: Seitenkraft wurde vorher ganz aus dem Querrutschen gerechnet, dadurch schmierte bei blockiertem Hinterrad das Vorderrad weg (jetzt zählt nur der Kurvenbedarf, das andere Rad übernimmt den Rest); die Überschlag-Regel griff auch in der Luft über einem Steilhang (jetzt nur mit Vorderrad am Boden); Sturzgrund bei Vorderbremse vor Landung gereiht.
+- Darstellung: `src/bike/debugbike.js` (Rahmen, Gabel mit sichtbarem Federweg, Dämpfer, Räder mit Speichen, Fahrer als Kapsel, kippt um die Aufstandslinie), `src/bike/debughud.js` (Reibkreis je Rad, Radlasten, Federweg, Schräglage, Nicken, Bremse, Landung, Sturzgrund). `main.js`: Rad-Tasten nach Konzept, Taste N schaltet Ski und Rad (`talsturm_dev_rad`), Taste I die Anzeige, Rad-Hinweisleiste, Zurückspulen mit tiefer Kopie der Radzustände, Tricks und Ski-Tutorial im Rad-Modus aus.
+- Im Browser: keine Konsolenfehler; Physik 0,008 ms je Spielschritt, rund 0,015 ms je Bild (Grenze 1 ms). Standbilder `docs/img/phase1-kurve.jpg`, `phase1-landung.jpg`, `phase1-ueberschlag.jpg`.
+- Commits 8e87929, 182f4c8, 728c0c9 und dieser Eintrag.
+
+### 2026-12-03: Phase 0 Grundlage
+
+- `spiel.nosync/` als Kopie von Gipfelsturm v60 ohne `.git`, eigenes Git mit Zweig `main`, Commit 7287097.
+- Name Talsturm in `index.html`, `package.json` (Port 5184), Manifest und Service Worker (`talsturm-v1`, Muster in `vite.config.js`).
+- Heli-Dateien, `avalanche.js`, Heli-Tools und Heli-Teile in `course.js`, `world.js`, `powder.js`, `audio.js`, `main.js` entfernt; Menü hat drei Modi. Social-Box im Shop entfernt.
+- Alle Speicherschlüssel auf `talsturm_` (`grep -r gipfelsturm_ src` leer), Gipfelsturm-Berichte nach `docs/gipfelsturm/`.
+- `CLAUDE.md` nach Vault-Vorlage, `docs/FORTSCHRITT.md` und `docs/KONZEPT.md`; im Projektordner zeigen beide Dateien auf den neuen Ort.
+- Geprüft: Build ohne Fehler, Freeride und Rennen starten ohne Konsolenfehler, im Speicher nur `talsturm_`-Schlüssel.
+- Offen: Repository anlegen (Noah) und erster Push. Befehl, im Projektordner auszuführen: `gh repo create Nonuss/talsturm --public --source=spiel.nosync --remote=origin --push`, danach unter Settings, Pages die Quelle „GitHub Actions“ wählen.
 
 ### 2026-12-02: Planung
 
