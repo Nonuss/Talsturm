@@ -10,6 +10,7 @@ const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 
 function geo({ positions, colors, index }) {
+  for (let i = 0; i < colors.length; i++) colors[i] = colors[i] ** 2.2;   // Farbwerte sind sRGB, gerechnet wird linear
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -28,8 +29,8 @@ export class GreyWorld {
 
     // Licht und Himmel
     scene.fog = new THREE.Fog(0xc9d6dc, 0, 3000);
-    this.hemi = new THREE.HemisphereLight(0xdfe9f2, 0x5a5a48, 1.1);
-    this.sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+    this.hemi = new THREE.HemisphereLight(0xdfe9f2, 0x5a5a48, 0.9);
+    this.sun = new THREE.DirectionalLight(0xfff1dc, 1.8);
     this.sun.castShadow = Q.shadow > 0 && !Q.lowq && Q.tier !== 'low';
     if (this.sun.castShadow) {
       const a = Q.shadowArea / 2, sc = this.sun.shadow.camera;
@@ -50,7 +51,7 @@ export class GreyWorld {
     // gemeinsame Materialien und Formen
     this.mStrip = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.mLand = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.mCrown = new THREE.MeshLambertMaterial({ color: 0x3d5640 });
+    this.mCrown = new THREE.MeshLambertMaterial({ color: 0x4a6a4a });
     this.mTrunk = new THREE.MeshLambertMaterial({ color: 0x5b4636 });
     this.mPost = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
     this.mPlank = new THREE.MeshLambertMaterial({ color: 0x8c6239 });
@@ -105,7 +106,7 @@ export class GreyWorld {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     list.forEach((t, i) => {
       const y = terrain.height(t.x, t.z);
-      m.compose(p.set(t.x, y + t.h * 0.18, t.z), q, sc.set(t.h * 0.17, t.h * 0.82, t.h * 0.17)); crowns.setMatrixAt(i, m);
+      m.compose(p.set(t.x, y + t.h * 0.15, t.z), q, sc.set(t.h * 0.1, t.h * 0.85, t.h * 0.1)); crowns.setMatrixAt(i, m);
       m.compose(p.set(t.x, y - 0.3, t.z), q, sc.set(t.r, t.h * 0.3, t.r)); trunks.setMatrixAt(i, m);
     });
     crowns.castShadow = trunks.castShadow = true;

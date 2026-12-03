@@ -1,19 +1,103 @@
-// Talsturm neu, Phase A: Einstieg. Vorerst nur eine leere Szene mit Himmelsfarbe.
+// Talsturm neu, Phase A: Graumodell der Trail-Welt mit Fahrradphysik, Verfolgerkamera und Anzeige.
 import * as THREE from 'three';
+import { Q, setTier } from './quality.js';
+import { TrailLine } from './trail/line.js';
+import { makeTerrain } from './terrain/terrain.js';
+import { BikePhysics } from './bike/physics.js';
+import { DebugBike } from './bike/debugbike.js';
+import { BikeHud } from './bike/debughud.js';
+import { GreyWorld } from './render/scene.js';
+import { readInput, attachKeys } from './game/input.js';
+import { GameLoop, STEP } from './game/loop.js';
+import { ChaseCam } from './game/camera.js';
+import { Hud } from './game/hud.js';
+
+const qs = new URLSearchParams(location.search);
+setTier(qs.get('q') || 'high');
+const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
 
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fb8c8);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 5000);
 
+const line = new TrailLine(seed);
+const terrain = makeTerrain(line);
+const phys = new BikePhysics(terrain);
+const world = new GreyWorld(scene, line, terrain);
+renderer.shadowMap.enabled = world.sun.castShadow;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const bike = new DebugBike(phys.B);
+scene.add(bike.root);
+const dbg = new BikeHud();
+dbg.setVisible(false);
+const hud = new Hud();
+const cam = new ChaseCam(camera, terrain);
+const loop = new GameLoop(phys, line, terrain);
+loop.onEvent = (e) => dbg.event(e);
+loop.onZone = (z) => hud.zone(z);
+
+const keys = new Set();
+let auto = null, paused = false;
+attachKeys(keys, (code) => {
+  if (code === 'KeyR') loop.place(loop.s);
+  else if (code === 'KeyC') cam.toggle();
+  else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
+});
+function input() {
+  const inp = readInput(keys);
+  if (auto) auto(inp, phys, line, loop.s);   // Testhilfe: Bot über window.__game.setAuto
+  return inp;
+}
+
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 resize();
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+
+function view(dt) {
+  cam.update(dt, phys, line);
+  world.update(camera.position, loop.s);
+  bike.update(phys);
+  hud.update(dt, phys, loop.s);
+  dbg.update(dt, phys, readInput(keys));
+}
+
+/** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
+function frame(dtReal) {
+  const n = paused ? 0 : loop.frame(dtReal, input());
+  view(Math.min(dtReal, 0.25));
+  renderer.render(scene, camera);
+  return n;
+}
+
+loop.place(5);
+view(0);
+let last = performance.now();
+renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now; frame(dt); });
+
+window.__game = {
+  seed,
+  /** sec Sekunden in festen Schritten rechnen, nur das letzte Bild zeichnen */
+  advance(sec, noRender) {
+    const n = Math.round(sec / STEP);
+    for (let i = 0; i < n; i++) {
+      loop.tick(input());
+      if (i % 30 === 29) { cam.update(STEP * 30, phys, line); world.update(camera.position, loop.s); }
+    }
+    view(STEP);
+    if (!noRender) renderer.render(scene, camera);
+  },
+  frame,
+  /** Standbild als Daten-URL (Canvas-Export direkt nach dem Zeichnen) */
+  shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s); renderer.render(scene, camera); return canvas.toDataURL(type, q); },
+  setAuto(fn) { auto = fn; },
+  get paused() { return paused; },
+  set paused(v) { paused = !!v; },
+  readInput: () => readInput(keys),
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q,
+};

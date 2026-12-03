@@ -17,8 +17,9 @@ function grid(rows, cols) {
   let k = 0;
   for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
     const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
-    index[k++] = a; index[k++] = d; index[k++] = b;
-    index[k++] = b; index[k++] = d; index[k++] = e;
+    // Reihen laufen talwärts, Spalten nach rechts: so zeigt die Vorderseite nach oben
+    index[k++] = a; index[k++] = b; index[k++] = d;
+    index[k++] = b; index[k++] = e; index[k++] = d;
   }
   return index;
 }

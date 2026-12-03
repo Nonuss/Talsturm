@@ -36,3 +36,17 @@ test('Gelände-Stück liegt neben dem Trail genau auf dem Gelände, darunter tie
   });
   assert.ok(under > 0);
 });
+
+test('Netze zeigen mit der Vorderseite nach oben', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  for (const m of [buildTrailStrip(T, L, 100, 130), buildTerrainChunk(T, L.at(100).z, L.at(130).z, L.at(115).x, 40)]) {
+    const P = m.positions, I = m.index;
+    let up = 0;
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+      const ux = P[b] - P[a], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vz = P[c + 2] - P[a + 2];
+      if (uz * vx - ux * vz > 0) up++;   // y-Anteil des Kreuzprodukts (b-a) x (c-a)
+    }
+    assert.ok(up / (I.length / 3) > 0.99, `nur ${up} von ${I.length / 3} Dreiecken zeigen nach oben`);
+  }
+});
