@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TrailLine } from '../src/trail/line.js';
-import { featureDy } from '../src/trail/features.js';
+import { featureDy, LAUNCH } from '../src/trail/features.js';
 
 const lines = []; for (let seed = 1; seed <= 20; seed++) { const L = new TrailLine(seed); L.ensure(3000); lines.push(L); }
 const JUMPS = ['table', 'double', 'stepdown', 'drop', 'step'];
@@ -35,12 +35,14 @@ test('jede Hindernisart kommt vor', () => {
 // Höhe der Fahrfläche längs der Mittellinie
 const surfY = (L, s) => { const r = featureDy(L, s, 0); return L.at(s).y + (r.deck !== null ? r.deck : r.dy); };
 
+// Wurfbahn wie die Auslegung sie rechnet: Tempo und Absprungwinkel nach dem Abgleich mit der Physik (LAUNCH)
 test('Wurfbahn mit Auslegungstempo landet in der Landezone', () => {
   for (const L of lines) for (const f of L.features) {
     if (!JUMPS.includes(f.type)) continue;
     const y0 = surfY(L, f.sLip), yb = surfY(L, f.sLip - 0.15);
-    const ang = Math.atan2(y0 - yb, 0.15);
-    let vx = f.vDesign * Math.cos(ang), vy = f.vDesign * Math.sin(ang), x = f.sLip, y = y0 + 0.02, hit = null;
+    const ang = (f.type === 'drop' || f.type === 'step' ? 1 : LAUNCH.ka) * Math.atan2(y0 - yb, 0.15);
+    const v0 = f.vDesign * (f.type === 'drop' || f.type === 'step' ? 1 : LAUNCH.kv);
+    let vx = v0 * Math.cos(ang), vy = v0 * Math.sin(ang), x = f.sLip, y = y0 + 0.02, hit = null;
     for (let t = 0; t < 4; t += 0.002) {
       x += vx * 0.002; vy -= 9.81 * 0.002; y += vy * 0.002;
       if (x > f.sLip + 0.2 && y <= surfY(L, x)) { hit = x; break; }

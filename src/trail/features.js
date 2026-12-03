@@ -6,6 +6,10 @@ import { faceRel, faceLength } from '../jumps.js';
 import { BIKE } from '../bike/physics.js';
 
 const G = 9.81, DEG = Math.PI / 180;
+// Abgleich mit der Physik (Trail-Bot, Task 9): ein rollendes Rad kommt mit 76 bis 94 Prozent des geschätzten Tempos
+// an die Kante (Mittel 84, ausgelegt für 78 bis 92) und hebt um 55 bis 70 Prozent des Rampenwinkels ab (Federung, Radstand; Mittel 60).
+// Die Auslegung verlangt, dass die langsame und die schnelle Wurfbahn beide auf der Landung aufsetzen.
+export const LAUNCH = { kv: 0.85, ka: 0.62, lo: [0.78, 0.55], hi: [0.92, 0.7] };
 
 /** Tempo, bei dem sich ein rollendes Rad auf diesem Gefälle einpendelt (gleiche Verluste wie physics.js). */
 export function vEq(grade) {
@@ -59,6 +63,7 @@ function rocksDy(f, x, u) {
   }
   return m;
 }
+const edgeFade = (u, w) => 1 - smoothstep(w / 2 - 0.1, w / 2 + 0.5, Math.abs(u));
 const rollerDy = (f, x) => (x < 0 || x > f.p.L ? 0 : f.height * Math.sin((Math.PI * x) / f.p.L) ** 2);
 
 // ---------------------------------------------------------------- Abfrage
@@ -87,8 +92,9 @@ export function featureDy(line, s, u) {
     case 'drop': case 'step': return { dy: dropProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
     case 'roller': return { dy: rollerDy(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
     case 'slab': return { dy: slabProfile(f, x) * mainShare(f, u, w), surface: inMain ? 'fels' : 'erde', deck: null };
-    case 'roots': return { dy: inMain ? rootsDy(f, x, u) : 0, surface: inMain ? 'wurzel' : 'erde', deck: null };
-    case 'rocks': return { dy: inMain ? rocksDy(f, x, u) : 0, surface: 'erde', deck: null };
+    // Wurzeln und Steine laufen am Trailrand weich aus (keine 20-cm-Wand an der Kante)
+    case 'roots': return { dy: rootsDy(f, x, u) * edgeFade(u, w), surface: inMain ? 'wurzel' : 'erde', deck: null };
+    case 'rocks': return { dy: rocksDy(f, x, u) * edgeFade(u, w), surface: 'erde', deck: null };
     case 'deck': {
       const h = deckHeight(f, x), on = h > 0 && Math.abs(u) <= w / 2 && !(f.bypass && f.bypass.side * u > w / 2);
       return { dy: 0, surface: on ? 'holz' : 'erde', deck: on ? h : null };
@@ -140,17 +146,19 @@ export function designJump(type, sLip, g, rnd, diff) {
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
     const v = Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr)));
     const hl = type === 'stepdown' ? Math.max(0.4, h - 0.5 - rnd() * 0.3) : h;
-    const D = 0.5, Lk = 1, Lt = Math.min(3, (1.6 * hl) / D);
+    const D = 0.5, Lk = 1, Lt = Math.min(4.5, (2.2 * hl) / D);
     const fl = faceLength({ Lk, hk: hl, D, Lt });
     let best = null;
+    const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
+    const fly = (f, [kv, ka]) => flight((xx) => jumpProfile(f, xx), v * kv, Math.tan(ka * Math.atan(lip(f))), g, h);
     for (let T = type === 'table' ? 1.5 : 1.2; T <= 8; T += 0.05) {
       const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
-      const slope0 = (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
-      const x = flight((xx) => jumpProfile(f, xx), v, slope0, g, h);
-      if (x === null) continue;
-      const frac = (x - T) / fl;
-      if (frac < 0.2 || frac > 0.7) continue;
-      if (!best || Math.abs(frac - 0.4) < Math.abs(best.frac - 0.4)) best = { T, frac, x };
+      const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LAUNCH.lo), xh = fly(f, LAUNCH.hi);
+      if (xm === null || xl === null || xh === null) continue;
+      const frac = (xm - T) / fl;
+      // langsam: knapp hinter der Kante der Landung (Table: auch auf dem letzten Meter des Plateaus); schnell: vor dem Ende
+      if ((xl - T) / fl < (type === 'table' ? -1 / fl : 0.05) || (xh - T) / fl > 0.85) continue;
+      if (!best || Math.abs(frac - 0.4) < Math.abs(best.frac - 0.4)) best = { T, frac, x: xm };
     }
     if (!best) continue;
     const p = { h, Lr, pw, T: best.T, hl, D, Lk, Lt };
@@ -163,14 +171,19 @@ export function designJump(type, sLip, g, rnd, diff) {
 }
 
 function designDrop(type, sLip, g, h) {
-  const v = vEq(g), hv = type === 'step' ? h : h * 0.6, D = 0.4, rate = 0.5 * g;
-  const f = { type, height: h, p: { hv, D, rate } };
-  const ramp = (h - hv) / D, len = ramp + h / rate;
-  const slope0 = -g;
-  const xs = [0.6, 1, 1.3].map((k) => flight((xx) => dropProfile(f, xx), v * k, slope0, g, 0));
+  const v = vEq(g), rate = 0.5 * g, slope0 = -g;
+  let f, xs, ramp;
+  // Landehang so wählen, dass mit Auslegungstempo noch auf dem Hang gelandet wird (nicht im Auslauf, das wäre
+  // eine Landung ins Flache): erst den Hang flacher und länger, dann den senkrechten Teil kürzer
+  search: for (let q = type === 'step' ? 1 : 0.6; q >= 0.29; q -= 0.05) for (const D of [0.4, 0.3, 0.25, 0.2, 0.15]) {
+    f = { type, height: h, p: { hv: h * q, D, rate } }; ramp = (h - h * q) / D;
+    xs = [0.6, 1, 1.3].map((k) => flight((xx) => dropProfile(f, xx), v * k, slope0, g, 0));
+    if (type === 'step' || (xs[1] !== null && xs[1] < ramp - 0.5)) break search;
+  }
+  const len = ramp + h / rate;
   return {
     type, s0: sLip - 3, s1: sLip + len, sLip, sLand0: sLip + Math.max(0.3, (xs[0] ?? 0.5) - 0.5),
-    sLand1: sLip + (xs[2] ?? len) + 1, vDesign: v, height: h, p: f.p,
+    sLand1: sLip + (xs[2] ?? len) + 2.5, vDesign: v, height: h, p: f.p,
   };
 }
 
@@ -213,7 +226,7 @@ function build(type, s, line, zone, rnd) {
     }
     case 'rocks': {
       const L = 6 + rnd() * 6, rocks = [];
-      for (let k = 0; k < L * 0.8; k++) rocks.push({ x: 0.5 + rnd() * (L - 1), u: (rnd() * 2 - 1) * w * 0.45, r: 0.2 + rnd() * 0.15, h: 0.1 + rnd() * 0.1 });
+      for (let k = 0; k < L * 0.8; k++) rocks.push({ x: 0.5 + rnd() * (L - 1), u: (rnd() * 2 - 1) * w * 0.45, r: 0.3 + rnd() * 0.25, h: 0.08 + rnd() * 0.1 });   // rund und überrollbar, keine Wand
       return { type, s0: s, s1: s + L, height: Math.max(...rocks.map((r) => r.h)), p: { rocks } };
     }
     case 'slab': {
@@ -236,6 +249,8 @@ export function placeFeatures(line, zone) {
     if (!type) break;
     const f = build(type, cur, line, zone, rnd);
     if (!f || f.s0 < zone.s0 + 15) { cur += 3; continue; }
+    // Sprünge und Drops brauchen Anlauf im eigenen Abschnitt (der vorige kann langsamer sein, etwa Kehren)
+    if (f.sLip !== undefined && f.sLip < zone.s0 + 45) { cur += 3; continue; }
     if (f.s1 > zone.s1 - 15) break;
     const lim = STRAIGHT[type];
     if (lim) {

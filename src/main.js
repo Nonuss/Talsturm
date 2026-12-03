@@ -40,7 +40,7 @@ loop.onZone = (z) => hud.zone(z);
 const keys = new Set();
 let auto = null, paused = false;
 attachKeys(keys, (code) => {
-  if (code === 'KeyR') loop.place(loop.s);
+  if (code === 'KeyR') loop.place(loop.s, true);
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });

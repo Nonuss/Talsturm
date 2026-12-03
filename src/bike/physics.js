@@ -69,6 +69,7 @@ export const GROUND = {
 const tN = new THREE.Vector3(), tT = new THREE.Vector3(), tL = new THREE.Vector3();
 const FH = new THREE.Vector3(), FR = new THREE.Vector3(), FF = new THREE.Vector3(), FU = new THREE.Vector3();
 const ACC = new THREE.Vector3(), TMP = new THREE.Vector3();
+const RIDER_DAMP = 4;   // Dämpfung des Nickens durch den Körper in der Luft (1/s)
 const UP = new THREE.Vector3(0, 1, 0);
 
 function wheelState() {
@@ -234,6 +235,7 @@ export class BikePhysics {
         const hN = g + Math.sqrt(r * r - u * u);
         if (hN > need) need = hN;
       }
+      W.need = need; W.hx = ax; W.hz = az;                 // für die Sturzregel: Bodenlinie unter beiden Rädern
       T.normal(ax, az, ay, tN);
       const beta = Math.max(0.3, FU.y * tN.y);            // Achse entlang des Federwegs gegen die Bodennormale
       const P0 = (need - ay) * tN.y;                        // Einfederung des Reifens bei ausgefederter Federung
@@ -384,9 +386,10 @@ export class BikePhysics {
       const air = smooth(0.06, 0.3, this.airTime);
       if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * 3.4 - this.pitchV) * Math.min(1, 5 * air * dt);
       else {
-        // ohne Eingabe dreht der Fahrer das Rad zur Neigung der voraussichtlichen Landestelle (Zeitkonstante rund 0,5 s)
+        // ohne Eingabe dreht der Fahrer das Rad zur Neigung der voraussichtlichen Landestelle (Zeitkonstante rund 0,5 s);
+        // schon kurz nach dem Abheben fängt sein Körper einen Stoß (Stein, Wurzel) ab, statt das Rad weiterdrehen zu lassen
         const target = this.landingSlope();
-        this.pitchV += ((target - this.pitch) * 2 * smooth(0.2, 0.5, this.airTime) - this.pitchV) * Math.min(1, 4 * air * dt);
+        this.pitchV += ((target - this.pitch) * 2 * smooth(0.2, 0.5, this.airTime) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
       }
     }
 
@@ -467,11 +470,24 @@ export class BikePhysics {
   }
 
   /** Landung: Aufprall, Winkel zur Landefläche, sauber oder hart (Entwurf 5.6: sauber bis 35 Grad Nicken, 30 Grad Gieren). */
+  /** Bezugsneigung des Bodens längs der Fahrtrichtung: mit beiden Rädern am Boden die Linie zwischen ihnen,
+   *  sonst die Neigung um das aufsetzende Rad, über 1,2 m geglättet (keine Steinflanke, keine Lücke unter dem anderen Rad). */
+  refSlope() {
+    const [wf, wr] = this.w, T = this.T;
+    if (wf.contact && wr.contact) return Math.atan2(wf.need - wr.need, Math.max(0.3, Math.hypot(wf.hx - wr.hx, wf.hz - wr.hz)));
+    const W = wr.contact && !wf.contact ? wr : wf, y = W.need + 1;
+    const hb = T.ground(W.hx - FH.x * 0.6, W.hz - FH.z * 0.6, y), hf = T.ground(W.hx + FH.x * 0.6, W.hz + FH.z * 0.6, y);
+    return Math.atan2(hf - hb, 1.2);
+  }
+
   land(n, xs) {
     const v = this.vel, p = this.pos;
-    const vn = -v.dot(n);
-    const tt = TMP.copy(FH).addScaledVector(n, -FH.dot(n)).normalize();
-    const slope = Math.asin(clamp(tt.y, -1, 1));
+    // Landefläche nach refSlope, nicht die Flanke eines Steins unter einem Rad.
+    // Die Normale behält die Querneigung der Fläche, längs folgt sie der Bezugsneigung.
+    const slope = this.refSlope();
+    const q = clamp(n.x * FR.x + n.z * FR.z, -0.9, 0.9), c = Math.sqrt(1 - q * q);
+    TMP.set(FR.x * q - FH.x * Math.sin(slope) * c, Math.cos(slope) * c, FR.z * q - FH.z * Math.sin(slope) * c);
+    const vn = -v.dot(TMP);
     const dPitch = (this.pitch - slope) / DEG;
     const vh = Math.hypot(v.x, v.z);
     let dYaw = 0;
@@ -541,10 +557,13 @@ export class BikePhysics {
   /** Sturz-Regeln mit lesbarem Grund. */
   checkCrash(dt, n) {
     const B = this.B;
-    const tt = TMP.copy(FH).addScaledVector(n, -FH.dot(n)).normalize();
-    const rel = (this.pitch - Math.asin(clamp(tt.y, -1, 1))) / DEG;   // Rahmen gegen Boden, negativ = Nase unten
-    this.pitchRel = rel;
+    // Rahmen gegen die Bezugsneigung (refSlope), negativ = Nase unten. Nicht die Neigung direkt unter einem Rad:
+    // an der Flanke einer Wurzel wäre die steil, obwohl das Rad ruhig rollt.
     const [wf, wr] = this.w;
+    const rel = (this.pitch - this.refSlope()) / DEG;
+    // Für Aufsetzen und Anzeige zählt die Fläche unter dem Rad (wie bisher)
+    const tt = TMP.copy(FH).addScaledVector(n, -FH.dot(n)).normalize();
+    this.pitchRel = (this.pitch - Math.asin(clamp(tt.y, -1, 1))) / DEG;
     if (rel < -38 && wf.contact) {   // nur mit Vorderrad am Boden; in der Luft über einem Steilhang ist Nase unten normal
       const why = this.frontBrakeT > 0.15 ? 'Über den Lenker: zu stark vorn gebremst'
         : this.landT < 0.6 ? 'Über den Lenker: Landung auf dem Vorderrad'
