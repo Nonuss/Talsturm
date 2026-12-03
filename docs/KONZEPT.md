@@ -1,5 +1,7 @@
 # Konzept: Talsturm (Projekt 21, Bergab-Mountainbike-Spiel)
 
+> **Hinweis (3.12.2026):** Die Grundidee dieses Konzepts (Rad auf den Ski-Strecken von Gipfelsturm, Phasen 2 bis 8) ist ersetzt durch den Entwurf `docs/superpowers/specs/2026-12-03-talsturm-neu-design.md`: eigene Trail-Welt mit Sprüngen, Tricks und schwierigen Stellen, Phasen A bis H (siehe `FORTSCHRITT.md`). Gültig bleiben hier vor allem das Physikmodell (Abschnitt 3), das Design-System (Abschnitt 4), die Namensprüfung und die Regeln zum gemeinsamen Ursprung.
+
 Planungsstand vom 2026-12-02. Name: **Talsturm** (von Noah gewählt am 2026-12-02, vorher Arbeitsname Gipfelsturm Bike). Grundlage ist Gipfelsturm v60 (Commit 279b96f, Three.js 0.187, Vite), nur gelesen aus `ski-vorlage.nosync/`. Gipfelsturm selbst wird nie verändert.
 
 ## Zusammenfassung

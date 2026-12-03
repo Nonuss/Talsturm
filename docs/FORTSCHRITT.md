@@ -6,15 +6,15 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Phase 1 (Rad-Prototyp) gebaut und gemessen; offen ist Noahs Testfahrt von drei Minuten (eigentliche Abnahme). Auf Noahs Wunsch vorgezogen: Grundoptik Sommer-Trail aus Phase 4 (Boden, Pflanzen, Holz, Licht, Staub). Phase 0 fertig. |
-| Letzter Prüflauf | 3.12.2026 nach dem Sommer-Umbau: `node tools/bike_metrics.mjs` 10 von 10 im Zielband; `node tools/bike_bot.mjs` alle vier Rennpisten vorsichtig ohne Sturz, 10.000 Zufallsstarts ohne NaN und ohne Durchfallen; `npm run build` ohne Fehler; online ohne Konsolenfehler |
+| Aktuelle Phase | Neuaufbau nach dem Entwurf vom 3.12.2026 (`docs/superpowers/specs/2026-12-03-talsturm-neu-design.md`, Plan `docs/superpowers/plans/2026-12-03-talsturm-phase-a-trailwelt.md`): Phase A (Trail-Welt als Graumodell mit Physik und Kamera) gebaut auf Zweig `neu`, Vorschau unter `https://nonuss.github.io/Talsturm/neu/`. Offen ist Noahs Testfahrt; erst nach seinem OK kommt `neu` nach `main`. Alte Phasen 0 und 1 fertig. |
+| Letzter Prüflauf | 3.12.2026, Phase A: `npm test` 35 von 35; `node tools/bike_metrics.mjs` 14 von 14 im Zielband; `node tools/trail_bot.mjs` (20 Strecken je 3 km) alle Prüfungen ok: vorsichtig 0 Stürze, hart 261 von 280 Landungen sauber (93 %), 280 von 280 im Landefenster, Anlauf 351 von 351 innerhalb ±25 %; `npm run build` ohne Fehler. Bildzeit im Browser (CPU-Zeit, 120 Bilder, Fenster 800 mal 600, Graumodell): Hoch Mittel 0,56 ms, Median 0,40 ms, 95 % unter 1,6 ms; Niedrig Mittel 2,18 ms wegen eines Ausreißers beim Nachladen eines Stücks, Median 0,20 ms. GPU-Zeit im ausgeblendeten Fenster nicht messbar, Noah prüft beim Fahren. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
 | Cache | `talsturm-v2` (online seit 3.12.2026) |
-| Lokal | `npm run dev`, dann `http://localhost:5184` (Taste N schaltet Ski und Rad, I blendet die Debug-Anzeige aus) |
+| Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
 | Vorlage | `ski-vorlage.nosync/` = Gipfelsturm v60 (Commit 279b96f), nur lesen, nie ändern, nichts ins Ski-Repository pushen |
-| Code | `spiel.nosync/` mit eigenem Git (Zweig `main`), Repository `Nonuss/Talsturm` (öffentlich), online unter `https://nonuss.github.io/Talsturm/` (Pages über GitHub Actions, jeder Push auf `main` veröffentlicht) |
+| Code | `spiel.nosync/` mit eigenem Git, Repository `Nonuss/Talsturm` (öffentlich). Zweig `main` online unter `https://nonuss.github.io/Talsturm/`, Zweig `neu` (Neuaufbau) als Vorschau unter `https://nonuss.github.io/Talsturm/neu/`; jeder Push auf einen der beiden baut beide (GitHub Actions, `tools/pages_build.sh`) |
 
 ## Entscheidungen (2026-12-02, Planungschat)
 
@@ -57,57 +57,29 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 - **Abnahme:** alle Zielbänder aus der Tabelle „Woran man gutes Fahrgefühl misst“ in `KONZEPT.md` erreicht oder mit Begründung angepasst; Bot fährt die vier Rennpisten vorsichtig ohne Sturz; 10.000 Zufallsstarts ohne NaN und ohne Durchfallen; Noah fährt drei Minuten und sagt, dass es sich gut anfühlt (das ist die eigentliche Abnahme).
 - **Prüfung:** `node tools/bike_metrics.mjs` gibt eine Tabelle Ist gegen Ziel aus; `node tools/bike_bot.mjs`; Standbilder in Kurve, Landung und Überschlag; Bildzeit Hoch vorher und nachher (Physik darf unter 1 ms je Bild kosten).
 
-### Phase 2: Fahrer, Kamera, Sturz (14. bis 20.12.)
+### Neuer Phasenplan A bis H (Entwurf vom 3.12.2026)
 
-- **Ziel:** Ein glaubwürdiger Fahrer auf einem echten Rad-Modell, der mitarbeitet: aufstehen in Abfahrten, in Kurven neigen, Arme und Beine federn, Bunny Hop und Pumpen.
-- **Dateien:** `src/bike/rider.js` (IK aus `skier.js`), `src/bike/bikemodel.js`, `tools/blender_rider.py`, `tools/blender_bike.py`, `public/models/talsturm.glb`; Fahrer als eigene Masse auf einer Feder in der Physik (Pumpen gewinnt Tempo, Vorspannen vor dem Hop); Kamera hinter dem Fahrer mit Blick voraus, Ego-Sicht auf C; Sturz mit Fahrer, der vom Rad geht, Rad rollt weiter.
-- **Abnahme:** Hände bleiben am Lenker und Füße auf den Pedalen in allen Lagen (Bild für Bild geprüft); Pumpen durch eine Senke bringt messbar Tempo; Bunny Hop über 40 cm Hindernis; Kamera ruckelt nicht bei Bodenwellen.
-- **Prüfung:** Standbildreihe von Kurve, Hop, Manual, Landung, Sturz; Bot-Messung Tempo mit und ohne Pumpen; Bildzeit auf allen Stufen.
+Der Entwurf `docs/superpowers/specs/2026-12-03-talsturm-neu-design.md` ersetzt die alten Phasen 2 bis 8 (Fahrer, Sommerberg, Optik, Tricks, Menü, Handy, Startreife auf Grundlage der Ski-Strecken). Neu gebaut wird eine eigene Trail-Welt: eine endlose Linie mit Abschnitten, die sich nach echten Trails abwechseln (Flow, Sprunglinie, Wurzelwald, Drop-Zone, Holz, Kehren, Felsplatten, Alm), an schweren Stellen mit Umfahrung.
 
-### Phase 3: Sommerberg und Haftung (21.12. bis 3.1.)
+| Phase | Inhalt | Abnahme durch Noah | Zeitraum |
+|---|---|---|---|
+| A | Trail-Welt als Graumodell: Linie, Abschnitte, Sprünge, Drops, Anlieger, Umfahrungen, Gelände drumherum; Physik angebunden; Kamera; Debug-Rad | Fährt sich wie ein Trail: kurvig, springt, schwierige Stellen | 4. bis 13.12. (gebaut am 3.12., Testfahrt offen) |
+| B | Boden und Wald: feines Trail-Netz, Texturen aus Blender, Gras, Pflanzen, Bäume, Licht, Staub | Sieht gut aus, nah und fern | 14. bis 24.12. |
+| C | Fahrer und Rad aus Blender, Haltungen, Pumpen, Sturz mit Ablösen | Fahrer sieht realistisch aus und arbeitet mit | 27.12. bis 7.1. |
+| D | Tricks, Punkte, Serie, Münzen | Tricks machen Spaß und sind lesbar | 8. bis 17.1. |
+| E | Rennen: vier Strecken, Zeit, Geist, Medaillen | | 18. bis 24.1. |
+| F | Menü, Anzeige, Design-System, Shop, Tutorial | | 25. bis 31.1. |
+| G | Handy, Gamepad, Ton, Leistung | | 1. bis 7.2. |
+| H | Spieltest, Rechtstexte, Startreife | | 8. bis 11.2. |
 
-- **Ziel:** Der endlose Berg aus Natur-Trail und Bikepark-Abschnitten mit echter Bodenkarte und Haftung je Boden, abwechselnd wie bei Gipfelsturm, dazu vier Downhill-Strecken.
-- **Dateien:** `src/piste.js` als `src/trail.js` (neue Zonen: Waldtrail mit Anliegern, Wurzelteppich, Steinfeld, Kehren, Almwiese, Drop-Zone mit Umfahrung, Sprunglinie, Holzstege, Bachquerung, Forstweg-Querung, Big-Line), `src/course.js` (Bodenkarte, Haftungstabelle, Zeitmessbänder statt Tore, vier Rennstrecken statt vier Disziplinen), `src/jumps.js` (Tempo-Modell mit Radreibung), Wurzeln und Steine als Gelände plus Kollisionen; `tools/trail_validate.mjs`, `tools/terrain_scan.mjs` angepasst.
-- **Abnahme:** Bot fährt 20 Seeds je 3 km; Sprünge und Drops landen bei Anlauftempo auf der Landung (wie bei Gipfelsturm ausgelegt); jede Zonenart kommt in 20 Seeds mindestens fünfmal vor; keine Gelände-Stufe über 8 cm im Trail ohne Absicht; Haftung je Boden im Bot sichtbar (Bremsweg auf Wurzeln länger als auf Erde).
-- **Prüfung:** `node tools/trail_validate.mjs` mit Bericht `docs/validation_trail.json`; Flächenscan; Reliefbild je Seed; Standbilder jeder Zonenart (noch mit Grundoptik).
-
-### Phase 4: Sommer-Optik und Signatur-Moment (4. bis 13.1.)
-
-- **Ziel:** Der Berg sieht nach Sommer aus, der Signatur-Moment (Anbremsen vor dem Anlieger im Gegenlicht mit leuchtender Staubfahne) sitzt.
-- **Dateien:** `src/ground.js` (Boden-Shader, Reifenspuren aus der Spuren-Technik von `snow.js`), `src/grass.js` (aus `powder.js`), `src/particles.js` (Staub, Erdbrocken, Regen), `src/world.js` (Sommer-Kulisse, Wald, Almhütten, Stimmungen), `src/ultratrees.js` (Fichten ohne Schnee, Lärchen, Buchen), `src/ultraglsl.js`, `src/quality.js`.
-- **Abnahme:** Signatur-Moment als Standbildreihe abgenommen von Noah; keine sichtbaren Ränder der Grasschicht (Differenzbild mit und ohne); Bildzeit bei 2560 mal 1440: Hoch höchstens wie Gipfelsturm (27 bis 32 ms), Mittel, Niedrig, Sparsam entsprechend; nichts erinnert an bekannte Bike-Spiele.
-- **Prüfung:** Standbilder je Stimmung und Zonenart auf allen Grafikstufen, Bildzeit-Tabelle, Selbstprüfung mit Leitfaden Teil 5 und 5c.
-
-### Phase 5: Tricks, Wertung, Rennen (14. bis 24.1.)
-
-- **Ziel:** Das Spiel macht Spaß über längere Zeit: Tricks und Punktekonto im Endlos-Berg, Downhill-Rennen mit Zeit, Geist und Rennserie.
-- **Dateien:** `src/tricks.js` (Manual, Whip, Tabletop, Flips, Posen, saubere Landung), Punktekonto aus `main.js`, `src/ghost.js` (Rad-Probe), `src/cup.js` (zehn Rennen mit Sommer-Stimmungen, Regen mit nassen Wurzeln, Nacht mit Lampe), `tools/cup_fast.mjs` (Medaillenzeiten).
-- **Abnahme:** jeder Trick vom Bot sauber gelandet und mit falscher Haltung gestürzt; Medaillen aus dem schnellsten fehlerfreien Bot; Geist bleibt nach Neustart sichtbar; Münzen rund 20 je Minute.
-- **Prüfung:** Trick-Bot, Cup-Bot, Standbilder je Trick, Münzrechnung in `tools/gear_stats.mjs`.
-
-### Phase 6: Menü, Design-System, Shop, Tutorial (25. bis 31.1.)
-
-- **Ziel:** Eigenes Gesicht: Startbildschirm, HUD, Shop als 3D-Laden, Zurückspulen, Tutorial, alles im Design-System aus `KONZEPT.md`.
-- **Dateien:** vorher Award-Recherche nach Leitfaden Teil 0 (mindestens drei Seiten, zwei aus fremden Branchen); `src/style.css`, `index.html`, `src/hud.js`, `src/menu.js`, `src/shop.js`, `src/shop3d.js`, `src/bike/gear.js` (Bikes in vier Klassen mit Werten, Helme, Trikots, Legenden-Bike), `src/tour.js`, `src/rewind.js`; `main.js` dabei aufteilen.
-- **Abnahme:** Menü vollständig mit Tastatur, Maus und Finger; alle sichtbaren Texte gelesen (keine Gedankenstriche); Werte der Bikes wirken messbar in der Physik; Zurückspulen gibt keine Punkte doppelt; Leitfaden-Checkliste Teil 10.
-- **Prüfung:** Standbilder Menü bei Desktop, 667 mal 375 und 390 px; `node tools/gear_stats.mjs`; Bot mit jedem Bike.
-
-### Phase 7: Handy, Gamepad, Ton, Leistung (1. bis 7.2.)
-
-- **Ziel:** Läuft gut auf Handy und schwachem Laptop, klingt nach Rad.
-- **Dateien:** `src/touch.js` (Joystick, Treten, Bremse V und H, Hop, Auto-Treten), Gamepad-Steuerung, `src/audio.js` (Freilauf, Reifen je Boden, Federung, Kette, Bremsen, Wind), Leistungsfeinschliff.
-- **Abnahme:** auf dem iPhone spielbar im Querformat, nichts überlappt; Sparsam auf schwachem Gerät flüssig; Ton pausiert im Hintergrund; Gamepad steuert alles.
-- **Prüfung:** Bildzeit aller Stufen, Handy-Test durch Noah, Standbilder der Touch-Oberfläche.
-
-### Phase 8: Spieltest und Startreife (8. bis 11.2.)
-
-- **Ziel:** Fertig zum Veröffentlichen im Frühjahr.
-- **Dateien:** Fehlerliste aus dem Spieltest, Impressum und Datenschutz (nur lokale Speicherung, keine Daten nach außen), `src/donate.js` mit Link, Version im Cache.
-- **Abnahme:** Noah hat Endlos-Berg und alle Rennen gespielt; keine offenen Fehler der Stufe „kaputt“; Rechtstexte stehen; Markenrecherche für „Talsturm“ (EUIPO, Patentamt) gemacht oder als offen vermerkt.
-- **Prüfung:** alle Bots, Standbilder, Bildzeit-Tabelle, Leitfaden-Checkliste Teil 10.
+Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 ## Offen
 
+- Noahs Testfahrt Phase A (Vorschau `/neu/`): Fährt es sich wie ein Trail (kurvig, springt, schwierige Stellen)? Wechseln die Abschnitte spürbar? Ist alles machbar?
+- Phase A: Der harte Bot richtet das Rad in der Luft mit Gewicht zur Landefläche aus, wie ein Fahrer es tut. Wer in der Luft nichts drückt, landet öfter unsauber (das Rad dreht sich ohne Eingabe nur langsam zur Fläche). Bei der Testfahrt beobachten.
+- Phase A: Die Kamera kollidiert noch nicht mit Bäumen, ein Stamm kann ins Bild ragen (Phase B).
+- Phase A: Große Drops haben einen langen, flachen Landehang und einen kürzeren senkrechten Teil (35 bis 60 Prozent der Höhe), damit man nicht ins Flache landet. Ob das als Drop noch genug hermacht, zeigt die Optik in Phase B.
 - Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
 - Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
 - Bunny Hop ist in Phase 1 nur ein Stoß nach oben; Vorspannen und Fahrer als eigene Masse kommen in Phase 2.
@@ -126,6 +98,14 @@ Zeitangaben sind Richtwerte innerhalb der zehn Wochen.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-03: Phase A Trail-Welt (Neuaufbau, Zweig `neu`)
+
+- Entwurf `docs/superpowers/specs/2026-12-03-talsturm-neu-design.md` und Plan `docs/superpowers/plans/2026-12-03-talsturm-phase-a-trailwelt.md`, umgesetzt in zehn Schritten auf Zweig `neu`.
+- Neu: `src/trail/` (endlose Linie, Abschnitte mit Schwierigkeit und Abwechslungsregeln, Hindernisse mit Umfahrungen), `src/terrain/` (Gelände drumherum, Bodenarten), `src/render/` (Graumodell mit Trail-Band, Gelände-Stücken, Bäumen, Schildern, Holzstegen), `src/game/` (feste Schleife 120 Hz, Tasten, Verfolgerkamera, Anzeige), `tools/trail_bot.mjs`.
+- Physik: Sturzregel misst gegen die Bodenlinie unter beiden Rädern, der Körper dämpft das Nicken in der Luft, Neustart vor Sprüngen rollend. `bike_metrics` weiter 14 von 14.
+- Sprünge über die echte Physik kalibriert (das Rad hebt flacher und langsamer ab als ein Punkt), Drops mit langem Landehang, erster Sprung eines Abschnitts erst nach 45 m Anlauf, Wurzeln und Steine laufen am Rand aus.
+- Prüfung: siehe Stand. Standbilder der Abschnitte in `docs/img/phaseA-*.jpg`.
 
 ### 2026-12-03: Sommer-Trail (Grundoptik aus Phase 4 vorgezogen)
 
