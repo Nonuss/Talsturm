@@ -26,7 +26,7 @@ function ride(seed, style) {
   const line = new TrailLine(seed), T = makeTerrain(line), P = new BikePhysics(T), loop = new GameLoop(P, line, T);
   const end = KM * 1000;
   line.ensure(end + 100);
-  const r = { seed, style, crashes: 0, why: [], flights: 0, clean: 0, inWin: 0, rolled: 0, lips: 0, lipOk: 0, stuck: false, bad: [] };
+  const r = { seed, style, crashes: 0, why: [], flights: 0, clean: 0, inWin: 0, rolled: 0, lips: 0, lipOk: 0, stuck: false, bad: [], byType: {} };
   let flight = null, lipSeen = new Set(), slowT = 0, t = 0, lastCrash = -99, loopN = 0, anchor = -99;
   loop.onEvent = (e) => {
     if (e.type === 'crash') { if (Math.abs(loop.s - anchor) < 30) loopN++; else { loopN = 0; anchor = loop.s; } lastCrash = loop.s; r.crashes++; const nf = line.features.find((f) => loop.s >= f.s0 - 3 && loop.s <= f.s1 + 3);
@@ -39,6 +39,8 @@ function ride(seed, style) {
       r.flights++;
       if (process.env.DBG) console.log(`  Landung ${f.type} ${f.sLip.toFixed(1)}: Schwerpunkt bei ${s.toFixed(2)}, Fenster ${f.sLand0.toFixed(2)} bis ${f.sLand1.toFixed(2)}, Luft ${e.airTime.toFixed(2)} s, Nicken ${e.dPitch.toFixed(0)}°, Aufprall ${e.impact.toFixed(1)}, ${e.clean ? 'sauber' : 'unsauber'}`);
       if (e.clean) r.clean++;
+      const bt = (r.byType[f.type] ??= { flights: 0, clean: 0 });   // je Sprungart, damit eine Art nicht im Mittel verschwindet
+      bt.flights++; if (e.clean) bt.clean++;
       if (s >= f.sLand0 - HALF_WB && s <= f.sLand1 + HALF_WB) r.inWin++;
       else r.bad.push(`${f.type} bei ${Math.round(f.sLip)} m: Aufsetzen bei ${s.toFixed(1)} statt ${f.sLand0.toFixed(1)} bis ${f.sLand1.toFixed(1)}`);
       flight = null;
@@ -129,6 +131,10 @@ const checks = [
   ['hart: Anlauf ±25 % der Auslegung', sum(H, 'lipOk') === sum(H, 'lips'), `${sum(H, 'lipOk')} von ${sum(H, 'lips')}`],
   ['hart: alle Strecken geschafft', H.every((r) => !r.stuck), ''],
 ];
+// Je Sprungart: mindestens 90 % saubere Landungen (Gesamtprüfung, Befund 2: Doubles waren im Mittel versteckt)
+const types = {};
+for (const r of H) for (const [k, v] of Object.entries(r.byType)) { const o = (types[k] ??= { flights: 0, clean: 0 }); o.flights += v.flights; o.clean += v.clean; }
+for (const [k, o] of Object.entries(types).sort()) checks.push([`hart: ${k} mindestens 90 % sauber`, o.clean >= 0.9 * o.flights, `${o.clean} von ${o.flights}`]);
 // Abwechslung: Zählung je Art und Regeln
 const count = Object.fromEntries(KINDS.map((k) => [k, 0]));
 let rules = true;

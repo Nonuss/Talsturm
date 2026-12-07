@@ -22,7 +22,8 @@ export class GameLoop {
     let r = this.terrain.respawnAt(Math.max(0, s), ahead);
     const next = (q) => this.line.features.find((f) => f.sLip !== undefined && f.sLip > q && f.sLip < q + 40);
     let lip = rolling ? next(r.s) : null;
-    if (lip?.bypass && r.s > lip.bypass.s0 - 10) { r = this.terrain.respawnAt(Math.max(0, lip.bypass.s0 - 12)); lip = next(r.s); }
+    // vor die Gabelung zurück, außer beim Setzen hinter ein Hindernis (sonst landet man wieder davor)
+    if (!ahead && lip?.bypass && r.s > lip.bypass.s0 - 10) { r = this.terrain.respawnAt(Math.max(0, lip.bypass.s0 - 12)); lip = next(r.s); }
     this.phys.reset(-r.z, r.x, r.heading);
     this.s = r.s;
     this.acc = 0;

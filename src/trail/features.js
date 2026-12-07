@@ -7,9 +7,13 @@ import { BIKE } from '../bike/physics.js';
 
 const G = 9.81, DEG = Math.PI / 180;
 // Abgleich mit der Physik (Trail-Bot, Task 9): ein rollendes Rad kommt mit 76 bis 94 Prozent des geschätzten Tempos
-// an die Kante (Mittel 84, ausgelegt für 78 bis 92) und hebt um 55 bis 70 Prozent des Rampenwinkels ab (Federung, Radstand; Mittel 60).
+// an die Kante (Mittel 84) und hebt um 55 bis 70 Prozent des Rampenwinkels ab (Federung, Radstand; Mittel 60).
 // Die Auslegung verlangt, dass die langsame und die schnelle Wurfbahn beide auf der Landung aufsetzen.
-export const LAUNCH = { kv: 0.85, ka: 0.62, lo: [0.78, 0.55], hi: [0.92, 0.7] };
+// Die langsame Bahn (0,72) deckt ein Kantentempo von 80 Prozent ab: so weit fliegt das Rad mit Radstand und Federung
+// wirklich (Gesamtprüfung, Befund 2).
+export const LAUNCH = { kv: 0.85, ka: 0.62, lo: [0.72, 0.55], hi: [0.92, 0.7] };
+// Bei Lücken muss die langsame Bahn hinter der 1 m langen Rundung der Landekante aufsetzen; die schnelle darf bis kurz vor das Ende.
+const GAP_PAST = 1.4, HI_FRAC = 0.95;
 
 /** Anlauftempo vor einem Hindernis: Kantentempo plus Verlust beim Hochrollen der Rampe (Schwerkraft allein). */
 export function approachSpeed(line, f) {
@@ -152,8 +156,9 @@ export function designJump(type, sLip, g, rnd, diff) {
     const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
     const v = Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr)));
-    const hl = type === 'stepdown' ? Math.max(0.4, h - 0.5 - rnd() * 0.3) : h;
-    const D = 0.5, Lk = 1, Lt = Math.min(4.5, (2.2 * hl) / D);
+    const hl = type === 'stepdown' ? Math.max(0.4, h - 0.3 - rnd() * 0.2) : h;
+    // Stepdown: tiefere Landung, deshalb flacher (0,35), damit sie lang genug für langsame und schnelle Bahn wird
+    const D = type === 'stepdown' ? 0.35 : 0.5, Lk = 1, Lt = Math.min(4.5, (2.2 * hl) / D);
     const fl = faceLength({ Lk, hk: hl, D, Lt });
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
@@ -163,8 +168,8 @@ export function designJump(type, sLip, g, rnd, diff) {
       const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LAUNCH.lo), xh = fly(f, LAUNCH.hi);
       if (xm === null || xl === null || xh === null) continue;
       const frac = (xm - T) / fl;
-      // langsam: knapp hinter der Kante der Landung (Table: auch auf dem letzten Meter des Plateaus); schnell: vor dem Ende
-      if ((xl - T) / fl < (type === 'table' ? -1 / fl : 0.05) || (xh - T) / fl > 0.85) continue;
+      // langsam: hinter der Rundung der Landekante (Table: auch auf dem letzten Meter des Plateaus); schnell: vor dem Ende
+      if ((type === 'table' ? (xl - T) / fl < -1 / fl : xl - T < GAP_PAST) || (xh - T) / fl > HI_FRAC) continue;
       if (!best || Math.abs(frac - 0.4) < Math.abs(best.frac - 0.4)) best = { T, frac, x: xm };
     }
     if (!best) continue;
