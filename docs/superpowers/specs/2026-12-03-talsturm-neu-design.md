@@ -176,3 +176,65 @@ Nach jeder Phase: veröffentlichen, Standbilder, Bericht, Eintrag in `docs/FORTS
 - Umgang mit dem alten Stand: Tag `v2-ski-basis`, Umbau im Zweig `neu` mit Vorschau unter `/Talsturm/neu/`, Übernahme in `main` nach Abnahme von Phase A.
 - Umfahrungen je Hindernis statt paralleler Trails; Sprunglinien aus überrollbaren Tables auf der Hauptlinie.
 - Phasenplan A bis H ersetzt die Phasen 2 bis 8 aus `docs/FORTSCHRITT.md`.
+
+## 7. Ausbau zum spielbaren Spiel (Nachtrag 7.12.2026)
+
+### 7.1 Absicht
+Noah nach Phase A, wörtlich: „Und jetzt machst du es mal wirklich schön! … ich will jetzt mal wirklich ein schönes Fahrermodell, Berge daneben wie bei Gipfelsturm, coolere Trails, und echte Trick-Mechanik, orientiere dich bei Descenders. Und die Strecken sollten random sein, aber auch spannend, und abwechselnd. Es soll einfach jetzt von einem schlechten Prototypen zu einem guten Spiel werden, das Leute wirklich spielen.“
+
+Fertig ist der Ausbau, wenn Noah die Vorschau fährt und sagt, es fühlt sich wie ein gutes Spiel an: schöner Fahrer, Berge und Wald, abwechselnde, spannende Zufallsstrecken, Tricks, die Spaß machen. Der Ausbau ersetzt die Phasen B, C und D aus 5.10 und erweitert sie; E bis H bleiben.
+
+### 7.2 Abgleich mit dem Entwurf
+| Wunsch | Steht schon in | Neu oder schärfer |
+|---|---|---|
+| Schönes Fahrermodell | 5.7 (Phase C) | Maßstab ist „wirklich schön“ in Standbildern von hinten, von der Seite und im Sprung, nicht nur „realistisch“ |
+| Berge daneben wie bei Gipfelsturm | 5.8 (nur Fernberge) | Neu: hohe Talflanken links und rechts des Trails in mittlerer Entfernung (300 bis 2.000 m), wie die Felswände neben der Freeride-Piste von Gipfelsturm; dazu Fernberge, Himmel und Dunst |
+| Coolere Trails | 5.2 (acht Arten) | Neue Elemente und Abfolgen mit Spannungsbogen, seltene Höhepunkte (7.5) |
+| Zufällig, spannend, abwechselnd | 5.2 (Abwechslungsregeln) | Dramaturgie über mehrere Abschnitte, Varianten innerhalb einer Art, Landmarken (7.5) |
+| Trick-Mechanik nach Descenders | 5.5 (Liste), 5.4 (Tasten) | Steuerung, Serie und Risiko gegen Belohnung genau festgelegt (7.6). Vorbild nur für das Gefühl: keine Namen, Begriffe, Strecken oder Grafik daraus |
+
+### 7.3 Reihenfolge (Noahs Wahl vom 7.12.2026: „Welt zuerst“)
+| Stufe | Inhalt | Abnahme durch Noah |
+|---|---|---|
+| 1 Welt | Berge, Talflanken, Himmel, Licht, Dunst, Wald, Boden mit Texturen, Gras am Trail, Staub; Nachladen auf zwei Bilder verteilt | Sieht nach Sommerberg aus, nah und fern |
+| 2 Fahrer und Rad | Modell aus Blender, Haltungen, Pumpen sichtbar, Sturz mit Ablösen | Fahrer ist wirklich schön und arbeitet mit |
+| 3 Tricks | Luftdrehungen, Saltos, Posen, Manual, Punkte, Serie, Münzen; Pumpen und Vorspannen in der Physik | Tricks machen Spaß und sind lesbar |
+| 4 Trails | neue Elemente, Spannungsbogen, Höhepunkte, Landmarken | Strecken sind spannend und abwechselnd |
+
+Begründung: Stufe 1 ist schnell sichtbar (Fernberge und Himmel der Sommerfassung liegen im Tag `v2-ski-basis`), danach kommen die zwei größten Risiken (Fahrer, Trick-Gefühl). Trails zuletzt, weil neue Elemente die Tricks brauchen, um ihren Reiz zu zeigen. Nach jeder Stufe: Tests, Bot-Lauf, Vorschau, Bericht, `docs/FORTSCHRITT.md`, Vault.
+
+### 7.4 Stufe 1 Welt
+- **Fernberge, Himmel, Dunst, Licht** aus `v2-ski-basis:src/world.js` (Sommerfassung) und Gipfelsturm (`ski-vorlage.nosync/src/world.js`, `ultraglsl.js`) übernehmen und auf die Trail-Welt anpassen: Gipfel wandern mit dem Fahrer mit, Nebel steigt wie der Dunst der Fernberge an, Sonne im Gegenlicht, später Nachmittag.
+- **Talflanken** (neu): Der Trail läuft in einem breiten Tal. Links und rechts steigt das Gelände ab rund 250 m Abstand zur Trail-Mitte zu Bergflanken mit 400 bis 1.200 m Höhe an: unten Wald, darüber Almen, oben Felswände und Grate, wie bei Gipfelsturm aus Schichten (Makroform, Rippen in Falllinie, Erosion; nur gestrecktes Relief in Flanken). Der Trail bleibt in x nahe der Talachse (heute rund ±100 m um x = 0), deshalb folgt das Tal der z-Achse; die Flanken schließen an den Rand der Gelände-Stücke (±170 m um den Trail) ohne Kante an. Gebaut als eigenes grobes Netz, das mit dem Fahrer nachgeladen wird; Farbe nach Höhe und Neigung wie die Fernberge. Nur Kulisse, nicht befahrbar.
+- **Wald**: Fichten aus Gipfelsturm (`ultratrees.js`) ohne Schnee, dazu Buchen aus Blender; Detailstufen nach der Gipfelsturm-Erkenntnis; Bäume nie auf der Fahrlinie.
+- **Boden**: Trail-Netz fein (rund 15 cm quer), Bodenarten aus der Bodenkarte; Texturen in Blender aus prozeduralen Materialien gebacken (Erde, Waldboden, Gras, Fels, Holz) mit Farbe, Normalen, Rauheit. Gras und Farn als Instanzen bis rund 40 m, weiter weg nur Textur.
+- **Staub** hinter dem Hinterrad, leuchtet im Gegenlicht (Signatur-Moment).
+- **Nachladen** auf zwei Bilder verteilt (offen aus Phase A).
+- Grafikstufen Ultra bis Sparsam wirken auf Bäume, Gras, Talflanken-Auflösung und Schatten; Bildzeit je Stufe messen.
+
+### 7.5 Stufe 4 Trails (spannend und abwechselnd)
+- **Neue Elemente** (je mit Auslegung über die echte Physik und Umfahrung, wo hart): Anlieger-Ketten im Flow, Roller-Ketten zum Pumpen, Step-up, Gap über Bach oder Graben, Hip (Absprung schräg zur Fahrtrichtung, Landung seitlich versetzt), Holz-Drop am Ende eines Northshore-Stegs, Roll-in über eine Felsplatte, Wallride aus Holz (nur wenn die Physik das trägt, sonst gestrichen).
+- **Varianten je Art**: jede Art hat zwei bis drei Spielarten (zum Beispiel Sprunglinie „Rhythmus“ mit kleinen Tables und „Groß“ mit wenigen weiten Sprüngen), damit dieselbe Art sich nicht gleich anfühlt.
+- **Spannungsbogen**: Abschnitte werden zu Folgen von drei bis fünf Abschnitten gruppiert, die sich steigern (Aufbau, Höhepunkt, Auslauf in eine Ruhezone). Etwa alle 1,5 bis 2,5 km ein seltener Höhepunkt: eine große Linie mit dem größten Sprung oder Drop der Fahrt, mit Umfahrung.
+- **Landmarken**: Aussichtspunkt mit Blick ins Tal, Holzbrücke über eine Schlucht, Lichtung mit Lichtstrahlen, Almhütte. Sie geben dem Zufall Orte, an die man sich erinnert.
+- Die Regeln aus 5.2 gelten weiter; der Bot prüft sie und dazu: jede neue Art und jedes neue Element kommt in 20 Startwerten vor, alle Elemente sind bei Auslegungstempo sauber fahrbar.
+
+### 7.6 Stufe 3 Tricks (Gefühl nach dem Vorbild Descenders, eigene Umsetzung)
+- **Steuerung in der Luft** (Tasten aus 5.4): A und D drehen um die Hochachse (Spin), W und S drehen vorwärts und rückwärts (Salto). Die Drehung folgt der Taste mit Trägheit, ohne Eingabe läuft sie gedämpft aus. Umschalt plus Pfeiltaste hält eine Pose: hoch Superman, runter No-Hander, links Whip, rechts Tabletop. Can-Can und No-Footer kommen dazu, wenn die vier gut sind.
+- **Risiko gegen Belohnung**: Eine Pose bringt Punkte, solange sie gehalten wird; wer sie bei der Landung noch hält, stürzt. Drehungen zählen in Schritten (180, 360, Salto) und nur, wenn die Landung in der Toleranz aus 5.6 liegt. Knapp außerhalb: harte Landung, die Serie endet, kein Sturz.
+- **Am Boden**: Manual (S halten, Balance über W und S), Nose-Manual (W halten), Pumpen (Leertaste in Senken, bringt Tempo), Vorspannen und Abziehen an Kanten (mehr Höhe).
+- **Punkte und Serie**: Jeder sauber gelandete Trick erhöht den Serienfaktor. Die Serie läuft weiter, solange der nächste Trick innerhalb weniger Sekunden folgt; ein Manual zwischen zwei Sprüngen hält sie am Leben. Bremsen bis zum Stillstand, harte Landung oder Sturz beendet sie; ein Sturz löscht nur die offene Serie. Gesicherte Punkte zeigt die Anzeige groß, die offene Serie daneben.
+- **Lesbarkeit**: Trickname und Punkte erscheinen kurz am Bildrand in der Schrift des Design-Systems, ohne Gedankenstriche, ohne fremde Begriffe aus dem Vorbild.
+- **Münzen** aus gesicherten Punkten und Strecke, Ziel rund 20 je Minute guten Fahrens (5.5).
+- **Physik**: Drehungen und Saltos über die Lage als Quaternion (heute nur Nicken und Gieren getrennt), Fahrer als eigene Masse auf einer Feder (5.6) für Pumpen und Vorspannen. Alles in `src/bike/physics.js`, deterministisch, Messstand bekommt neue Zeilen (Salto in Auslegungszeit möglich, 360 auf großem Sprung möglich, Pose bei Landung führt zum Sturz, Pumpen bringt Tempo).
+
+### 7.7 Stufe 2 Fahrer und Rad
+- Wie 5.7. Bewertet wird nach Standbildern aus vier Blickwinkeln (hinten, seitlich, schräg vorn, im Sprung); Ziel ist „wirklich schön“, nicht „brauchbar“. Ein Skript `tools/blender_rider.py` baut Fahrer und Rad, Ausgabe `public/models/rider.glb`, ohne heruntergeladenen Grundkörper.
+- Schönheit entsteht hier aus Proportionen, weiten Stoffformen mit Falten, Helm mit Brille, Protektoren, Schuhen und einem detaillierten Rad, nicht aus Gesichtsdetails. Materialien mit Rauheit und leichtem Stoffglanz, Farben nach Design-System (Trikot im Akzent Farnlicht, wechselbar im späteren Shop).
+- Haltungen und Tricks laufen über ein Skelett und IK in `src/rider/`, nicht über fertige Animationen; die Physik bleibt der Takt.
+
+### 7.8 Festlegungen von Claude (von Noah nicht ausdrücklich bestätigt)
+- „Berge daneben“ heißt Talflanken in mittlerer Entfernung plus Fernberge, nicht befahrbares Gelände.
+- „Coolere Trails“ heißt neue Elemente, Varianten, Spannungsbogen und Landmarken wie in 7.5.
+- Trick-Belegung und die vier ersten Posen wie in 7.6; Wallride nur, wenn die Physik ihn sauber trägt.
+- Der Ausbau läuft weiter auf Zweig `neu`, Vorschau unter `/Talsturm/neu/`; `neu` kommt erst mit Noahs OK nach `main`.
