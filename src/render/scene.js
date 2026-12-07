@@ -2,20 +2,20 @@
 // Bäume als Kegel, Schilder an Abschnittsanfängen und Gabelungen, Holzstege als Bretter.
 import * as THREE from 'three';
 import { Q } from '../quality.js';
-import { buildTrailStrip, buildTerrainChunk } from './terrainmesh.js';
+import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
+import { ChunkQueue } from './chunkqueue.js';
 
-const CHUNK = 64, BACK = 150, AHEAD = 700, HALF_W = 170;
+const BACK = 150, AHEAD = 700;
 export const SUN_DIR = new THREE.Vector3(-0.5, 0.4, -0.77).normalize();   // Richtung zur Sonne, vor dem Fahrer
 const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 
-function geo({ positions, colors, index }) {
-  for (let i = 0; i < colors.length; i++) colors[i] = colors[i] ** 2.2;   // Farbwerte sind sRGB, gerechnet wird linear
+function geo({ positions, colors, normals, index }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.setIndex(new THREE.BufferAttribute(index, 1));
-  g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
@@ -23,7 +23,18 @@ function geo({ positions, colors, index }) {
 export class GreyWorld {
   constructor(scene, line, terrain) {
     this.scene = scene; this.line = line; this.terrain = terrain;
-    this.chunks = new Map();
+    this.chunks = new Map();   // k -> Gruppe mit den fertigen Teilen
+    this.queue = new ChunkQueue({ chunk: CHUNK, back: BACK, ahead: AHEAD });
+    // Trail-Streifen und Gelände entstehen im Hintergrund-Thread; beim Fahrer (Start, Neustart) direkt
+    this.worker = null;
+    if (typeof Worker !== 'undefined') {
+      try {
+        this.worker = new Worker(new URL('./meshworker.js', import.meta.url), { type: 'module' });
+        this.worker.postMessage({ seed: line.seed });
+        this.worker.onmessage = ({ data }) => this._arrived(data);
+        this.worker.onerror = (e) => { console.warn('Netzbau im Hintergrund aus:', e.message); this.worker = null; this.queue.wait.clear(); };
+      } catch (e) { this.worker = null; }
+    }
     this.root = new THREE.Group();
     scene.add(this.root);
 
@@ -62,37 +73,44 @@ export class GreyWorld {
   }
 
   update(camPos, d) {
-    const kA = Math.max(0, Math.floor((d - BACK) / CHUNK)), kB = Math.floor((d + AHEAD) / CHUNK), kR = Math.floor(Math.max(0, d) / CHUNK);
-    for (const [k, c] of this.chunks) if (k < kA || k > kB) { this._drop(c); this.chunks.delete(k); }
-    // beim Fahrer sofort, sonst höchstens ein neues Stück je Bild, nächstes zuerst
-    let built = 0;
-    for (let i = 0; i <= kB - kA; i++) {
-      for (const k of [kR + i, kR - i]) {
-        if (k < kA || k > kB || this.chunks.has(k)) continue;
-        if (Math.abs(k - kR) > 1 && built >= 1) continue;
-        this.chunks.set(k, this._build(k)); built++;
-      }
+    const { drop, build } = this.queue.plan(d), kR = Math.floor(Math.max(0, d) / CHUNK);
+    for (const k of drop) { const c = this.chunks.get(k); if (c) { this._drop(c); this.chunks.delete(k); } }
+    for (const { k, part } of build) {
+      if (this.worker && part !== 'forest' && Math.abs(k - kR) > 1) { this.queue.pending(k, part); this.worker.postMessage({ k, part }); continue; }
+      this._part(k, part); this.queue.done(k, part);
     }
     this.sky.position.copy(camPos);
     this.sun.position.copy(camPos).addScaledVector(SUN_DIR, 300);
     this.sun.target.position.copy(camPos);
   }
 
-  _build(k) {
-    const { line, terrain } = this, s0 = k * CHUNK, s1 = s0 + CHUNK, g = new THREE.Group();
-    line.ensure(s1 + 20);
-    const strip = new THREE.Mesh(geo(buildTrailStrip(terrain, line, s0, s1)), this.mStrip);
-    const a = line.at(s0), b = line.at(s1);
-    let xMin = Infinity, xMax = -Infinity;
-    for (let s = s0; s <= s1; s += 4) { const x = line.at(s).x; xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); }
-    const land = new THREE.Mesh(geo(buildTerrainChunk(terrain, a.z, b.z, (xMin + xMax) / 2, HALF_W + (xMax - xMin) / 2)), this.mLand);
-    strip.receiveShadow = land.receiveShadow = true;
-    g.add(strip, land);
-    this._trees(g, a.z, b.z);
+  /** Ergebnis aus dem Hintergrund: nur einsetzen, wenn noch erwartet (Stück nicht verworfen, nicht schon direkt gebaut). */
+  _arrived({ k, part, m }) {
+    if (!this.queue.isPending(k, part) || this.queue.has(k, part)) return;
+    this._mesh(k, part, m);
+    this.queue.done(k, part);
+  }
+
+  _group(k) {
+    let g = this.chunks.get(k);
+    if (!g) { g = new THREE.Group(); this.chunks.set(k, g); this.root.add(g); }
+    return g;
+  }
+
+  _mesh(k, part, m) {
+    const mesh = new THREE.Mesh(geo(m), part === 'strip' ? this.mStrip : this.mLand);
+    mesh.receiveShadow = true;
+    this._group(k).add(mesh);
+  }
+
+  /** Ein Teil eines Stücks direkt bauen: Trail-Streifen, Gelände oder Wald mit Schildern und Stegen. */
+  _part(k, part) {
+    if (part !== 'forest') { this._mesh(k, part, buildPartArrays(this.terrain, this.line, k, part)); return; }
+    const s0 = k * CHUNK, s1 = s0 + CHUNK, g = this._group(k);
+    this.line.ensure(s1 + 20);
+    this._trees(g, this.line.at(s0).z, this.line.at(s1).z);
     this._signs(g, s0, s1);
     this._decks(g, s0, s1);
-    this.root.add(g);
-    return g;
   }
 
   _trees(g, zTop, zBot) {
@@ -183,6 +201,7 @@ export class GreyWorld {
   }
 
   dispose() {
+    if (this.worker) this.worker.terminate();
     for (const c of this.chunks.values()) this._drop(c);
     this.chunks.clear();
     this.scene.remove(this.root, this.hemi, this.sun, this.sun.target, this.sky);

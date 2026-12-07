@@ -8,7 +8,8 @@ import { featureDy, bypassAt } from '../trail/features.js';
 import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 
-const BLEND = 2.5;       // Böschung: Übergang vom Trail in den Hang (m)
+const BLEND = 2.5;
+const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)       // Böschung: Übergang vom Trail in den Hang (m)
 const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
 const BUCKET = 8;        // Bäume nach z einsortiert (m)
 const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08 };
@@ -52,6 +53,7 @@ export function makeTerrain(line) {
   // Bäume: je Trailstück zufällig gestreut, nie im Fahrbereich, nach z einsortiert
   const trees = [], buckets = new Map(), cells = new Set();
   const trailDist = (x, z) => where(x, z).out;
+  let memoZ = NaN, memoX = 0;
   function cell(c) {
     if (cells.has(c)) return;
     cells.add(c);
@@ -89,6 +91,11 @@ export function makeTerrain(line) {
     edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
     /** Höhe, Abstand außerhalb des Fahrbereichs und Bodenart mit einer einzigen Suche (für den Netzbau). */
     sample: (x, z) => {
+      // Schnellweg: Die Linie weicht höchstens 60 Grad von bergab ab, also liegt ein Punkt mehr als 60 m quer neben dem
+      // Trailpunkt gleicher Höhe z mindestens 30 m vom Trail weg; dort gilt reiner Hang ohne Suche.
+      if (z !== memoZ) { memoZ = z; memoX = line.at(line.sAtZ(z)).x; }   // Netze fragen zeilenweise mit gleichem z
+      const dx = Math.abs(x - memoX);
+      if (dx > FAR) { const d = dx / 2 - 12; return { h: hill(x, z, d), d, surf: GROUND.gras }; }
       const W = where(x, z), F = featureDy(line, W.s, W.u);
       return { h: heightAt(x, z, W, F), d: W.out, surf: W.out > 0.3 ? GROUND.gras : GROUND[F.surface] };
     },

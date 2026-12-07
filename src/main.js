@@ -95,6 +95,17 @@ window.__game = {
   frame,
   /** Standbild als Daten-URL (Canvas-Export direkt nach dem Zeichnen) */
   shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s); renderer.render(scene, camera); return canvas.toDataURL(type, q); },
+  /** Wartet, bis alle Stücke in Sichtweite fertig sind (Hintergrund-Bau), für Standbilder. */
+  async ready(maxMs = 8000) {
+    const t0 = performance.now();
+    let calm = 0;   // fertig, wenn mehrere Bilder lang nichts mehr aussteht
+    while (calm < 30 && performance.now() - t0 < maxMs) {
+      const n = world.chunks.size;
+      world.update(camera.position, loop.s);
+      await new Promise((r) => setTimeout(r, 16));
+      calm = world.queue.wait.size || world.chunks.size !== n ? 0 : calm + 1;
+    }
+  },
   setAuto(fn) { auto = fn; },
   get paused() { return paused; },
   set paused(v) { paused = !!v; },

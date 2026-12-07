@@ -65,3 +65,29 @@ test('Netzbau sucht je Gitterpunkt höchstens einmal den nächsten Trailpunkt (B
   const nL = land.positions.length / 3;
   assert.ok(calls <= nL * 1.05, `Gelände: ${calls} Suchen für ${nL} Punkte`);
 });
+
+test('Gelände weit weg vom Trail braucht keine Suche nach dem nächsten Trailpunkt (Nachladen unter 8 ms)', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  L.ensure(400);
+  const near = L.nearest.bind(L);
+  let calls = 0;
+  L.nearest = (x, z) => { calls++; return near(x, z); };
+  const a = L.at(128), b = L.at(192), land = buildTerrainChunk(T, a.z, b.z, a.x, 170);
+  const P = land.positions;
+  let close = 0;
+  for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i] - L.at(L.sAtZ(P[i + 2])).x) <= 60) close++;
+  assert.ok(calls <= close * 1.05, `${calls} Suchen, nur ${close} Punkte nah am Trail`);
+});
+
+test('Schnellweg weit weg liefert dieselbe Höhe wie die genaue Rechnung', () => {
+  const L = new TrailLine(9), T = makeTerrain(L);
+  L.ensure(1500);
+  for (let s = 0; s < 1400; s += 7) {
+    const p = L.at(s);
+    for (const dx of [-400, -150, -61, 61, 90, 300]) {
+      const S = T.sample(p.x + dx, p.z);
+      assert.ok(Math.abs(S.h - T.height(p.x + dx, p.z)) < 1e-9);
+      assert.ok(S.d >= 15 && S.surf.name === 'Gras');
+    }
+  }
+});
