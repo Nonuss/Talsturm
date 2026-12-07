@@ -28,13 +28,13 @@ export function makeTerrain(line) {
     const steep = line.reliefAt(p.s);   // in Kehren schwächer, weich über ±20 m
     return p.y + 1.5 * steep * (fbm(x / 45 + 100, z / 45) * 2 - 1) * smoothstep(3, 15, out);
   };
-  const height = (x, z) => {
-    const W = where(x, z);
+  const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
-    const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + featureDy(line, W.s, W.u).dy;
+    const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
     if (W.out <= 0) return P;
     return P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
   };
+  const height = (x, z) => { const W = where(x, z); return heightAt(x, z, W, featureDy(line, W.s, W.u)); };
   const ground = (x, z, y) => {
     const W = where(x, z);
     if (W.out <= 0) {
@@ -85,6 +85,11 @@ export function makeTerrain(line) {
       return W.out > 0.3 ? GROUND.gras : GROUND[featureDy(line, W.s, W.u).surface];
     },
     edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
+    /** Höhe, Abstand außerhalb des Fahrbereichs und Bodenart mit einer einzigen Suche (für den Netzbau). */
+    sample: (x, z) => {
+      const W = where(x, z), F = featureDy(line, W.s, W.u);
+      return { h: heightAt(x, z, W, F), d: W.out, surf: W.out > 0.3 ? GROUND.gras : GROUND[F.surface] };
+    },
     colliders: (z, cb, x) => {
       treesNear(z);
       const k = Math.floor(z / BUCKET);

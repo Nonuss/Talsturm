@@ -39,10 +39,9 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
     const cs = Math.cos(p.heading), sn = Math.sin(p.heading);
     for (let c = 0; c < NC; c++) {
       const u = -ul + ((ul + ur) * c) / (NC - 1);
-      const x = p.x + cs * u, z = p.z + sn * u, y = terrain.height(x, z);
+      const x = p.x + cs * u, z = p.z + sn * u, S = terrain.sample(x, z), y = S.h, d = S.d;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
-      const d = terrain.trailDist(x, z);
-      let col = COL[terrain.surface(x, z).name] || COL['Erde fest'];
+      let col = COL[S.surf.name] || COL['Erde fest'];
       if (d <= 0) {
         const sh = 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);
         col = Math.abs(u) > w ? col.map((v) => v * 1.12 * sh) : col.map((v) => v * sh);
@@ -66,7 +65,7 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
     const z = z0 + ((z1 - z0) * r) / (nz - 1);
     for (let c = 0; c < nx; c++) {
       const x = xC - halfW + (2 * halfW * c) / (nx - 1);
-      const h = terrain.height(x, z), d = terrain.trailDist(x, z);
+      const S = terrain.sample(x, z), h = S.h, d = S.d;
       const y = d < SIDE ? h - 0.3 * (1 - d / SIDE) : h;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
       const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);

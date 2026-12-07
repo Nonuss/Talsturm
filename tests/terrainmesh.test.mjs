@@ -50,3 +50,18 @@ test('Netze zeigen mit der Vorderseite nach oben', () => {
     assert.ok(up / (I.length / 3) > 0.99, `nur ${up} von ${I.length / 3} Dreiecken zeigen nach oben`);
   }
 });
+
+test('Netzbau sucht je Gitterpunkt höchstens einmal den nächsten Trailpunkt (Befund 3: Stocken beim Nachladen)', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  L.ensure(400);
+  const near = L.nearest.bind(L);
+  let calls = 0;
+  L.nearest = (x, z) => { calls++; return near(x, z); };
+  const strip = buildTrailStrip(T, L, 128, 192);
+  const nS = strip.positions.length / 3;
+  assert.ok(calls <= nS * 1.05, `Streifen: ${calls} Suchen für ${nS} Punkte`);
+  calls = 0;
+  const a = L.at(128), b = L.at(192), land = buildTerrainChunk(T, a.z, b.z, a.x, 120);
+  const nL = land.positions.length / 3;
+  assert.ok(calls <= nL * 1.05, `Gelände: ${calls} Suchen für ${nL} Punkte`);
+});
