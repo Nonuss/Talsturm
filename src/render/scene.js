@@ -1,11 +1,13 @@
 // Trail-Welt: Himmel und Licht (sky.js), Talflanken (flanks.js), Trail-Streifen und Gelände in Stücken von 64 m,
-// Bäume als Kegel, Schilder an Abschnittsanfängen und Gabelungen, Holzstege als Bretter.
+// Wald, Steine und Pflanzen aus Modellen (forest.js, Ersatzformen bis die Modelle geladen sind), Schilder an Abschnittsanfängen und Gabelungen, Holzstege als Bretter.
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
 import { ChunkQueue } from './chunkqueue.js';
 import { Sky, SUN_DIR } from './sky.js';
 import { Flanks } from './flanks.js';
+import { Forest } from './forest.js';
+import { scatter } from '../terrain/scatter.js';
 
 export { SUN_DIR };
 
@@ -50,13 +52,11 @@ export class GreyWorld {
     // gemeinsame Materialien und Formen
     this.mStrip = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.mLand = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.mCrown = new THREE.MeshLambertMaterial({ color: 0x4a6a4a });
-    this.mTrunk = new THREE.MeshLambertMaterial({ color: 0x5b4636 });
     this.mPost = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
     this.mPlank = new THREE.MeshLambertMaterial({ color: 0x8c6239 });
     this.mSign = Object.fromEntries(Object.entries(DIFF_COL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c })]));
-    this.gCrown = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
-    this.gTrunk = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
+    this.forest = new Forest(null, Q);
+    this.lastPrune = 0;
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
   }
 
@@ -68,6 +68,9 @@ export class GreyWorld {
       this._part(k, part); this.queue.done(k, part);
     }
     this.flanks.update(riderPos.z, d);
+    this.forest.update(camPos);
+    // Bäume weit hinter dem Fahrer aus dem Speicher (Kollision braucht sie nicht mehr)
+    if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
   }
 
@@ -95,28 +98,22 @@ export class GreyWorld {
     if (part !== 'forest') { this._mesh(k, part, buildPartArrays(this.terrain, this.line, k, part)); return; }
     const s0 = k * CHUNK, s1 = s0 + CHUNK, g = this._group(k);
     this.line.ensure(s1 + 20);
-    this._trees(g, this.line.at(s0).z, this.line.at(s1).z);
-    this._signs(g, s0, s1);
-    this._decks(g, s0, s1);
+    const fg = new THREE.Group();
+    fg.userData.part = 'forest';
+    g.add(fg);
+    fg.add(this.forest.build(scatter(this.terrain, this.line, s0, s1, Q)));
+    this._signs(fg, s0, s1);
+    this._decks(fg, s0, s1);
   }
 
-  _trees(g, zTop, zBot) {
-    const { terrain } = this;
-    terrain.treesNear((zTop + zBot) / 2);
-    terrain.treesNear(zBot);
-    // Grafikstufe dünnt aus, fest je Baum (gleicher Wald bei jedem Laden)
-    const list = terrain.trees.filter((t) => t.z <= zTop && t.z > zBot && ((t.x * 12.9898 + t.z * 78.233) * 43758.5453 % 1 + 1) % 1 < Q.trees + 1e-9);
-    if (!list.length) return;
-    const crowns = new THREE.InstancedMesh(this.gCrown, this.mCrown, list.length), trunks = new THREE.InstancedMesh(this.gTrunk, this.mTrunk, list.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-    list.forEach((t, i) => {
-      const y = terrain.height(t.x, t.z);
-      m.compose(p.set(t.x, y + t.h * 0.15, t.z), q, sc.set(t.h * 0.1, t.h * 0.85, t.h * 0.1)); crowns.setMatrixAt(i, m);
-      m.compose(p.set(t.x, y - 0.3, t.z), q, sc.set(t.r, t.h * 0.3, t.r)); trunks.setMatrixAt(i, m);
-    });
-    crowns.castShadow = trunks.castShadow = true;
-    crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
-    g.add(crowns, trunks);
+  /** Modelle sind geladen: Wald, Steine, Pflanzen (und mit ihnen Schilder und Stege) neu bauen. */
+  setModels(models) {
+    this.forest.models = models;
+    for (const [k, g] of this.chunks) {
+      const fg = g.children.find((o) => o.userData.part === 'forest');
+      if (fg) { g.remove(fg); this._dispose(fg); }
+      this.queue.map.get(k)?.delete('forest');
+    }
   }
 
   // Pfosten mit Brett; u = Abstand von der Trailmitte, Brett zeigt zum Fahrer
@@ -184,6 +181,10 @@ export class GreyWorld {
 
   _drop(g) {
     this.root.remove(g);
+    this._dispose(g);
+  }
+
+  _dispose(g) {
     g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry !== this.gBox) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
 
@@ -194,6 +195,7 @@ export class GreyWorld {
     this.scene.remove(this.root);
     this.skyBox.dispose();
     this.flanks.dispose();
-    for (const x of [this.mStrip, this.mLand, this.mCrown, this.mTrunk, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gCrown, this.gTrunk, this.gBox]) x.dispose();
+    for (const x of [this.mStrip, this.mLand, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gBox]) x.dispose();
+    this.forest.dispose();
   }
 }

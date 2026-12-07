@@ -7,6 +7,7 @@ import { BikePhysics } from './bike/physics.js';
 import { DebugBike } from './bike/debugbike.js';
 import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
+import { loadModels } from './render/models.js';
 import { readInput, attachKeys } from './game/input.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
@@ -28,6 +29,8 @@ const line = new TrailLine(seed);
 const terrain = makeTerrain(line);
 const phys = new BikePhysics(terrain);
 const world = new GreyWorld(scene, line, terrain);
+let modelsReady = false;
+loadModels().then((m) => { if (m) world.setModels(m); modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const bike = new DebugBike(phys.B);
@@ -102,7 +105,7 @@ window.__game = {
   async ready(maxMs = 8000) {
     const t0 = performance.now();
     let calm = 0;   // fertig, wenn mehrere Bilder lang nichts mehr aussteht
-    while (calm < 30 && performance.now() - t0 < maxMs) {
+    while ((calm < 30 || !modelsReady) && performance.now() - t0 < maxMs) {
       const n = world.chunks.size;
       world.update(camera.position, loop.s, phys.pos);
       await new Promise((r) => setTimeout(r, 16));

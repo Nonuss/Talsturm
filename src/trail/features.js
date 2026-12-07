@@ -85,6 +85,14 @@ function findFeature(line, s) {
   return lo < F.length && F[lo].s0 <= s ? F[lo] : null;
 }
 
+/** Liegt s innerhalb von margin Metern vor, auf oder hinter einem Hindernis? */
+export function nearFeature(line, s, margin) {
+  const F = line.features;
+  let lo = 0, hi = F.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].s1 + margin < s) lo = m + 1; else hi = m; }
+  return lo < F.length && F[lo].s0 - margin <= s;
+}
+
 /** Seitlicher Anteil der Hauptlinie: 1 im Trail, 0 auf der Umfahrung bzw. 1,5 m neben dem Trail. */
 function mainShare(f, u, w) {
   const b = f.bypass;

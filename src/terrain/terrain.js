@@ -4,7 +4,7 @@
 // Außerhalb geht die Fläche über 2,5 m weich in den Hang über; weiter weg kommt sanftes Relief dazu, ab 140 m von der
 // Talachse steigen die Flanken an (valley.js).
 import { clamp, smoothstep, fbm, mulberry32 } from '../mathutil.js';
-import { featureDy, bypassAt } from '../trail/features.js';
+import { featureDy, bypassAt, nearFeature } from '../trail/features.js';
 import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 
@@ -58,6 +58,11 @@ export function makeTerrain(line) {
   // Bäume: je Trailstück zufällig gestreut, nie im Fahrbereich, nach z einsortiert
   const trees = [], buckets = new Map(), cells = new Set();
   const trailDist = (x, z) => where(x, z).out;
+  /** Freier Platz für Bäume, Steine, Pflanzen: min Meter außerhalb des Fahrbereichs, an Hindernissen mindestens 2 m. */
+  const placeOk = (x, z, min) => {
+    const W = where(x, z);
+    return W.out >= min && (W.out >= 2 || !nearFeature(line, W.s, 2));
+  };
   let memoZ = NaN, memoX = 0;
   function cell(c) {
     if (cells.has(c)) return;
@@ -68,7 +73,7 @@ export function makeTerrain(line) {
       const s = s0 + rnd() * CELL, p = line.at(s);
       const u = (rnd() < 0.5 ? -1 : 1) * (p.width / 2 + 0.8 + Math.pow(rnd(), 1.6) * 35);
       const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
-      if (trailDist(x, z) < 0.8) continue;
+      if (!placeOk(x, z, 0.8)) continue;
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: 14 + rnd() * 16 };
       trees.push(t);
       const key = Math.floor(z / BUCKET);
@@ -118,6 +123,16 @@ export function makeTerrain(line) {
     trees,
     treesNear,
     trailDist,
+    placeOk,
+    /** Bäume, Eimer und Zellen hinter zBehind (größeres z = bergauf) freigeben. */
+    prune(zBehind) {
+      let n = 0;
+      for (const t of trees) if (t.z <= zBehind) trees[n++] = t;
+      trees.length = n;
+      for (const k of buckets.keys()) if (k * BUCKET > zBehind) buckets.delete(k);
+      const sCut = line.sAtZ(zBehind) - CELL;
+      for (const c of cells) if ((c + 1) * CELL < sCut) cells.delete(c);
+    },
     /** Startplatz nach Sturz oder Neustart: Trailmitte ohne Hindernis im Umkreis von 4 m, lieber zurück als vor. */
     respawnAt(s, ahead = false) {   // ahead: nur vorwärts suchen (hinter ein Hindernis)
       line.ensure(s + 60);

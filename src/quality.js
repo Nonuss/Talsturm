@@ -6,14 +6,14 @@
 // Bewegungs- und Tiefenunschärfe, feinere Schatten, mehr Sichtweite und Schneestaub. Die Automatik wählt Ultra nie.
 const BASE = { ultra: false, fx: 1, shadowArea: 95, lowq: false };
 export const TIERS = {
-  ultra: { flankStep: 6, pr: 2.0, minPR: 1.25, shadow: 8192, msaa: 4, bloom: true, grid: 1.6, view: 1300, trees: 1, dust: true, budget: 4, patch: 0.4, ultra: true, fx: 1.6, shadowArea: 140 },
-  high: { flankStep: 8, pr: 2.0, minPR: 1.0, shadow: 4096, msaa: 4, bloom: true, grid: 1.6, view: 1000, trees: 1, dust: true, budget: 3.5, patch: 0.5 },
-  mid: { flankStep: 10, pr: 1.7, minPR: 1.0, shadow: 2048, msaa: 2, bloom: true, grid: 2.0, view: 800, trees: 0.75, dust: true, budget: 3, patch: 0.65 },
-  low: { flankStep: 14, pr: 1.4, minPR: 1.0, shadow: 0, msaa: 0, bloom: false, grid: 2.5, view: 760, trees: 0.5, dust: false, budget: 2.5, patch: 0.8, lowq: true },
+  ultra: { plants: 60, flankStep: 6, pr: 2.0, minPR: 1.25, shadow: 8192, msaa: 4, bloom: true, grid: 1.6, view: 1300, trees: 1, dust: true, budget: 4, patch: 0.4, ultra: true, fx: 1.6, shadowArea: 140 },
+  high: { plants: 45, flankStep: 8, pr: 2.0, minPR: 1.0, shadow: 4096, msaa: 4, bloom: true, grid: 1.6, view: 1000, trees: 1, dust: true, budget: 3.5, patch: 0.5 },
+  mid: { plants: 35, flankStep: 10, pr: 1.7, minPR: 1.0, shadow: 2048, msaa: 2, bloom: true, grid: 2.0, view: 800, trees: 0.75, dust: true, budget: 3, patch: 0.65 },
+  low: { plants: 25, flankStep: 14, pr: 1.4, minPR: 1.0, shadow: 0, msaa: 0, bloom: false, grid: 2.5, view: 760, trees: 0.5, dust: false, budget: 2.5, patch: 0.8, lowq: true },
   // Sparsam: nur für sehr schwache Rechner (die Automatik wählt sie erst, wenn selbst Niedrig lange ruckelt). Gespart wird
   // an Sichtweite, Bäumen, Pulverschicht, Schneestaub und an der Überabtastung, nie unter der echten Bildschirmauflösung:
   // das Bild bleibt scharf, nur schlichter.
-  minimal: { flankStep: 18, pr: 1.0, minPR: 1.0, shadow: 0, msaa: 0, bloom: false, grid: 2.8, view: 600, trees: 0.35, dust: false, budget: 2, patch: 0, lowq: true, fx: 0.6 },
+  minimal: { plants: 0, flankStep: 18, pr: 1.0, minPR: 1.0, shadow: 0, msaa: 0, bloom: false, grid: 2.8, view: 600, trees: 0.35, dust: false, budget: 2, patch: 0, lowq: true, fx: 0.6 },
 };
 export const ORDER = ['high', 'mid', 'low', 'minimal'];   // Reihenfolge der Automatik (ohne Ultra)
 export const Q = { tier: 'high', ...BASE, ...TIERS.high };

@@ -1,0 +1,73 @@
+// Streuen von Bäumen, Steinen und Pflanzen: nie im Fahrbereich, deterministisch, Grafikstufe dünnt aus, Speicher begrenzt.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TrailLine } from '../src/trail/line.js';
+import { makeTerrain } from '../src/terrain/terrain.js';
+import { scatter } from '../src/terrain/scatter.js';
+
+const FULL = { trees: 1, plants: 45 };
+
+test('nichts im Fahrbereich', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const L = new TrailLine(seed), T = makeTerrain(L);
+    L.ensure(1100);
+    const all = [];
+    for (let s0 = 0; s0 < 1000; s0 += 64) {
+      const r = scatter(T, L, s0, s0 + 64, FULL);
+      for (const it of r.trees) all.push([it, 0.8]);
+      for (const it of [...r.rocks, ...r.plants]) all.push([it, 0.3]);
+    }
+    assert.ok(all.length > 300, `Seed ${seed}: nur ${all.length} Gegenstände`);
+    for (const [it, min] of all) {
+      for (const k of ['x', 'z', 'y', 'rot', 'scale']) assert.ok(Number.isFinite(it[k]), `${k} nicht endlich`);
+      const d = T.trailDist(it.x, it.z);
+      assert.ok(d >= min, `Seed ${seed}: ${it.m} bei ${d.toFixed(2)} m am Fahrbereich`);
+      const n = L.nearest(it.x, it.z);
+      const f = L.features.find((f) => n.s >= f.s0 - 2 && n.s <= f.s1 + 2);
+      if (f) assert.ok(d >= 2, `Seed ${seed}: ${it.m} ${d.toFixed(2)} m neben ${f.type}`);
+    }
+  }
+});
+
+test('gleich bei gleichem Startwert', () => {
+  const a = scatter(makeTerrain(new TrailLine(7)), new TrailLine(7), 128, 192, FULL);
+  const b = scatter(makeTerrain(new TrailLine(7)), new TrailLine(7), 128, 192, FULL);
+  assert.deepEqual(a, b);
+});
+
+test('Sparsam streut weniger', () => {
+  const L = new TrailLine(5), T = makeTerrain(L);
+  let full = { t: 0, p: 0 }, low = { t: 0, p: 0 };
+  for (let s0 = 0; s0 < 640; s0 += 64) {
+    const a = scatter(T, L, s0, s0 + 64, FULL), b = scatter(T, L, s0, s0 + 64, { trees: 0.35, plants: 0 });
+    full.t += a.trees.length; full.p += a.plants.length; low.t += b.trees.length; low.p += b.plants.length;
+  }
+  assert.ok(full.p > 0);
+  assert.equal(low.p, 0);
+  assert.ok(low.t < full.t * 0.6, `${low.t} Bäume statt weniger als ${full.t * 0.6}`);
+});
+
+test('Buchen in Flow-, Sprung- und Alm-Abschnitten, Fichten im Wald', () => {
+  const L = new TrailLine(11), T = makeTerrain(L);
+  const count = { beech: 0, fir: 0, beechWald: 0, firWald: 0 };
+  for (let s0 = 0; s0 < 3000; s0 += 64) {
+    for (const it of scatter(T, L, s0, s0 + 64, FULL).trees) {
+      const kind = L.zoneAt(L.sAtZ(it.z)).kind, beech = it.m.startsWith('Beech');
+      if (kind === 'wald') beech ? count.beechWald++ : count.firWald++;
+      else if (['flow', 'sprung', 'alm'].includes(kind)) beech ? count.beech++ : count.fir++;
+    }
+  }
+  assert.ok(count.beechWald === 0 && count.firWald > 0);
+  const share = count.beech / (count.beech + count.fir);
+  assert.ok(share > 0.25 && share < 0.55, `Buchenanteil ${share.toFixed(2)}`);
+});
+
+test('Speicher wächst nicht', () => {
+  const L = new TrailLine(4), T = makeTerrain(L);
+  for (let s = 0; s < 10000; s += 20) {
+    const z = L.at(s).z;
+    T.treesNear(z);
+    if (s % 500 === 0) T.prune(z + 200);
+  }
+  assert.ok(T.trees.length < 4000, `${T.trees.length} Bäume im Speicher`);
+});
