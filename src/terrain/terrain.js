@@ -8,11 +8,17 @@ import { featureDy, bypassAt } from '../trail/features.js';
 import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 
-const BLEND = 2.5;
-const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)       // Böschung: Übergang vom Trail in den Hang (m)
+const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
+const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
 const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
 const BUCKET = 8;        // Bäume nach z einsortiert (m)
 const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08 };
+
+/** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
+ *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */
+export function hillRelief(line, p, x, z) {
+  return 1.5 * line.reliefAt(p.s) * (fbm(x / 45 + 100, z / 45) * 2 - 1) + valleyRise(x, z);
+}
 
 export function makeTerrain(line) {
   // Lage zum Trail: Strecke, seitlicher Abstand, Abstand außerhalb des Fahrbereichs (Trail plus Umfahrung)
@@ -28,8 +34,7 @@ export function makeTerrain(line) {
   const hill = (x, z, out) => {
     const p = line.at(line.sAtZ(z));
     if (out < 3) return p.y;
-    const steep = line.reliefAt(p.s);   // in Kehren schwächer, weich über ±20 m
-    return p.y + (1.5 * steep * (fbm(x / 45 + 100, z / 45) * 2 - 1) + valleyRise(x, z)) * smoothstep(3, 15, out);
+    return p.y + hillRelief(line, p, x, z) * smoothstep(3, 15, out);
   };
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);

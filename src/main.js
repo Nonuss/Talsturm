@@ -106,7 +106,7 @@ window.__game = {
       const n = world.chunks.size;
       world.update(camera.position, loop.s, phys.pos);
       await new Promise((r) => setTimeout(r, 16));
-      calm = world.queue.wait.size || world.chunks.size !== n ? 0 : calm + 1;
+      calm = world.queue.wait.size || world.chunks.size !== n || world.flanks.pending(phys.pos.z, loop.s) ? 0 : calm + 1;
     }
   },
   setAuto(fn) { auto = fn; },

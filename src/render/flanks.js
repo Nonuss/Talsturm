@@ -1,0 +1,153 @@
+// Talflanken links und rechts: grobe Netze je 256 m z, vom Rand des Gelände-Stücks (160 m neben dem Trail) bis an den
+// oberen Talrand. Höhe exakt wie das Gelände weit weg vom Trail (terrain.js hillRelief), am inneren Rand 0,5 m tiefer,
+// damit das feine Gelände-Stück dort sicher oben liegt (Gipfelsturm: Zusatzfläche knapp darunter).
+// Fernmodus: jenseits der Gelände-Stücke reicht die Flanke bis an den Trail und deckt den Talboden mit ab.
+import * as THREE from 'three';
+import { clamp, smoothstep, vnoise, fbm } from '../mathutil.js';
+import { hillRelief } from '../terrain/terrain.js';
+import { VALLEY } from '../terrain/valley.js';
+import { computeNormals } from './meshjobs.js';
+import { HAZE, SUN_DIR } from './sky.js';
+
+export const STRIP = 256;
+const INNER = 160, SETTLE = 190, TOP_STEP = 40;
+const BACK = 300, AHEAD = 2000;
+
+// Farben linear wie die Fernberge in sky.js: Wald unten, Almen auf flachen Stellen, Fels mit Schichtung, Geröll oben
+const WOOD = [0.045, 0.09, 0.05], MEADOW = [0.2, 0.28, 0.08], DRY = [0.34, 0.33, 0.14], SCREE = [0.4, 0.37, 0.3];
+const H = [HAZE.r, HAZE.g, HAZE.b];
+const GRASS = [0.36, 0.45, 0.3];   // sRGB, wie COL.Gras in terrainmesh.js
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function flankColor(x, z, rise, ny, lit, d) {
+  const y = clamp(rise / 1000, 0, 1);
+  const nz = vnoise(x / 60, z / 60), n2 = fbm(x / 140, z / 140 + y * 5), n3 = vnoise(x / 22 + 7, z / 22);
+  let c;
+  if (y < 0.25 + nz * 0.12 && ny > 0.45) c = WOOD.map((v) => v * (0.85 + 0.3 * n3));
+  else if (ny < 0.72 + nz * 0.1) {
+    const strata = 0.5 + 0.5 * Math.sin(y * 85 + n2 * 9 + n3 * 2);
+    const k = (0.62 + 0.34 * strata) * (0.85 + 0.3 * n3) * (0.7 + 0.5 * lit);
+    c = [(0.3 + 0.12 * n2) * k, (0.27 + 0.1 * n2) * k, (0.23 + 0.06 * n2) * k];
+    const ledge = clamp((ny - 0.5 + (n2 - 0.5) * 0.5) * 3, 0, 1) * (y < 0.75 ? 1 : 0.3);
+    c = mix(c, MEADOW, ledge * 0.7);
+  } else {
+    c = mix(MEADOW, DRY, clamp(n2 * 1.4 - 0.2, 0, 1));
+    if (y > 0.8 + nz * 0.08) c = mix(c, SCREE, 0.5);
+    else if (y < 0.4) c = mix(c, WOOD, clamp((0.4 - y) * 4 * (n3 - 0.3), 0, 0.6));   // Waldinseln auf den Almen
+  }
+  return mix(c, H, 0.3 * smoothstep(400, 2200, d));
+}
+
+/** Flanke einer Seite zwischen z0 und z1 (Reihenfolge egal). far: bis an den Trail, dort 3 m unter dem Hang. */
+export function buildFlankStrip(line, z0, z1, side, q, far = false) {
+  const zA = Math.max(z0, z1), zB = Math.min(z0, z1);
+  const a = q.flankStep, L = VALLEY.top - INNER, b = (TOP_STEP - a) / L;
+  // Spaltenabstand wächst linear von a (am Fuß) bis TOP_STEP (oben): d(i) = a/b (e^(b i) - 1)
+  const cols = Math.ceil(Math.log(1 + b * L / a) / b) + 1 + (far ? Math.ceil(INNER / a) : 0);
+  const rows = Math.ceil((zA - zB) / a) + 1;
+  const P = new Float32Array(rows * cols * 3), rise = new Float32Array(rows * cols), dist = new Float32Array(rows * cols);
+  const near = far ? Math.ceil(INNER / a) : 0;   // Spalten zwischen Trail und innerem Rand im Fernmodus
+  const nMain = cols - near, iMax = Math.log(1 + b * L / a) / b;
+  for (let r = 0; r < rows; r++) {
+    const z = r === rows - 1 ? zB : zA - r * a;
+    const p = line.at(line.sAtZ(z)), x0 = side * p.x + INNER, span = VALLEY.top - x0;
+    for (let c = 0; c < cols; c++) {
+      let u;   // Abstand vom Trail quer, in Richtung side
+      if (c < near) u = INNER * c / near;
+      else {
+        const i = (c - near) / (nMain - 1) * iMax;
+        u = x0 - side * p.x + (a / b) * (Math.exp(b * i) - 1) / L * Math.max(span, 1);
+      }
+      const x = p.x + side * u;
+      let y = p.y + hillRelief(line, p, x, z);
+      y -= (far ? 3 : 0.5) * (1 - smoothstep(INNER, SETTLE, u));
+      const o = r * cols + c;
+      P[o * 3] = x; P[o * 3 + 1] = y; P[o * 3 + 2] = z;
+      rise[o] = Math.max(0, y - p.y); dist[o] = u;
+    }
+  }
+  // Dreiecke mit der Vorderseite nach oben: Zeilen laufen zu kleinerem z, Spalten nach außen (side)
+  const index = new Uint32Array((rows - 1) * (cols - 1) * 6);
+  let k = 0;
+  const flip = side > 0;
+  for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+    const i0 = r * cols + c, i1 = i0 + 1, i2 = i0 + cols, i3 = i2 + 1;
+    if (flip) { index.set([i0, i1, i2, i1, i3, i2], k); } else { index.set([i0, i2, i1, i1, i2, i3], k); }
+    k += 6;
+  }
+  const N = computeNormals(P, index);
+  const colors = new Float32Array(P.length);
+  for (let o = 0; o < rows * cols; o++) {
+    const nx = N[o * 3], ny = N[o * 3 + 1], nz = N[o * 3 + 2];
+    const lit = Math.max(0, nx * SUN_DIR.x + ny * SUN_DIR.y + nz * SUN_DIR.z);
+    const x = P[o * 3], z = P[o * 3 + 2];
+    let c = flankColor(x, z, rise[o], ny, lit, dist[o]);
+    // am Fuß in das Gras der Gelände-Stücke überblenden (gleiche Farbe und Fleckung wie terrainmesh.js, linear)
+    const t = smoothstep(INNER, INNER + 160, dist[o]);
+    if (t < 1) {
+      const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
+      c = mix(GRASS.map((v) => Math.min(1, v * n) ** 2.2), c, t);
+    }
+    colors[o * 3] = c[0]; colors[o * 3 + 1] = c[1]; colors[o * 3 + 2] = c[2];
+  }
+  return { positions: P, colors, normals: N, index };
+}
+
+/** Hält die Flanken von 300 m hinter bis 2.000 m vor dem Fahrer, baut höchstens einen Streifen je Bild. */
+export class Flanks {
+  constructor(scene, line, q, landAhead = 700) {
+    this.line = line; this.q = q; this.landAhead = landAhead;
+    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    this.root = new THREE.Group();
+    scene.add(this.root);
+    this.strips = new Map();   // j -> { far, meshes }
+  }
+
+  /** Fehlende oder veraltete Seite des nächsten Streifens bauen (eine Seite je Bild, rund 1 bis 2 ms). */
+  update(riderZ, riderS) {
+    const jA = Math.floor((riderZ + BACK) / STRIP), jB = Math.floor((riderZ - AHEAD) / STRIP);
+    for (const [j, st] of this.strips) if (j > jA || j < jB) { this._drop(st); this.strips.delete(j); }
+    const job = this._next(riderZ, riderS);
+    if (!job) return;
+    const { j, far } = job;
+    let st = this.strips.get(j);
+    if (st && st.far !== far) { this._drop(st); st = null; }
+    if (!st) { st = { far, meshes: [null, null] }; this.strips.set(j, st); }
+    const i = st.meshes[0] ? 1 : 0;
+    const m = buildFlankStrip(this.line, (j + 1) * STRIP, j * STRIP, i ? 1 : -1, this.q, far);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(m.colors, 3));
+    g.setIndex(new THREE.BufferAttribute(m.index, 1));
+    g.computeBoundingSphere();
+    st.meshes[i] = new THREE.Mesh(g, this.mat);
+    this.root.add(st.meshes[i]);
+  }
+
+  /** Nächster Streifen mit Arbeit, vom Fahrer aus talwärts; null, wenn alles steht. */
+  _next(riderZ, riderS) {
+    const jA = Math.floor((riderZ + BACK) / STRIP), jB = Math.floor((riderZ - AHEAD) / STRIP);
+    // Gelände-Stücke reichen bis landAhead vor den Fahrer; Streifen, die darüber hinausragen, decken den Talboden mit ab
+    const zLand = this.line.at(Math.max(0, riderS) + this.landAhead).z;
+    const order = [];
+    for (let j = jA; j >= jB; j--) order.push(j);
+    order.sort((u, v) => Math.abs((u + 0.5) * STRIP - riderZ) - Math.abs((v + 0.5) * STRIP - riderZ));
+    for (const j of order) {
+      const far = j * STRIP < zLand + 20, st = this.strips.get(j);
+      if (!st || st.far !== far || !st.meshes[0] || !st.meshes[1]) return { j, far };
+    }
+    return null;
+  }
+
+  pending(riderZ, riderS) { return !!this._next(riderZ, riderS); }
+
+  _drop(st) { for (const m of st.meshes) if (m) { this.root.remove(m); m.geometry.dispose(); } }
+
+  dispose() {
+    for (const st of this.strips.values()) this._drop(st);
+    this.strips.clear();
+    this.root.parent?.remove(this.root);
+    this.mat.dispose();
+  }
+}

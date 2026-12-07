@@ -93,3 +93,10 @@ test('Anlieger: enge Kurven im Flow sind geneigt, höchstens 35 Grad', () => {
   }
   assert.ok(banked > 50, `nur ${banked} Meter Anlieger`);
 });
+
+test('sAtZ auf einer frischen Linie (noch nichts erzeugt) liefert eine Zahl', () => {
+  const L = new TrailLine(9);
+  const s = L.sAtZ(-900);
+  assert.ok(Number.isFinite(s) && s > 900, `s = ${s}`);
+  assert.ok(Math.abs(L.at(s).z + 900) < 0.01);
+});

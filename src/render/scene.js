@@ -1,10 +1,11 @@
-// Trail-Welt: Himmel und Licht (sky.js), Trail-Streifen und Gelände in Stücken von 64 m,
+// Trail-Welt: Himmel und Licht (sky.js), Talflanken (flanks.js), Trail-Streifen und Gelände in Stücken von 64 m,
 // Bäume als Kegel, Schilder an Abschnittsanfängen und Gabelungen, Holzstege als Bretter.
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
 import { ChunkQueue } from './chunkqueue.js';
 import { Sky, SUN_DIR } from './sky.js';
+import { Flanks } from './flanks.js';
 
 export { SUN_DIR };
 
@@ -43,6 +44,8 @@ export class GreyWorld {
     // Himmel, Sonne, Dunst und Fernberge
     this.skyBox = new Sky(scene, Q);
     this.sun = this.skyBox.sun;
+    // Talflanken links und rechts, bis 2.000 m voraus
+    this.flanks = new Flanks(scene, line, Q, AHEAD);
 
     // gemeinsame Materialien und Formen
     this.mStrip = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -64,6 +67,7 @@ export class GreyWorld {
       if (this.worker && part !== 'forest' && Math.abs(k - kR) > 1) { this.queue.pending(k, part); this.worker.postMessage({ k, part }); continue; }
       this._part(k, part); this.queue.done(k, part);
     }
+    this.flanks.update(riderPos.z, d);
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
   }
 
@@ -189,6 +193,7 @@ export class GreyWorld {
     this.chunks.clear();
     this.scene.remove(this.root);
     this.skyBox.dispose();
+    this.flanks.dispose();
     for (const x of [this.mStrip, this.mLand, this.mCrown, this.mTrunk, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gCrown, this.gTrunk, this.gBox]) x.dispose();
   }
 }

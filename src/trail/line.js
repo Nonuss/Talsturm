@@ -142,6 +142,7 @@ export class TrailLine {
   /** Strecke s, bei der die Linie die Höhe z erreicht (z fällt streng). */
   sAtZ(z) {
     if (z >= 0) return 0;
+    if (this.fin < 1) this.ensure(1);
     while (this.Z[this.fin] > z) this.ensure(this.fin + 200);
     let lo = 0, hi = this.fin;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.Z[m] > z) lo = m; else hi = m; }
