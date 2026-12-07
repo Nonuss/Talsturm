@@ -100,11 +100,11 @@ export function makeTerrain(line) {
     treesNear,
     trailDist,
     /** Startplatz nach Sturz oder Neustart: Trailmitte ohne Hindernis im Umkreis von 4 m, lieber zurück als vor. */
-    respawnAt(s) {
+    respawnAt(s, ahead = false) {   // ahead: nur vorwärts suchen (hinter ein Hindernis)
       line.ensure(s + 60);
       const clear = (q) => !line.features.some((f) => q + 4.5 >= f.s0 && q - 4.5 <= f.s1);
       let back = s;
-      while (back > Math.max(0, s - 30) && !clear(back)) back -= 0.5;
+      while (!ahead && back > Math.max(0, s - 30) && !clear(back)) back -= 0.5;
       let r = back;
       if (!clear(back)) { r = s; while (!clear(r)) r += 0.5; }
       const p = line.at(r);

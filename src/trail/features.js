@@ -11,6 +11,13 @@ const G = 9.81, DEG = Math.PI / 180;
 // Die Auslegung verlangt, dass die langsame und die schnelle Wurfbahn beide auf der Landung aufsetzen.
 export const LAUNCH = { kv: 0.85, ka: 0.62, lo: [0.78, 0.55], hi: [0.92, 0.7] };
 
+/** Anlauftempo vor einem Hindernis: Kantentempo plus Verlust beim Hochrollen der Rampe (Schwerkraft allein). */
+export function approachSpeed(line, f) {
+  if (!f.vDesign) return vEq(line.gradeAt(f.sLip ?? f.s0));
+  const climb = f.p?.Lr ? Math.max(0, f.p.h - line.gradeAt(f.sLip) * f.p.Lr) : 0;
+  return Math.sqrt(f.vDesign ** 2 + 2 * G * climb);
+}
+
 /** Tempo, bei dem sich ein rollendes Rad auf diesem Gefälle einpendelt (gleiche Verluste wie physics.js). */
 export function vEq(grade) {
   const th = Math.atan(grade);

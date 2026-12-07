@@ -4,7 +4,7 @@
 // Aufruf: node tools/trail_bot.mjs [seeds=20] [km=3]. Rückgabewert 1, wenn eine Prüfung fehlschlägt.
 import { TrailLine } from '../src/trail/line.js';
 import { KINDS } from '../src/trail/zones.js';
-import { bypassAt, vEq } from '../src/trail/features.js';
+import { approachSpeed, bypassAt, vEq } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from '../src/bike/physics.js';
 import { GameLoop, STEP } from '../src/game/loop.js';
@@ -66,8 +66,7 @@ function ride(seed, style) {
     let vT = CRUISE[zone.kind], free = false;
     if (style === 'hart' && lip && JUMPS.has(lip.type)) {
       // Anlauftempo: so schnell, dass nach dem Hochrollen der Rampe vDesign an der Kante bleibt (wie designJump rechnet)
-      const climb = lip.p?.Lr ? Math.max(0, lip.p.h - line.gradeAt(lip.sLip) * lip.p.Lr) : 0;
-      const vApp = lip.vDesign ? Math.sqrt(lip.vDesign ** 2 + 2 * 9.81 * climb) : vEq(line.gradeAt(s));
+      const vApp = lip.vDesign ? approachSpeed(line, lip) : vEq(line.gradeAt(s));
       if (lip.sLip - s >= 25) vT = vApp;
       else if (fresh.has(lip)) vT = vApp;   // nach Neustart im Fenster: darf antreten
       else free = true;
