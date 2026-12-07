@@ -18,8 +18,11 @@ const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;   // wie Gipfelsturm und Talsturm v2
+renderer.toneMappingExposure = 0.9;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 5000);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 20000);
 
 const line = new TrailLine(seed);
 const terrain = makeTerrain(line);
@@ -61,7 +64,7 @@ resize();
 
 function view(dt) {
   cam.update(dt, phys, line);
-  world.update(camera.position, loop.s);
+  world.update(camera.position, loop.s, phys.pos);
   bike.update(phys);
   hud.update(dt, phys, loop.s);
   dbg.update(dt, phys, readInput(keys));
@@ -87,21 +90,21 @@ window.__game = {
     const n = Math.round(sec / STEP);
     for (let i = 0; i < n; i++) {
       loop.tick(input());
-      if (i % 30 === 29) { cam.update(STEP * 30, phys, line); world.update(camera.position, loop.s); }
+      if (i % 30 === 29) { cam.update(STEP * 30, phys, line); world.update(camera.position, loop.s, phys.pos); }
     }
     view(STEP);
     if (!noRender) renderer.render(scene, camera);
   },
   frame,
   /** Standbild als Daten-URL (Canvas-Export direkt nach dem Zeichnen) */
-  shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s); renderer.render(scene, camera); return canvas.toDataURL(type, q); },
+  shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s, phys.pos); renderer.render(scene, camera); return canvas.toDataURL(type, q); },
   /** Wartet, bis alle Stücke in Sichtweite fertig sind (Hintergrund-Bau), für Standbilder. */
   async ready(maxMs = 8000) {
     const t0 = performance.now();
     let calm = 0;   // fertig, wenn mehrere Bilder lang nichts mehr aussteht
     while (calm < 30 && performance.now() - t0 < maxMs) {
       const n = world.chunks.size;
-      world.update(camera.position, loop.s);
+      world.update(camera.position, loop.s, phys.pos);
       await new Promise((r) => setTimeout(r, 16));
       calm = world.queue.wait.size || world.chunks.size !== n ? 0 : calm + 1;
     }

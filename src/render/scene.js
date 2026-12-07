@@ -1,12 +1,14 @@
-// Graumodell der Trail-Welt: Licht, Himmel, Nebel, Trail-Streifen und Gelände in Stücken von 64 m,
+// Trail-Welt: Himmel und Licht (sky.js), Trail-Streifen und Gelände in Stücken von 64 m,
 // Bäume als Kegel, Schilder an Abschnittsanfängen und Gabelungen, Holzstege als Bretter.
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
 import { ChunkQueue } from './chunkqueue.js';
+import { Sky, SUN_DIR } from './sky.js';
+
+export { SUN_DIR };
 
 const BACK = 150, AHEAD = 700;
-export const SUN_DIR = new THREE.Vector3(-0.5, 0.4, -0.77).normalize();   // Richtung zur Sonne, vor dem Fahrer
 const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 
@@ -38,26 +40,9 @@ export class GreyWorld {
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    // Licht und Himmel
-    scene.fog = new THREE.Fog(0xc9d6dc, 0, 3000);
-    this.hemi = new THREE.HemisphereLight(0xdfe9f2, 0x5a5a48, 0.9);
-    this.sun = new THREE.DirectionalLight(0xfff1dc, 1.8);
-    this.sun.castShadow = Q.shadow > 0 && !Q.lowq && Q.tier !== 'low';
-    if (this.sun.castShadow) {
-      const a = Q.shadowArea / 2, sc = this.sun.shadow.camera;
-      this.sun.shadow.mapSize.set(Math.min(Q.shadow, 4096), Math.min(Q.shadow, 4096));
-      sc.left = -a; sc.right = a; sc.top = a; sc.bottom = -a; sc.near = 1; sc.far = 600;
-      this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
-    }
-    scene.add(this.hemi, this.sun, this.sun.target);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0x6f9ac4) }, bot: { value: new THREE.Color(0xd8e2e4) } },
-      vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying float h; void main(){ gl_FragColor = vec4(mix(bot, top, smoothstep(-0.05, 0.5, h)), 1.); }',
-    }));
-    this.sky.renderOrder = -1;
-    scene.add(this.sky);
+    // Himmel, Sonne, Dunst und Fernberge
+    this.skyBox = new Sky(scene, Q);
+    this.sun = this.skyBox.sun;
 
     // gemeinsame Materialien und Formen
     this.mStrip = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -72,16 +57,14 @@ export class GreyWorld {
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
   }
 
-  update(camPos, d) {
+  update(camPos, d, riderPos = camPos) {
     const { drop, build } = this.queue.plan(d), kR = Math.floor(Math.max(0, d) / CHUNK);
     for (const k of drop) { const c = this.chunks.get(k); if (c) { this._drop(c); this.chunks.delete(k); } }
     for (const { k, part } of build) {
       if (this.worker && part !== 'forest' && Math.abs(k - kR) > 1) { this.queue.pending(k, part); this.worker.postMessage({ k, part }); continue; }
       this._part(k, part); this.queue.done(k, part);
     }
-    this.sky.position.copy(camPos);
-    this.sun.position.copy(camPos).addScaledVector(SUN_DIR, 300);
-    this.sun.target.position.copy(camPos);
+    this.skyBox.update(camPos, riderPos, performance.now() / 1000);
   }
 
   /** Ergebnis aus dem Hintergrund: nur einsetzen, wenn noch erwartet (Stück nicht verworfen, nicht schon direkt gebaut). */
@@ -204,7 +187,8 @@ export class GreyWorld {
     if (this.worker) this.worker.terminate();
     for (const c of this.chunks.values()) this._drop(c);
     this.chunks.clear();
-    this.scene.remove(this.root, this.hemi, this.sun, this.sun.target, this.sky);
-    for (const x of [this.mStrip, this.mLand, this.mCrown, this.mTrunk, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gCrown, this.gTrunk, this.gBox, this.sky.geometry, this.sky.material]) x.dispose();
+    this.scene.remove(this.root);
+    this.skyBox.dispose();
+    for (const x of [this.mStrip, this.mLand, this.mCrown, this.mTrunk, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gCrown, this.gTrunk, this.gBox]) x.dispose();
   }
 }
