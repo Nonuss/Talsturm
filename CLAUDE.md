@@ -8,9 +8,9 @@ Konzept: @docs/KONZEPT.md · Phasenplan und Stand: @docs/FORTSCHRITT.md · Regel
 # Befehle
 - npm run dev: Entwicklungsserver auf Port 5184
 - npm run build: Produktionsbau, muss ohne Fehler durchlaufen
+- npm test: alle Tests in tests/ (Node, ohne Browser)
 - node tools/bike_metrics.mjs: Messstand der Fahrradphysik, Tabelle Ist gegen Ziel
-- node tools/bike_bot.mjs: Bot auf den vier Rennpisten und 10.000 Zufallsstarts
-- node tools/race_validate.mjs: alter Ski-Bot, nur noch Rauchtest
+- node tools/trail_bot.mjs: Bot auf 20 Zufallsstrecken je 3 km, vorsichtig und hart, mit Prüfliste (SEED0, DBG, TRACE als Umgebungsvariablen)
 
 # Regeln
 - Gipfelsturm nie verändern. Die Lesekopie liegt im Projektordner unter ski-vorlage.nosync und wird nur gelesen. Nichts ins Ski-Repository pushen.

@@ -6,8 +6,8 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Neuaufbau nach dem Entwurf vom 3.12.2026 (`docs/superpowers/specs/2026-12-03-talsturm-neu-design.md`, Plan `docs/superpowers/plans/2026-12-03-talsturm-phase-a-trailwelt.md`): Phase A (Trail-Welt als Graumodell mit Physik und Kamera) gebaut auf Zweig `neu`, Vorschau unter `https://nonuss.github.io/Talsturm/neu/`. Offen ist Noahs Testfahrt; erst nach seinem OK kommt `neu` nach `main`. Alte Phasen 0 und 1 fertig. |
-| Letzter Prüflauf | 3.12.2026, Phase A: `npm test` 35 von 35; `node tools/bike_metrics.mjs` 14 von 14 im Zielband; `node tools/trail_bot.mjs` (20 Strecken je 3 km) alle Prüfungen ok: vorsichtig 0 Stürze, hart 261 von 280 Landungen sauber (93 %), 280 von 280 im Landefenster, Anlauf 351 von 351 innerhalb ±25 %; `npm run build` ohne Fehler. Bildzeit im Browser (CPU-Zeit, 120 Bilder, Fenster 800 mal 600, Graumodell): Hoch Mittel 0,56 ms, Median 0,40 ms, 95 % unter 1,6 ms; Niedrig Mittel 2,18 ms wegen eines Ausreißers beim Nachladen eines Stücks, Median 0,20 ms. GPU-Zeit im ausgeblendeten Fenster nicht messbar, Noah prüft beim Fahren. |
+| Aktuelle Phase | Neuaufbau nach dem Entwurf vom 3.12.2026 (`docs/superpowers/specs/2026-12-03-talsturm-neu-design.md`): Phase A (Trail-Welt als Graumodell) fertig und geprüft auf Zweig `neu`, Gesamtprüfung mit drei Befunden behoben (7.12.2026), Vorschau unter `https://nonuss.github.io/Talsturm/neu/`. Noah will ab 7.12. weiter zum spielbaren Spiel (Phasen B bis D: Welt mit Bergen, Fahrer, Tricks, spannendere Trails); `neu` kommt erst nach seinem OK nach `main`. |
+| Letzter Prüflauf | 7.12.2026, nach der Gesamtprüfung: `npm test` 40 von 40; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs` (20 Strecken je 3 km): vorsichtig 0 Stürze, hart 0 Stürze, 271 von 271 Landungen sauber, je Sprungart 100 % (Table 157, Drop 69, Double 22, Stepdown 16, Stufe 7), Anlauf 346 von 346; einzig rot: „Aufsetzen im Landefenster“ 270 von 271 (Seed 18 Stufe bei 2283 m, Bot ordnet einen sauberen Hüpfer am Knick zum Auslauf der Stufe zu, siehe Offen); `npm run build` ohne Fehler, Vorschau live ohne Konsolenfehler. Nachladen eines 64-m-Stücks rund 12 ms (vorher 22 ms, Node). |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
 | Cache | `talsturm-v2` (online seit 3.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
@@ -76,6 +76,11 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 ## Offen
 
+- Weiter ab 7.12.2026 (Noahs Auftrag): schönes Fahrermodell, Berge neben dem Trail wie bei Gipfelsturm, coolere Trails, echte Trick-Mechanik nach dem Vorbild Descenders, zufällige aber spannende und abwechselnde Strecken. Entspricht den Phasen B, C und D im Entwurf plus mehr Abwechslung der Trail-Abschnitte aus Phase A.
+- Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
+- Trail-Bot: Prüfung „Aufsetzen im Landefenster“ zählt bei Stufen einen späteren Hüpfer am Knick zum Auslauf mit (Seed 18, 2283 m). Zuordnung im Bot verbessern, wenn Stufen umgebaut werden.
+- Kleine Befunde der Gesamtprüfung (aufgeschoben): Bot prüft Anlauf nur auf 25 m; nearest() springt innen in engen Kurven; Speicher für Bäume und Zellen ohne Grenze; Holzstege von der Seite befahrbar; Geländestück-Ränder mit verschiedenen x-Rastern; aria-live auf der ganzen Anzeige; doppelte Kommentare in physics.js; rollender Neustart kann in Kehren in Bäume rollen.
+- Kehren sind Richtungswechsel um rund 120 Grad, keine echten Spitzkehren (Hinweis an Noah).
 - Noahs Testfahrt Phase A (Vorschau `/neu/`): Fährt es sich wie ein Trail (kurvig, springt, schwierige Stellen)? Wechseln die Abschnitte spürbar? Ist alles machbar?
 - Phase A: Der harte Bot richtet das Rad in der Luft mit Gewicht zur Landefläche aus, wie ein Fahrer es tut. Wer in der Luft nichts drückt, landet öfter unsauber (das Rad dreht sich ohne Eingabe nur langsam zur Fläche). Bei der Testfahrt beobachten.
 - Phase A: Die Kamera kollidiert noch nicht mit Bäumen, ein Stamm kann ins Bild ragen (Phase B).
@@ -98,6 +103,13 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-07: Gesamtprüfung Phase A, drei Befunde behoben
+
+- Neustart nach Sturz vor Sprüngen jetzt vor der Gabelung und mit Anlauftempo; nach drei Stürzen an derselben Stelle Neustart hinter dem Hindernis (`src/game/loop.js`, Test `tests/loop.test.mjs`).
+- Doubles und Stepdowns auch mit 80 Prozent Kantentempo sicher: langsame Auslegungsbahn nach Messung 0,72, Landung mindestens 1,4 m hinter der Landekante, Stepdown-Landung höher und flacher (Test `tests/jumpride.test.mjs`). Der Bot prüft saubere Landungen je Sprungart.
+- Netzbau fragt das Gelände je Gitterpunkt nur einmal ab (`terrain.sample`), Nachladen etwa halb so teuer.
+- Vorschau `/neu/` neu veröffentlicht.
 
 ### 2026-12-03: Phase A Trail-Welt (Neuaufbau, Zweig `neu`)
 
