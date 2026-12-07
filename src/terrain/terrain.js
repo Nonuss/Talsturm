@@ -1,10 +1,12 @@
 // Gelände um den Trail (Entwurf 5.1) mit der Schnittstelle, die src/bike/physics.js erwartet.
 // Aufbau: Der Hang fällt nur mit z und folgt der Trailhöhe (so liegen alle Kehrenschenkel auf demselben Hang).
 // Der Trail ist flach in den Hang geschnitten (plus Anlieger-Neigung und Hindernisse), Umfahrungen verbreitern ihn.
-// Außerhalb geht die Fläche über 2,5 m weich in den Hang über; weiter weg kommt sanftes Relief dazu.
+// Außerhalb geht die Fläche über 2,5 m weich in den Hang über; weiter weg kommt sanftes Relief dazu, ab 140 m von der
+// Talachse steigen die Flanken an (valley.js).
 import { clamp, smoothstep, fbm, mulberry32 } from '../mathutil.js';
 import { featureDy, bypassAt } from '../trail/features.js';
 import { GROUND } from '../bike/physics.js';
+import { valleyRise } from './valley.js';
 
 const BLEND = 2.5;       // Böschung: Übergang vom Trail in den Hang (m)
 const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
@@ -26,7 +28,7 @@ export function makeTerrain(line) {
     const p = line.at(line.sAtZ(z));
     if (out < 3) return p.y;
     const steep = line.reliefAt(p.s);   // in Kehren schwächer, weich über ±20 m
-    return p.y + 1.5 * steep * (fbm(x / 45 + 100, z / 45) * 2 - 1) * smoothstep(3, 15, out);
+    return p.y + (1.5 * steep * (fbm(x / 45 + 100, z / 45) * 2 - 1) + valleyRise(x, z)) * smoothstep(3, 15, out);
   };
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
