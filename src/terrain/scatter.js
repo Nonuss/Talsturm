@@ -2,8 +2,8 @@
 // Reine Funktion, gleich bei gleichem Startwert. Item = { m (Modellname), v (Variante), x, z, y, rot, scale }.
 import { mulberry32 } from '../mathutil.js';
 
-const FIRS = ['TreeA', 'TreeB', 'TreeC'], FIR_H = [11.6, 8.6, 14.6];
-const BEECHES = ['BeechA', 'BeechB'], BEECH_H = [17, 14];
+const FIRS = ['TreeA', 'TreeB', 'TreeC'], FIR_H = [11.6, 8.6, 14.6], FIR_R = [3.09, 2.75, 3.57];
+const BEECHES = ['BeechA', 'BeechB'], BEECH_H = [17, 14], BEECH_R = [7.94, 6.99];   // R: Kronenradius bei Größe 1
 const BEECH_SHARE = { flow: 0.4, sprung: 0.4, alm: 0.45 };
 const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
 // je 64 m: Steine, Grasbüschel, Farne, Stümpfe
@@ -22,16 +22,18 @@ export function scatter(terrain, line, s0, s1, q) {
   const trees = [];
   for (const t of terrain.trees) {
     if (!(t.z <= zTop && t.z > zBot)) continue;
-    const h = hash(t.x, t.z);
-    if (h >= q.trees + 1e-9) continue;
+    // Grafikstufe dünnt nur fern vom Trail aus: jeder Stamm, an dem man hängen bleiben kann, bleibt sichtbar
+    const d = terrain.trailDist(t.x, t.z);
+    if (d > 4 && hash(t.x, t.z) >= q.trees + 1e-9) continue;
     const kind = line.zoneAt(line.sAtZ(t.z)).kind, h2 = hash(t.z, t.x);
     const beech = h2 < (BEECH_SHARE[kind] || 0);
     const v = Math.floor(hash(t.x * 1.7, t.z * 0.3) * (beech ? 2 : 3));
     const m = beech ? BEECHES[v] : FIRS[v], H = beech ? BEECH_H[v] : FIR_H[v];
-    // Größe aus der Baumhöhe, nah am Trail begrenzt: Kronen ragen höchstens gut einen Meter in den Fahrbereich
-    const d = terrain.trailDist(t.x, t.z);
-    const scale = beech ? Math.min(0.7 + 0.4 * (t.h - 14) / 16, (d + 3) / 6) : Math.min(t.h / H / 1.6, (d + 1.2) / 3);
-    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.35, scale) });
+    // Größe aus der Baumhöhe, nah am Trail begrenzt: Fichten ragen höchstens 0,3 m in den Fahrbereich (die Kamera fährt
+    // sonst durch die unteren Äste), Buchenkronen hoch oben höchstens 2 m. Ganz nahe Bäume bleiben klein (0,3).
+    const R = beech ? BEECH_R[v] : FIR_R[v];
+    const scale = Math.min(beech ? 0.7 + 0.4 * (t.h - 14) / 16 : t.h / H / 1.6, (d + (beech ? 2 : 0.3)) / R);
+    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.3, scale) });
   }
   trees.sort((a, b) => b.z - a.z || a.x - b.x);
 

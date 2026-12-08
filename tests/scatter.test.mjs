@@ -71,3 +71,34 @@ test('Speicher wächst nicht', () => {
   }
   assert.ok(T.trees.length < 4000, `${T.trees.length} Bäume im Speicher`);
 });
+
+test('Kronen ragen kaum in den Fahrbereich (Kamera bleibt frei)', () => {
+  // Kronenradius bei Größe 1, gemessen an den Modellen
+  const R = { TreeA: 3.09, TreeB: 2.75, TreeC: 3.57, BeechA: 7.94, BeechB: 6.99 };
+  let n = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const L = new TrailLine(seed), T = makeTerrain(L);
+    L.ensure(700);
+    for (let s0 = 0; s0 < 640; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, FULL).trees) {
+      const over = R[t.m] * t.scale - T.trailDist(t.x, t.z), max = t.m.startsWith('Beech') ? 2.2 : 0.4;
+      assert.ok(over <= max, `Seed ${seed} ${t.m} ragt ${over.toFixed(2)} m hinein`);
+      n++;
+    }
+  }
+  assert.ok(n > 500);
+});
+
+test('Jeder Stamm nahe am Trail ist sichtbar, auch auf schwachen Stufen (keine unsichtbaren Hindernisse)', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  L.ensure(700);
+  const shown = new Set();
+  for (let s0 = 0; s0 < 640; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, { trees: 0.35, plants: 0 }).trees) shown.add(t.x + ',' + t.z);
+  const zTop = L.at(0).z, zBot = L.at(640).z;
+  let near = 0;
+  for (const t of T.trees) {
+    if (!(t.z <= zTop && t.z > zBot) || T.trailDist(t.x, t.z) > 4) continue;
+    near++;
+    assert.ok(shown.has(t.x + ',' + t.z), `Stamm bei ${t.x.toFixed(1)}, ${t.z.toFixed(1)} fehlt`);
+  }
+  assert.ok(near > 50);
+});
