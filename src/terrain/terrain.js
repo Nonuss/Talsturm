@@ -16,6 +16,10 @@ const CLEAR = 2.5;       // freier Streifen neben dem Fahrbereich (kein Stamm), 
 const EDGE = 8;          // bis hierhin wird der Waldrand nach außen dichter
 const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08,
   grat: 0, schneise: 0.25, forstweg: 0.6, ziel: 0.02 };   // grat bis ziel: Rennstrecke
+// Steine (seit 8.12. hier statt in scatter.js, damit sie Hindernisse sind): Modell, Umriss und Höhe bei Größe 1 aus models.glb
+const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
+const ROCK_R = [1.47, 2.04, 1.09, 1.06, 1.65, 2.4], ROCK_TOP = [0.94, 1.45, 0.81, 1.53, 1.06, 1.02];
+const ROCK_N = { wald: 4, kehren: 6, drop: 8, platten: 14, holz: 3, flow: 2, sprung: 2, alm: 3, grat: 12, schneise: 2, forstweg: 3, ziel: 2 };   // je 64 m
 
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
  *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */
@@ -59,7 +63,7 @@ export function makeTerrain(line) {
   };
 
   // Bäume: je Trailstück zufällig gestreut, mindestens CLEAR neben dem Fahrbereich, nach z einsortiert
-  const trees = [], buckets = new Map(), cells = new Set();
+  const trees = [], buckets = new Map(), cells = new Set(), rocks = [], rBuckets = new Map();
   const trailDist = (x, z) => where(x, z).out;
   /** Freier Platz für Bäume, Steine, Pflanzen: min Meter außerhalb des Fahrbereichs, an Hindernissen mindestens 2 m. */
   const placeOk = (x, z, min) => {
@@ -84,6 +88,26 @@ export function makeTerrain(line) {
       const key = Math.floor(z / BUCKET);
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(t);
+    }
+    // Steine: ganzer Umriss mindestens 0,3 m neben dem Fahrbereich (auch neben anderen Kehrenschenkeln), Kollision wie Fels
+    const rr = mulberry32(line.seed * 6151 + c * 7919 + 5), nR = (ROCK_N[kind] ?? 2) * CELL / 64;
+    const cnt = Math.floor(nR) + (rr() < nR % 1 ? 1 : 0);
+    for (let k = 0; k < cnt; k++) {
+      const v = Math.floor(rr() * 6), sc = 0.35 + rr() * 0.75, R = ROCK_R[v] * sc;
+      const s = s0 + rr() * CELL, p = line.at(s), side = rr() < 0.5 ? -1 : 1;
+      const u = side * (p.width / 2 + R + 0.5 + Math.pow(rr(), 1.5) * 7), rot = rr() * Math.PI * 2;
+      const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
+      const W = where(x, z);
+      if (W.out < R + 0.3 || (W.out < R + 2 && nearFeature(line, W.s, 2))) continue;
+      let ok = true;
+      for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(x + Math.cos(a) * R, z + Math.sin(a) * R).out >= 0.3; }
+      if (!ok) continue;
+      const y = height(x, z);
+      const r = { m: ROCKS[v], v, x, z, y, rot, scale: sc, R, cr: R * 0.75, top: y + ROCK_TOP[v] * sc * 0.9 };
+      rocks.push(r);
+      const key = Math.floor(z / BUCKET);
+      if (!rBuckets.has(key)) rBuckets.set(key, []);
+      rBuckets.get(key).push(r);
     }
   }
   const treesNear = (z) => {
@@ -120,12 +144,15 @@ export function makeTerrain(line) {
       for (let j = k - 1; j <= k + 1; j++) {
         const list = buckets.get(j);
         if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
+        const rl = rBuckets.get(j);
+        if (rl) for (const r of rl) if (Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: 'fels', top: r.top });
       }
     },
     bounds: (d) => ({ c: line.at(line.sAtZ(-d)).x, u: 120 }),
     meshEnd: () => Infinity,
     centerX: (d) => line.at(line.sAtZ(-d)).x,
     trees,
+    rocks,
     treesNear,
     trailDist,
     placeOk,
@@ -135,7 +162,11 @@ export function makeTerrain(line) {
       let n = 0;
       for (const t of trees) if (t.z <= zBehind) trees[n++] = t;
       trees.length = n;
+      n = 0;
+      for (const r of rocks) if (r.z <= zBehind) rocks[n++] = r;
+      rocks.length = n;
       for (const k of buckets.keys()) if (k * BUCKET > zBehind) buckets.delete(k);
+      for (const k of rBuckets.keys()) if (k * BUCKET > zBehind) rBuckets.delete(k);
       const sCut = line.sAtZ(zBehind) - CELL;
       for (const c of cells) if ((c + 1) * CELL < sCut) cells.delete(c);
     },

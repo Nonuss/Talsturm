@@ -5,8 +5,7 @@ import { mulberry32 } from '../mathutil.js';
 const FIRS = ['TreeA', 'TreeB', 'TreeC'], FIR_H = [11.6, 8.6, 14.6], FIR_R = [3.09, 2.75, 3.57];
 const BEECHES = ['BeechA', 'BeechB'], BEECH_H = [17, 14], BEECH_R = [7.94, 6.99];   // R: Kronenradius bei Größe 1
 const BEECH_SHARE = { flow: 0.4, sprung: 0.4, alm: 0.45, schneise: 0.3, forstweg: 0.4, ziel: 0.5 };
-const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
-// je 64 m: Steine, Grasbüschel, Farne, Stümpfe
+// je 64 m: Steine (nur noch Zahl in terrain.js maßgeblich), Grasbüschel, Farne, Stümpfe
 const MIX = {
   wald: [4, 20, 26, 3], kehren: [6, 18, 16, 2], drop: [8, 24, 8, 1], platten: [14, 18, 4, 1],
   holz: [3, 22, 16, 3], flow: [2, 44, 4, 1], sprung: [2, 40, 2, 1], alm: [3, 70, 0, 0],
@@ -38,8 +37,10 @@ export function scatter(terrain, line, s0, s1, q) {
   }
   trees.sort((a, b) => b.z - a.z || a.x - b.x);
 
-  // Steine und Pflanzen am Rand des Fahrbereichs, je Abschnittsart
+  // Steine aus dem Gelände (sind Hindernisse), alle sichtbar; Pflanzen am Rand des Fahrbereichs, je Abschnittsart
   const rocks = [], plants = [];
+  for (const r of terrain.rocks) if (r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R });
+  rocks.sort((a, b) => b.z - a.z || a.x - b.x);
   const rnd = mulberry32(line.seed * 7919 + Math.round(s0) * 31 + 5);
   const put = (list, m, v, u0, spread, min, sc) => {
     const s = s0 + rnd() * (s1 - s0), p = line.at(s), side = rnd() < 0.5 ? -1 : 1;
@@ -49,8 +50,7 @@ export function scatter(terrain, line, s0, s1, q) {
     if (!terrain.placeOk(x, z, min)) return;
     list.push({ m, v, x, z, y: terrain.height(x, z), rot, scale });
   };
-  const kind = line.zoneAt((s0 + s1) / 2).kind, [nR, nG, nF, nS] = MIX[kind] || MIX.flow, k = (s1 - s0) / 64;
-  for (let i = 0; i < Math.round(nR * k); i++) { const v = Math.floor(rnd() * 6); put(rocks, ROCKS[v], v, 0.6, 7, 0.3, [0.35, 1.1]); }
+  const kind = line.zoneAt((s0 + s1) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (s1 - s0) / 64;
   if (q.plants > 0) {
     for (let i = 0; i < Math.round(nG * k); i++) { const v = rnd() < 0.5 ? 0 : 1; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.35, 3, 0.3, [0.8, 1.6]); }
     for (let i = 0; i < Math.round(nF * k); i++) put(plants, 'Fern', 0, 0.6, 6, 0.3, [0.7, 1.4]);
