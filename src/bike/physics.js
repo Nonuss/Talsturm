@@ -581,13 +581,21 @@ export class BikePhysics {
     if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 4.2 && this.hard <= 0) { this.hard = 0.4; this.vel.multiplyScalar(0.92); this.events.push({ type: 'hardland' }); }
   }
 
-  /** Gestürzt: Rad und Fahrer rutschen aus, danach Respawn (wie im Ski-Spiel). */
+  /** Gestürzt: Rad und Fahrer rutschen aus, danach Respawn (wie im Ski-Spiel). Das Rad legt sich um seine
+   *  Aufstandslinie (H + r unter dem Schwerpunkt entlang Rahmen-Oben); die bleibt auf dem Boden, nicht darin. */
   subCrashed(dt) {
-    const T = this.T, p = this.pos, v = this.vel;
+    const T = this.T, p = this.pos, v = this.vel, B = this.B;
     this.crashed -= dt;
     v.y -= G * dt;
     p.addScaledVector(v, dt);
-    const g = T.ground(p.x, p.z, p.y) + 0.3;
+    // Rahmen legt sich längs auf den Boden (Nicken folgt dem Gefälle)
+    const fx = Math.sin(this.heading), fz = -Math.cos(this.heading);
+    const slope = Math.atan2(T.ground(p.x + fx * 0.6, p.z + fz * 0.6, p.y) - T.ground(p.x - fx * 0.6, p.z - fz * 0.6, p.y), 1.2);
+    this.pitch += (slope - this.pitch) * Math.min(1, dt * 5);
+    this.pitchV = 0;
+    this.frame();
+    const k = B.H + B.r - 0.03, cx = p.x - FU.x * k, cz = p.z - FU.z * k;
+    const g = T.ground(cx, cz, p.y) + FU.y * k;
     if (p.y <= g) {
       p.y = g;
       if (v.y < 0) v.y = 0;
