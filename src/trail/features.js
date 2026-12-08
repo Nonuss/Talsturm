@@ -156,29 +156,34 @@ function flight(prof, v, slope0, g, y0) {
   return null;
 }
 
-export function designJump(type, sLip, g, rnd, diff, big = false) {
-  const vE = vEq(g);
-  let h = type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
-  if (big) h = 1.4 + rnd() * 0.4;   // große Table: höher, damit die Landung lang genug für die Tempospanne wird
+/** opts (feste Strecke): v Kantentempo, h Höhe, phi Kantenwinkel in Grad, hl Landehöhe beim Stepdown, lt längste Landung.
+ *  Ohne opts genau der Rechenweg des Endlos-Trails (gleiche Zufallszüge). */
+export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
+  const vE = vEq(g), fixed = opts.v !== undefined;
+  // tol < 1: engere Tempospanne beim Auslegen (feste Strecke, Ankunftstempo bekannt); 1 = Endlos
+  const tol = opts.tol ?? 1, k = LAUNCH, sc = (e) => [k.kv + (e[0] - k.kv) * tol, k.ka + (e[1] - k.ka) * tol];
+  const LO = tol === 1 ? k.lo : sc(k.lo), HI = tol === 1 ? k.hi : sc(k.hi);
+  let h = opts.h !== undefined ? opts.h : type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
+  if (big && opts.h === undefined) h = 1.4 + rnd() * 0.4;   // große Table: höher, damit die Landung lang genug für die Tempospanne wird
   // Sprunglinie (Stufe 3): steilere Kante und mehr Tempo, rund eine Sekunde Luft für Flips und Drehungen
   // Tempo, das man mit Treten auf diesem Gefälle sicher erreicht (gemessen: 7,5 m/s bei 4 %, 9,7 m/s bei 12 %), mit Rand
-  const phi = (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vPed = 0.93 * Math.min(10.5, 6.6 + 26 * Math.max(0, g));
+  const phi = opts.phi !== undefined ? opts.phi * DEG : (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vPed = 0.93 * Math.min(10.5, 6.6 + 26 * Math.max(0, g));
   for (; h >= 0.4; h -= 0.1) {
     const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
     const climb = 2 * G * Math.max(0, h - g * Lr);
-    const v = Math.sqrt(Math.max(9, (big ? Math.max(vE, vPed) ** 2 : vE * vE) - climb));
-    if (big && v < 8) return designJump(type, sLip, g, rnd, diff);   // zu flach für viel Luft: normale Table
-    const hl = type === 'stepdown' ? Math.max(0.4, h - 0.3 - rnd() * 0.2) : h;
+    const v = fixed ? opts.v : Math.sqrt(Math.max(9, (big ? Math.max(vE, vPed) ** 2 : vE * vE) - climb));
+    if (!fixed && big && v < 8) return designJump(type, sLip, g, rnd, diff);   // zu flach für viel Luft: normale Table
+    const hl = type !== 'stepdown' ? h : opts.hl !== undefined ? Math.min(opts.hl, h - 0.2) : Math.max(0.4, h - 0.3 - rnd() * 0.2);
     // Stepdown: tiefere Landung, deshalb flacher (0,35), damit sie lang genug für langsame und schnelle Bahn wird
-    const D = type === 'stepdown' ? 0.35 : 0.5, Lk = 1, Lt = Math.min(big ? 10 : 4.5, (2.2 * hl) / D);
+    const D = opts.D ?? (type === 'stepdown' ? 0.35 : 0.5), Lk = 1, Lt = Math.min(opts.lt ?? (big ? 10 : 4.5), (2.2 * hl) / D);
     const fl = faceLength({ Lk, hk: hl, D, Lt });
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
     const fly = (f, [kv, ka]) => flight((xx) => jumpProfile(f, xx), v * kv, Math.tan(ka * Math.atan(lip(f))), g, h);
     for (let T = type === 'table' ? 1.5 : 1.2; T <= 11; T += 0.05) {
       const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
-      const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LAUNCH.lo), xh = fly(f, LAUNCH.hi);
+      const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LO), xh = fly(f, HI);
       if (xm === null || xl === null || xh === null) continue;
       const frac = (xm - T) / fl;
       // langsam: hinter der Rundung der Landekante (Table: auch auf dem letzten Meter des Plateaus); schnell: vor dem Ende
@@ -195,8 +200,8 @@ export function designJump(type, sLip, g, rnd, diff, big = false) {
   return null;
 }
 
-function designDrop(type, sLip, g, h) {
-  const v = vEq(g), rate = 0.5 * g, slope0 = -g;
+export function designDrop(type, sLip, g, h, v = vEq(g)) {
+  const rate = 0.5 * g, slope0 = -g;
   let f, xs, ramp;
   // Landehang so wählen, dass mit Auslegungstempo noch auf dem Hang gelandet wird (nicht im Auslauf, das wäre
   // eine Landung ins Flache): erst den Hang flacher und länger, dann den senkrechten Teil kürzer
@@ -249,12 +254,13 @@ function pickType(kind, diff, rnd) {
   }
 }
 
-function build(type, s, line, zone, rnd) {
+/** Ein Hindernis an Strecke s bauen; opts reicht feste Maße an Sprünge und Drops durch (Rennstrecke). */
+export function buildFeature(type, s, line, zone, rnd, opts = {}) {
   const g = (line.at(s - 5).y - line.at(s + 5).y) / 10, w = line.widthAt(s), diff = zone.diff;
   switch (type) {
-    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, zone.kind === 'sprung' && type === 'table');
-    case 'drop': return designDrop('drop', s + 3, g, diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5);
-    case 'step': return designDrop('step', s + 3, g, 0.3 + rnd() * 0.2);
+    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, (zone.kind === 'sprung' && type === 'table') || !!opts.big, opts);
+    case 'drop': return designDrop('drop', s + 3, g, opts.h ?? (diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5), opts.v);
+    case 'step': return designDrop('step', s + 3, g, opts.h ?? 0.3 + rnd() * 0.2, opts.v);
     case 'roller': { const A = 0.25 + rnd() * 0.25, L = 6 + rnd() * 6; return { type, s0: s, s1: s + L, height: A, p: { L } }; }
     case 'deck': {
       const h = diff === 'blau' ? 0.3 + rnd() * 0.3 : diff === 'rot' ? 0.5 + rnd() * 0.5 : 0.9 + rnd() * 0.6;
@@ -292,7 +298,7 @@ export function placeFeatures(line, zone) {
     tries++;
     const type = pickType(zone.kind, zone.diff, rnd);
     if (!type) break;
-    const f = build(type, cur, line, zone, rnd);
+    const f = buildFeature(type, cur, line, zone, rnd);
     if (!f || f.s0 < zone.s0 + 15) { cur += 3; continue; }
     // Sprünge und Drops brauchen Anlauf im eigenen Abschnitt (der vorige kann langsamer sein, etwa Kehren)
     if (f.sLip !== undefined && f.sLip < zone.s0 + 45) { cur += 3; continue; }
