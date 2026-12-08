@@ -594,11 +594,11 @@ export class BikePhysics {
     this.pitch += (slope - this.pitch) * Math.min(1, dt * 5);
     this.pitchV = 0;
     this.frame();
-    const k = B.H + B.r - 0.03, cx = p.x - FU.x * k, cz = p.z - FU.z * k;
+    const k = B.H + B.r - 0.01, cx = p.x - FU.x * k, cz = p.z - FU.z * k;
     const g = T.ground(cx, cz, p.y) + FU.y * k;
-    if (p.y <= g) {
-      p.y = g;
-      if (v.y < 0) v.y = 0;
+    // Spielraum 5 cm: sonst gleitet das liegende Rad hangab knapp über dem Boden fast ohne Reibung
+    if (p.y <= g + 0.05) {
+      if (p.y < g) { p.y = g; if (v.y < 0) v.y = 0; }
       const sp = Math.hypot(v.x, v.z);
       if (sp > 1e-3) { const k = Math.max(0, sp - (5.5 + 0.3 * sp) * dt) / sp; v.x *= k; v.z *= k; }
       this.grounded = true;

@@ -4,7 +4,7 @@ import { Q, setTier } from './quality.js';
 import { TrailLine } from './trail/line.js';
 import { makeTerrain } from './terrain/terrain.js';
 import { BikePhysics } from './bike/physics.js';
-import { DebugBike } from './bike/debugbike.js';
+import { RiderBike } from './bike/rider.js';
 import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
 import { loadModels } from './render/models.js';
@@ -31,15 +31,17 @@ const line = new TrailLine(seed);
 const terrain = makeTerrain(line);
 const phys = new BikePhysics(terrain);
 const world = new GreyWorld(scene, line, terrain);
+const bike = new RiderBike(phys.B, terrain);
+scene.add(bike.root);
+const bikeReady = bike.load();
 let modelsReady = false;
 Promise.all([
   loadModels().then((m) => { if (m) world.setModels(m); }),
   loadGroundTextures(import.meta.env.BASE_URL, renderer).then((t) => world.setGroundTextures(t)),
+  bikeReady,
 ]).then(() => { modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const bike = new DebugBike(phys.B);
-scene.add(bike.root);
 const dbg = new BikeHud();
 dbg.setVisible(false);
 const hud = new Hud();
@@ -51,7 +53,7 @@ loop.onEvent = (e) => dbg.event(e);
 loop.onZone = (z) => hud.zone(z);
 
 const keys = new Set();
-let auto = null, paused = false;
+let auto = null, paused = false, lastInp = null;
 attachKeys(keys, (code) => {
   if (code === 'KeyR') loop.place(loop.s, true);
   else if (code === 'KeyC') cam.toggle();
@@ -60,6 +62,7 @@ attachKeys(keys, (code) => {
 function input() {
   const inp = readInput(keys);
   if (auto) auto(inp, phys, line, loop.s);   // Testhilfe: Bot über window.__game.setAuto
+  lastInp = inp;
   return inp;
 }
 
@@ -75,7 +78,7 @@ resize();
 function view(dt) {
   cam.update(dt, phys, line);
   world.update(camera.position, loop.s, phys.pos);
-  bike.update(phys);
+  bike.update(phys, dt, lastInp);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {

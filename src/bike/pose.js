@@ -1,0 +1,282 @@
+// Haltung des Fahrers ohne Browser (in Node getestet): Knochen aus dem GLB, Zwei-Gelenk-IK für Arme und Beine,
+// Kurbel, Haltung aus dem Fahrzustand und eine Puppe aus Punkten für den Sturz.
+// Modellraum wie im GLB: +y oben, -z vorn, +x rechts, Ursprung Hinterachse (ausgefedert).
+
+// ---------------------------------------------------------------- kleine Vektor- und Quaternion-Rechnung
+export const v3 = (x = 0, y = 0, z = 0) => [x, y, z];
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const len = (a) => Math.hypot(a[0], a[1], a[2]);
+export const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const dist = (a, b) => len(sub(a, b));
+
+export function qmul(a, b) {
+  const [ax, ay, az, aw] = a, [bx, by, bz, bw] = b;
+  return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
+}
+export const qinv = (q) => [-q[0], -q[1], -q[2], q[3]];
+export function qrot(q, v) {
+  const [x, y, z, w] = q, [vx, vy, vz] = v;
+  const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
+  return [vx + w * tx + y * tz - z * ty, vy + w * ty + z * tx - x * tz, vz + w * tz + x * ty - y * tx];
+}
+export function qaxis(axis, ang) {
+  const a = norm(axis), s = Math.sin(ang / 2);
+  return [a[0] * s, a[1] * s, a[2] * s, Math.cos(ang / 2)];
+}
+/** kürzeste Drehung von Richtung a nach Richtung b (beide Einheitsvektoren) */
+export function qfromTo(a, b) {
+  const d = dot(a, b);
+  if (d < -0.999999) {
+    const ax = Math.abs(a[0]) < 0.9 ? cross(a, [1, 0, 0]) : cross(a, [0, 1, 0]);
+    return qaxis(ax, Math.PI);
+  }
+  const c = cross(a, b), q = [c[0], c[1], c[2], 1 + d], l = Math.hypot(...q);
+  return q.map((x) => x / l);
+}
+/** Drehung, die das Paar (oben0, rechts0) auf (oben1, rechts1) bringt */
+export function qfromFrames(up0, r0, up1, r1) {
+  const q1 = qfromTo(norm(up0), norm(up1));
+  const rr = qrot(q1, r0);
+  const u = norm(up1);
+  const a = norm(sub(rr, mul(u, dot(rr, u)))), b = norm(sub(r1, mul(u, dot(r1, u))));
+  const ang = Math.atan2(dot(cross(a, b), u), dot(a, b));
+  return qmul(qaxis(u, ang), q1);
+}
+const Y = [0, 1, 0];
+
+// ---------------------------------------------------------------- Skelett
+export const BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'UpperArmL', 'ForeArmL', 'HandL',
+  'ShoulderR', 'UpperArmR', 'ForeArmR', 'HandR', 'ThighL', 'ShinL', 'FootL', 'ThighR', 'ShinR', 'FootR'];
+
+/** Ruhelage aus den Knoten (lokale Lage t, Drehung r, Elternname); Rückgabe mit Kopfpunkt und Drehung im Modellraum */
+export function restFromNodes(list) {
+  const by = Object.fromEntries(list.map((n) => [n.name, n]));
+  const out = {};
+  const visit = (name) => {
+    if (out[name]) return out[name];
+    const n = by[name], par = n.parent && by[n.parent] ? visit(n.parent) : null;
+    const head = par ? add(par.head, qrot(par.q, n.t)) : n.t.slice();
+    const q = par ? qmul(par.q, n.r) : n.r.slice();
+    return (out[name] = { name, parent: par ? n.parent : null, t: n.t.slice(), r: n.r.slice(), head, q });
+  };
+  for (const n of list) visit(n.name);
+  const order = BONES.filter((b) => out[b]);
+  const H = (b) => out[b].head;
+  const L = {
+    thigh: dist(H('ThighL'), H('ShinL')), shin: dist(H('ShinL'), H('FootL')),
+    upper: dist(H('UpperArmL'), H('ForeArmL')), fore: dist(H('ForeArmL'), H('HandL')),
+  };
+  return { bones: out, order, L };
+}
+
+// ---------------------------------------------------------------- IK und Kurbel
+/** Zwei-Gelenk-IK: Mittelgelenk zwischen a und Ziel t, Knick zur Seite von pole */
+export function ik2(a, t, l1, l2, pole) {
+  let d = sub(t, a);
+  const L = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(len(d), (l1 + l2) * 0.9995));
+  d = norm(d);
+  const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  let p = sub(pole, mul(d, dot(pole, d)));
+  if (len(p) < 1e-6) p = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [0, 0, -1];
+  return add(add(a, mul(d, x)), mul(norm(p), h));
+}
+
+/** Kurbel: dreht beim Treten mit der Trittfrequenz aus dem Tempo, sonst stellt sie sich waagrecht (Grundstellung) */
+export class Crank {
+  constructor() { this.angle = 0; }
+  update(dt, pedalling, speed) {
+    if (pedalling) {
+      const cad = Math.min(14, Math.max(4, speed / 0.37 / 2.6));    // rad/s an der Kurbel (Übersetzung rund 2,6)
+      this.angle += cad * dt;
+    } else {
+      // nächste waagrechte Stellung (0 oder pi) ansteuern, rechter Fuß bleibt vorn oder hinten
+      const tgt = Math.round(this.angle / Math.PI) * Math.PI;
+      this.angle += (tgt - this.angle) * Math.min(1, dt * 4);
+    }
+    if (this.angle > 1e4) this.angle -= 2 * Math.PI * Math.floor(this.angle / (2 * Math.PI));
+    return this.angle;
+  }
+}
+
+// ---------------------------------------------------------------- Vorwärtskette mit Zielen
+/**
+ * Setzt alle Knochen von der Wurzel aus. rootPos/rootQ: Kopf und Drehung von Hips im Modellraum.
+ * target(name, head) liefert einen Punkt, auf den der Knochen zeigen soll, oder null (folgt dem Elternknochen).
+ * Rückgabe: { q, head } je Knochen im Modellraum.
+ */
+export function solveFK(rest, rootPos, rootQ, target) {
+  const q = {}, head = {};
+  for (const name of rest.order) {
+    const b = rest.bones[name];
+    if (!b.parent) { head[name] = rootPos; q[name] = rootQ; continue; }
+    head[name] = add(head[b.parent], qrot(q[b.parent], b.t));
+    let cand = qmul(q[b.parent], b.r);
+    const t = target(name, head[name], q);
+    if (t) {
+      const d0 = qrot(cand, Y), d1 = sub(t, head[name]);
+      if (len(d1) > 1e-6) cand = qmul(qfromTo(d0, norm(d1)), cand);
+    }
+    q[name] = cand;
+  }
+  return { q, head };
+}
+
+// Fuß auf dem Pedal (wie in tools/blender_rider.py): Ballen seitlich und knapp über der Pedalachse
+export const BALL_X = 0.125, BALL_UP = 0.028;
+
+/**
+ * Haltung auf dem Rad. bike: { gripL, gripR, pedalL, pedalR } im Modellraum (Griffe gelenkt, Pedale gedreht);
+ * bikeRest: dieselben Punkte in Ruhelage; body: { hip:[dx,dy,dz], pitch, roll, head } aus bodyPose().
+ */
+export function solveRide(rest, bikeRest, bike, body) {
+  const B = rest.bones, Lg = rest.L;
+  const hipsQ = qmul(qaxis([1, 0, 0], -body.pitch * 0.35), qmul(qaxis([0, 0, 1], body.roll), B.Hips.q));
+  const rootPos = add(B.Hips.head, body.hip);
+  // Ziele für Hände und Füße aus der Ruhelage mitbewegt
+  const ballRest = (s) => add(bikeRest['pedal' + s], [s === 'L' ? -BALL_X : BALL_X, BALL_UP, 0]);
+  const ball = (s) => add(bike['pedal' + s], [s === 'L' ? -BALL_X : BALL_X, BALL_UP, 0]);
+  const ankleT = {}, wristT = {}, toeT = {};
+  for (const s of ['L', 'R']) {
+    const b0 = ballRest(s), b1 = ball(s);
+    // Ferse leicht nach unten, wenn das Pedal vorn ist (Zug durch die Wade)
+    const fwd = -(bike['pedal' + s][2] - (bike.pedalL[2] + bike.pedalR[2]) / 2) / 0.17;
+    const heel = qaxis([1, 0, 0], 0.12 * fwd);
+    ankleT[s] = add(b1, qrot(heel, sub(B['Foot' + s].head, b0)));
+    toeT[s] = add(b1, qrot(heel, [0, -0.004, -0.075]));
+    wristT[s] = add(bike['grip' + s], sub(B['Hand' + s].head, bikeRest['grip' + s]));
+  }
+  const tgt = (name, h) => {
+    const s = name.slice(-1);
+    switch (name) {
+      case 'Spine': case 'Chest': {
+        const b = B[name], d = qrot(b.q, Y);
+        return add(h, qrot(qaxis([1, 0, 0], -body.pitch * (name === 'Chest' ? 0.65 : 0.45)), d));
+      }
+      case 'Neck': case 'Head': {
+        const d = qrot(B[name].q, Y);
+        return add(h, qrot(qaxis([1, 0, 0], body.head), d));
+      }
+      case 'UpperArmL': case 'UpperArmR':
+        return ik2(h, wristT[s], Lg.upper, Lg.fore, [s === 'L' ? -1 : 1, 0.35, 0.45]);
+      case 'ForeArmL': case 'ForeArmR': return wristT[s];
+      case 'HandL': case 'HandR': return bike['grip' + s];
+      case 'ThighL': case 'ThighR':
+        return ik2(h, ankleT[s], Lg.thigh, Lg.shin, [s === 'L' ? -0.15 : 0.15, 0.2, -1]);
+      case 'ShinL': case 'ShinR': return ankleT[s];
+      case 'FootL': case 'FootR': return toeT[s];
+      default: return null;
+    }
+  };
+  return solveFK(rest, rootPos, hipsQ, tgt);
+}
+
+/**
+ * Körperhaltung aus dem Fahrzustand (alles schon geglättet oder roh, die Glättung macht der Aufrufer).
+ * st: { weight, crouch, pump, air, hop, lean } → hip-Versatz, Vorlage, Seitenneigung, Kopf
+ */
+export function bodyPose(st) {
+  const w = st.weight || 0, cr = st.crouch || 0, air = st.air || 0, hop = st.hop || 0;
+  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0);
+  return {
+    hip: [0, -down, -w * 0.15 + air * 0.03],
+    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1,
+    roll: (st.lean || 0) * 0.3,
+    head: -(w * 0.16 + cr * 0.1 + air * 0.12) * 0.8,
+  };
+}
+
+// ---------------------------------------------------------------- Puppe für den Sturz
+export const RAG = ['HipC', 'Neck', 'HeadT', 'ShL', 'ShR', 'ElL', 'ElR', 'WrL', 'WrR', 'HipL', 'HipR', 'KnL', 'KnR', 'AnL', 'AnR'];
+const LIMBS = [['ShL', 'ElL'], ['ElL', 'WrL'], ['ShR', 'ElR'], ['ElR', 'WrR'], ['HipL', 'KnL'], ['KnL', 'AnL'], ['HipR', 'KnR'], ['KnR', 'AnR'],
+  ['Neck', 'HeadT'], ['ShL', 'HeadT'], ['ShR', 'HeadT']];
+const TORSO = ['HipC', 'Neck', 'ShL', 'ShR', 'HipL', 'HipR'];
+
+/** Gelenkpunkte der Puppe aus einer gelösten Haltung (Modell- oder Weltraum, wie die Eingabe) */
+export function ragJoints(sol) {
+  const h = sol.head;
+  return {
+    HipC: h.Spine, Neck: h.Neck, HeadT: add(h.Head, qrot(sol.q.Head, [0, 0.21, 0])),
+    ShL: h.UpperArmL, ShR: h.UpperArmR, ElL: h.ForeArmL, ElR: h.ForeArmR, WrL: h.HandL, WrR: h.HandR,
+    HipL: h.ThighL, HipR: h.ThighR, KnL: h.ShinL, KnR: h.ShinR, AnL: h.FootL, AnR: h.FootR,
+  };
+}
+
+/** Punkte mit festen Abständen (Verlet), Boden mit Reibung. ground(x, z, y) liefert die Bodenhöhe. */
+export class Ragdoll {
+  constructor(joints, vel) {
+    this.p = RAG.map((n) => joints[n].slice());
+    this.o = this.p.map((p) => sub(p, mul(vel, 1 / 120)));
+    this.idx = Object.fromEntries(RAG.map((n, i) => [n, i]));
+    this.c = [];
+    const link = (a, b, k) => this.c.push([this.idx[a], this.idx[b], dist(joints[a], joints[b]), k]);
+    for (let i = 0; i < TORSO.length; i++) for (let j = i + 1; j < TORSO.length; j++) link(TORSO[i], TORSO[j], 1);
+    for (const [a, b] of LIMBS) link(a, b, 1);
+    // weiche Grenzen gegen Durchknicken: Hand nicht durch die Schulter, Fuß nicht durch die Hüfte
+    for (const [a, b] of [['ShL', 'WrL'], ['ShR', 'WrR'], ['HipL', 'AnL'], ['HipR', 'AnR']]) this.c.push([this.idx[a], this.idx[b], dist(joints[a], joints[b]) * 0.55, -1]);
+    this.rad = RAG.map((n) => (n === 'HeadT' ? 0.12 : n === 'HipC' ? 0.11 : 0.06));
+    this.rest = 0;
+  }
+  step(dt, ground) {
+    const P = this.p, O = this.o, n = P.length, g = 9.81 * dt * dt;
+    let moved = 0;
+    const touch = this.touch || (this.touch = new Uint8Array(n));
+    for (let i = 0; i < n; i++) {
+      const p = P[i], o = O[i];
+      const vx = (p[0] - o[0]) * 0.998, vy = (p[1] - o[1]) * 0.998, vz = (p[2] - o[2]) * 0.998;
+      o[0] = p[0]; o[1] = p[1]; o[2] = p[2];
+      p[0] += vx; p[1] += vy - g; p[2] += vz;
+    }
+    for (let it = 0; it < 10; it++) {
+      for (const [a, b, L, k] of this.c) {
+        const pa = P[a], pb = P[b];
+        const dx = pb[0] - pa[0], dy = pb[1] - pa[1], dz = pb[2] - pa[2], d = Math.hypot(dx, dy, dz) || 1e-6;
+        if (k < 0 && d >= L) continue;                    // Mindestabstand
+        const f = (d - L) / d * 0.5;
+        pa[0] += dx * f; pa[1] += dy * f; pa[2] += dz * f;
+        pb[0] -= dx * f; pb[1] -= dy * f; pb[2] -= dz * f;
+      }
+      for (let i = 0; i < n; i++) {
+        const p = P[i], gy = ground(p[0], p[2], p[1] + 1) + this.rad[i];
+        if (p[1] < gy) {
+          p[1] = gy;
+          touch[i] = 1;
+          const o = O[i];
+          if (o[1] < p[1] - 1e-4) o[1] += (p[1] - o[1]) * 0.6;   // Aufprall schluckt den Großteil
+        }
+      }
+    }
+    // Gleitreibung am Boden wie beim Rad (5,5 m/s² plus Anteil vom Tempo), je Punkt mit Bodenkontakt
+    for (let i = 0; i < n; i++) {
+      if (!touch[i]) continue;
+      touch[i] = 0;
+      const p = P[i], o = O[i], vx = (p[0] - o[0]) / dt, vz = (p[2] - o[2]) / dt, sp = Math.hypot(vx, vz);
+      if (sp < 1e-4) continue;
+      const k = Math.max(0, sp - (7 + 0.3 * sp) * dt) / sp;
+      o[0] = p[0] - vx * k * dt; o[2] = p[2] - vz * k * dt;
+    }
+    for (let i = 0; i < n; i++) moved = Math.max(moved, dist(P[i], O[i]) / dt);
+    this.speed = moved;
+    return moved;
+  }
+  joints() { return Object.fromEntries(RAG.map((nm, i) => [nm, this.p[i]])); }
+}
+
+/** Knochen nach den Punkten der Puppe (Punkte im Modellraum) */
+export function solveRag(rest, J) {
+  const B = rest.bones;
+  const r0 = ragJoints({ head: Object.fromEntries(Object.entries(B).map(([k, b]) => [k, b.head])), q: Object.fromEntries(Object.entries(B).map(([k, b]) => [k, b.q])) });
+  const qT = qfromFrames(sub(r0.Neck, r0.HipC), sub(r0.HipR, r0.HipL), sub(J.Neck, J.HipC), sub(J.HipR, J.HipL));
+  const rootQ = qmul(qT, B.Hips.q);
+  const rootPos = add(J.HipC, qrot(qT, sub(B.Hips.head, r0.HipC)));
+  const T = {
+    Spine: J.Neck, Chest: J.Neck, Neck: J.HeadT, Head: J.HeadT,
+    ShoulderL: J.ShL, UpperArmL: J.ElL, ForeArmL: J.WrL, ShoulderR: J.ShR, UpperArmR: J.ElR, ForeArmR: J.WrR,
+    ThighL: J.KnL, ShinL: J.AnL, ThighR: J.KnR, ShinR: J.AnR,
+  };
+  return solveFK(rest, rootPos, rootQ, (name) => T[name] || null);
+}

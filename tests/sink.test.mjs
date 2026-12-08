@@ -60,3 +60,18 @@ test('Fahren auf und neben dem Trail und im Stand: Räder höchstens 20 cm im Bo
   }
   assert.ok(off > 2000, `nur ${off} Schritte neben dem Trail`);
 });
+
+test('Sturz: das liegende Rad rutscht aus und bleibt liegen (keine Gleitfahrt hangab)', () => {
+  const zero = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false };
+  for (const [seed, d] of [[4, 200], [2, 650], [3, 300]]) {
+    const L = new TrailLine(seed), T = makeTerrain(L), P = new BikePhysics(T);
+    L.ensure(d + 200);
+    P.reset(d);
+    P.vel.set(Math.sin(P.heading) * 9, 0, -Math.cos(P.heading) * 9);
+    for (let i = 0; i < 30; i++) P.step(1 / 120, zero);
+    P.crash('Test');
+    for (let i = 0; i < 240; i++) P.step(1 / 120, zero);
+    // aus 9 m/s: vorher nach 2 s noch rund 8 m/s (glitt knapp über dem Boden), jetzt deutlich gebremst
+    assert.ok(P.speed < 6.5, `Seed ${seed}: nach 2 s noch ${P.speed.toFixed(1)} m/s`);
+  }
+});

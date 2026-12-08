@@ -1,0 +1,205 @@
+// Fahrer und Rad aus Blender (public/models/rider.glb, tools/blender_rider.py). Lage kommt wie bisher aus DebugBike
+// (Kippen um die Aufstandslinie); dessen Grundkörper bleiben Ersatz, bis das Modell geladen ist.
+// Teile folgen der Physik: Federweg vorn entlang der Gabel, Hinterbau um den Drehpunkt, Räder, Lenker, Kurbel.
+// Der Fahrer wird über Knochen gestellt (pose.js); beim Sturz löst er sich als Puppe vom Rad.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DebugBike } from './debugbike.js';
+import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
+
+/** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall) */
+function riderMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float _rm;\nvarying float vRm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRm = _rm;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRm;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.92, 0.32, smoothstep(0.0, 1.0, vRm));')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.55, 1.0, vRm) * 0.6;');
+  };
+  m.customProgramCacheKey = () => 'talsturm-rider';
+  return m;
+}
+
+const V = (a) => new THREE.Vector3().fromArray(a);
+const smoothTo = (cur, tgt, dt, tau) => cur + (tgt - cur) * (1 - Math.exp(-dt / tau));
+
+/** Gruppe mit Drehpunkt: Inhalt in Modellkoordinaten, Gruppe dreht um pivot */
+function pivotGroup(pivot, parts) {
+  const g = new THREE.Group(), inner = new THREE.Group();
+  g.position.copy(pivot);
+  inner.position.copy(pivot).negate();
+  g.add(inner);
+  for (const p of parts) if (p) inner.add(p);
+  g.userData.inner = inner;
+  return g;
+}
+
+export class RiderBike {
+  constructor(B, terrain) {
+    this.B = B;
+    this.T = terrain;
+    this.debug = new DebugBike(B);
+    this.root = this.debug.root;
+    this.ready = false;
+    this.crank = new Crank();
+    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0 };
+    this.rag = null;
+    this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
+  }
+
+  async load(base = import.meta.env.BASE_URL) {
+    try {
+      const gltf = await new GLTFLoader().loadAsync(base + 'models/rider.glb');
+      this.build(gltf.scene);
+    } catch (e) {
+      console.warn('Fahrermodell fehlt, Ersatz bleibt', e);
+    }
+    return this.ready;
+  }
+
+  build(scene) {
+    const get = (n) => scene.getObjectByName(n);
+    const P = {};
+    scene.traverse((o) => { if (o.name.startsWith('P_')) P[o.name.slice(2)] = o.position.clone(); });
+    const mat = riderMaterial();
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = mat;
+      o.castShadow = true;
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+    });
+    this.P = P;
+    const mg = new THREE.Group();
+    mg.name = 'riderbike';
+    // Rahmen fest; Hinterbau, Dämpfer, Lenkung, Gabel, Räder, Kurbel mit eigenen Drehpunkten
+    mg.add(get('Frame'));
+    this.swing = pivotGroup(P.Pivot, [get('Swingarm')]);
+    this.wheelR = pivotGroup(P.AxleR, [get('WheelR'), get('TireR')]);
+    this.shockB = pivotGroup(P.ShockF, [get('ShockBody')]);
+    this.shockS = pivotGroup(P.ShockS, [get('ShockShaft')]);
+    this.slide = new THREE.Group();
+    this.wheelF = pivotGroup(P.AxleF, [get('WheelF'), get('TireF')]);
+    this.slide.add(get('ForkLower'), this.wheelF);
+    this.steer = pivotGroup(P.HeadTop, [get('ForkUpper'), get('Cockpit'), this.slide]);
+    this.crankG = pivotGroup(P.BB, [get('Crank')]);
+    this.pedL = get('PedalL'); this.pedR = get('PedalR');
+    this.pedL0 = this.pedL.position.clone(); this.pedR0 = this.pedR.position.clone();
+    mg.add(this.swing, this.wheelR, this.shockB, this.shockS, this.steer, this.crankG, this.pedL, this.pedR);
+    this.axis = P.HeadTop.clone().sub(P.HeadBot).normalize();
+    this.shockDir0 = P.ShockS.clone().sub(P.ShockF).normalize();
+    // Fahrer: Knochen und Ruhelage
+    const arm = get('Rider');
+    mg.add(arm);
+    this.bones = {};
+    for (const n of BONES) this.bones[n] = arm.getObjectByName(n);
+    this.rest = restFromNodes(BONES.map((n) => {
+      const b = this.bones[n];
+      return { name: n, parent: b.parent && b.parent.isBone ? b.parent.name : null, t: b.position.toArray(), r: b.quaternion.toArray() };
+    }));
+    this.bikeRest = { gripL: P.GripL.toArray(), gripR: P.GripR.toArray(), pedalL: this.pedL0.toArray(), pedalR: this.pedR0.toArray() };
+    // Grundkörper des Ersatzrads ausblenden, Modell an ihre Stelle
+    for (const c of this.debug.inner.children) c.visible = false;
+    this.debug.inner.add(mg);
+    this.mg = mg;
+    this.ready = true;
+  }
+
+  /** Lage aus der Physik, Teile und Haltung; inp (optional) für Hop-Vorspannen */
+  update(p, dt = 1 / 60, inp) {
+    this.debug.update(p);
+    if (!this.ready) return;
+    const B = this.B, st = this.st, P = this.P, T = this.tmp;
+    dt = Math.min(Math.max(dt, 0), 0.1);
+    // Modell: Ursprung Hinterachse (ausgefedert) unter dem Schwerpunkt, Gewicht schiebt den Rahmen
+    const a = B.com + B.shift * (p.weight || 0);
+    this.mg.position.set(0, -B.H, a);
+    const s0 = p.w[0].s, s1 = p.w[1].s;
+    // Hinterbau: Achse steigt um s1, Drehung um den Drehpunkt
+    const vy = -P.Pivot.y, vz = -P.Pivot.z, L = Math.hypot(vy, vz), al = Math.atan2(vz, vy);
+    const c = Math.min(1, Math.max(-1, (s1 - P.Pivot.y) / L));
+    const th1 = Math.acos(c) - al, th2 = -Math.acos(c) - al;
+    const th = Math.abs(th1) < Math.abs(th2) ? th1 : th2;
+    this.swing.rotation.x = th;
+    const ax = new THREE.Vector3(0, vy * Math.cos(th) - vz * Math.sin(th), vy * Math.sin(th) + vz * Math.cos(th)).add(P.Pivot);
+    this.wheelR.position.copy(ax);
+    this.wheelR.rotation.x = -p.w[1].angle;
+    // Dämpfer zwischen festem Auge vorn und mitdrehendem Auge am Hinterbau
+    const sS = P.ShockS.clone().sub(P.Pivot).applyAxisAngle(T.v.set(1, 0, 0), th).add(P.Pivot);
+    T.q.setFromUnitVectors(this.shockDir0, sS.clone().sub(P.ShockF).normalize());
+    this.shockB.quaternion.copy(T.q);
+    this.shockS.position.copy(sS);
+    this.shockS.quaternion.copy(T.q);
+    // Lenkung aus der Gierrate (kleiner Winkel bei Tempo, größer langsam), Gabel taucht entlang der Achse ein
+    const sp = Math.max(p.speed || 0, 1.5);
+    const want = p.crashed > 0 ? st.steer : Math.max(-0.5, Math.min(0.5, -(p.yawRate || 0) * B.wheelbase / sp));
+    st.steer = smoothTo(st.steer, want, dt, 0.08);
+    this.steer.quaternion.setFromAxisAngle(this.axis, st.steer);
+    this.slide.position.copy(this.axis).multiplyScalar(s0 / Math.max(0.3, this.axis.y));
+    this.wheelF.rotation.x = -p.w[0].angle;
+    // Kurbel und Pedale (Pedale bleiben waagrecht)
+    const pedalling = p.crashed <= 0 && inp && inp.pedal > 0;
+    const ca = this.crank.update(dt, pedalling, p.speed || 0);
+    this.crankG.rotation.x = -ca;
+    const qc = T.q.setFromAxisAngle(T.v.set(1, 0, 0), -ca);
+    this.pedR.position.set(0, 0, -0.17).applyQuaternion(qc).add(P.BB);
+    this.pedL.position.set(0, 0, 0.17).applyQuaternion(qc).add(P.BB);
+    if (p.crashed > 0) { this.crashPose(p, dt); return; }
+    this.rag = null;
+    // Haltung aus dem Fahrzustand, geglättet
+    const t0 = B.travel[0], t1 = B.travel[1];
+    const comp = (s0 / t0 + s1 / t1) / 2;
+    const air = !p.grounded && (p.airTime || 0) > 0.12 ? 1 : 0;
+    st.weight = smoothTo(st.weight, p.weight || 0, dt, 0.08);
+    st.crouch = smoothTo(st.crouch, Math.min(1, Math.max(0, comp * 1.4 - 0.35)), dt, 0.1);
+    const svA = ((p.w[0].sv || 0) + (p.w[1].sv || 0)) / 2;
+    st.pump = smoothTo(st.pump, Math.max(-0.04, Math.min(0.05, svA * 0.035)), dt, 0.06);
+    st.air = smoothTo(st.air, air, dt, 0.18);
+    st.hop = smoothTo(st.hop, inp && inp.hop && p.grounded ? 1 : 0, dt, 0.07);
+    st.lean = smoothTo(st.lean, p.lean || 0, dt, 0.1);
+    const bike = this.bikeNow();
+    this.sol = solveRide(this.rest, this.bikeRest, bike, bodyPose(st));
+    this.apply(this.sol);
+  }
+
+  /** aktuelle Griff- und Pedalpunkte im Modellraum */
+  bikeNow() {
+    const P = this.P, v = new THREE.Vector3();
+    const grip = (g) => v.copy(g).sub(P.HeadTop).applyQuaternion(this.steer.quaternion).add(P.HeadTop).toArray();
+    return { gripL: grip(P.GripL), gripR: grip(P.GripR), pedalL: this.pedL.position.toArray(), pedalR: this.pedR.position.toArray() };
+  }
+
+  /** Lösung (Drehung je Knochen im Modellraum) auf die Knochen schreiben */
+  apply(sol) {
+    const R = this.rest;
+    for (const n of R.order) {
+      const b = this.bones[n], par = R.bones[n].parent;
+      const q = par ? qmul(qinv(sol.q[par]), sol.q[n]) : sol.q[n];
+      b.quaternion.set(q[0], q[1], q[2], q[3]);
+      if (!par) b.position.fromArray(sol.head[n]);
+    }
+  }
+
+  /** Sturz: Fahrer fliegt als Puppe weiter, Punkte in Weltkoordinaten, Knochen im Modellraum */
+  crashPose(p, dt) {
+    const T = this.tmp;
+    this.mg.updateWorldMatrix(true, false);
+    const M = T.m.copy(this.mg.matrixWorld), Mi = M.clone().invert();
+    if (!this.rag) {
+      const sol = this.sol || solveRide(this.rest, this.bikeRest, this.bikeNow(), bodyPose({}));
+      const J = ragJoints(sol), Jw = {};
+      for (const k in J) Jw[k] = T.v.fromArray(J[k]).applyMatrix4(M).toArray();
+      const vel = [p.vel.x * 0.9, p.vel.y * 0.9 + 1.2, p.vel.z * 0.9];
+      this.rag = new Ragdoll(Jw, vel);
+      this.ragT = 0;
+    }
+    const ground = (x, z, y) => this.T.ground(x, z, y);
+    this.ragT += dt;
+    while (this.ragT > 1 / 120) { this.rag.step(1 / 120, ground); this.ragT -= 1 / 120; }
+    const J = this.rag.joints(), Jm = {};
+    for (const k in J) Jm[k] = T.v.fromArray(J[k]).applyMatrix4(Mi).toArray();
+    this.apply(solveRag(this.rest, Jm));
+  }
+}
