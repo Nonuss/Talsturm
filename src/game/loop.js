@@ -15,6 +15,7 @@ export class GameLoop {
     this.anchor = -1e9; this.crashN = 0;   // Sturzschleife: erste Sturzstelle und Zahl der Stürze dort
     this.onEvent = null;   // (ereignis) für Anzeige
     this.onZone = null;    // (abschnitt) beim Eintritt
+    this.onTick = null;    // (s, u) nach jedem Schritt
   }
 
   /** Auf den Trail an Strecke s setzen (Mitte, ohne Hindernis in der Nähe); rolling: mit Schwung statt im Stand. */
@@ -71,5 +72,6 @@ export class GameLoop {
     if (respawn) this.respawn();
     const z = this.line.zoneAt(this.s);
     if (z !== this.zone) { this.zone = z; if (this.onZone) this.onZone(z); }
+    if (this.onTick) this.onTick(this.s, n.u);   // Rennuhr und Absperrung
   }
 }
