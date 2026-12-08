@@ -454,7 +454,7 @@ export class BikePhysics {
       if (!hold || !grounded || sp < 1.5 || this.manualOff > (this.manualT < 0.5 ? 0.6 : 0.25) || (inp.brakeF || 0) > 0.2) { this.manual = 0; this.manualOff = 0; }
       else {
         this.manualT += dt;
-        const rel = this.pitch - this.refSlope(), target = (k > 0 ? 20 : -11) * DEG;
+        const rel = this.pitch - this.refSlope(), target = (k > 0 ? 26 : -13) * DEG;   // gut sichtbar (8.12.)
         this.pitchV += (clamp((target - rel) * 6, -2.5, 2.5) - this.pitchV) * Math.min(1, (k > 0 ? 20 : 70) * dt);   // vorn verlagert er den ganzen Körper über den Lenker
       }
     } else this.manualT = 0;

@@ -45,7 +45,7 @@ export class RiderBike {
     this.root = this.debug.root;
     this.ready = false;
     this.crank = new Crank();
-    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, trick: { kind: null, k: 0 } };
+    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, trick: { kind: null, k: 0 } };
     this.rag = null;
     this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
   }
@@ -163,6 +163,7 @@ export class RiderBike {
     if (p.poseKind) st.trick.kind = p.poseKind;
     st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);
     st.lean = smoothTo(st.lean, p.lean || 0, dt, 0.1);
+    st.man = smoothTo(st.man, p.manual || 0, dt, 0.12);   // Manual-Haltung
     const bike = this.bikeNow();
     this.sol = solveRide(this.rest, this.bikeRest, bike, bodyPose(st));
     this.apply(this.sol);

@@ -125,3 +125,14 @@ test('Trick-Posen: Knochen behalten ihre Länge, Füße und Hände gehen dorthin
     if (kind === 'nacnac') assert.ok(moved('FootL') > 0.3 && moved('FootR') < 0.1, 'Nac-Nac: linkes Bein');
   }
 });
+
+test('Manual: Hüfte deutlich hinter der Gewicht-zurück-Haltung, Nose Manual vorn, beide erreichbar', () => {
+  const back = bodyPose({ weight: -1 }), man = bodyPose({ weight: -1, man: 1 }), nose = bodyPose({ weight: 1, man: -1 });
+  assert.ok(man.hip[2] - back.hip[2] >= 0.15, `Manual nur ${(man.hip[2] - back.hip[2]).toFixed(2)} m weiter hinten`);
+  assert.ok(man.hip[1] < back.hip[1] - 0.08, 'Hüfte im Manual nicht tiefer');
+  assert.ok(nose.hip[2] < bodyPose({ weight: 1 }).hip[2] - 0.1, 'Nose Manual nicht weiter vorn');
+  for (const st of [{ weight: -1, man: 1 }, { weight: 1, man: -1 }]) for (const crank of [0, Math.PI / 2, Math.PI]) {
+    const bike = bikeAt(crank, 0);
+    checkSolve(solveRide(rest, bikeRest, bike, bodyPose(st)), bike, JSON.stringify(st));
+  }
+});

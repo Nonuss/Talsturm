@@ -210,17 +210,19 @@ export const TRICK = {
 
 /**
  * Körperhaltung aus dem Fahrzustand (alles schon geglättet oder roh, die Glättung macht der Aufrufer).
- * st: { weight, crouch, pump, air, hop, lean } → hip-Versatz, Vorlage, Seitenneigung, Kopf
+ * st: { weight, crouch, pump, air, hop, lean, man } → hip-Versatz, Vorlage, Seitenneigung, Kopf
  */
 export function bodyPose(st) {
   const w = st.weight || 0, cr = st.crouch || 0, air = st.air || 0, hop = st.hop || 0;
-  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0);
+  // man > 0 Manual: Hüfte weit hinten und tief, Arme gestreckt; man < 0 Nose Manual: Körper über den Lenker
+  const mb = Math.max(0, st.man || 0), mf = Math.max(0, -(st.man || 0));
+  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0) + mb * 0.16 - mf * 0.03;
   const tr = st.trick, T = tr && TRICK[tr.kind], k = T ? tr.k : 0, th = (T && T.hip) || [0, 0, 0];
   return {
-    hip: [th[0] * k, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k],
-    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k,
+    hip: [th[0] * k, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k + mb * 0.17 - mf * 0.12],
+    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k + mb * 0.05 + mf * 0.2,
     roll: (st.lean || 0) * 0.3 + ((T && T.roll) || 0) * k,
-    head: -(w * 0.16 + cr * 0.1 + air * 0.12) * 0.8 + ((T && T.head) || 0) * k,
+    head: -(w * 0.16 + cr * 0.1 + air * 0.12) * 0.8 + ((T && T.head) || 0) * k + mb * 0.25 - mf * 0.1,
     trick: tr,
   };
 }
