@@ -9,6 +9,7 @@ import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
 import { loadModels } from './render/models.js';
 import { loadGroundTextures } from './render/groundmat.js';
+import { Dust, dustRate } from './render/dust.js';
 import { readInput, attachKeys } from './game/input.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
@@ -42,6 +43,8 @@ scene.add(bike.root);
 const dbg = new BikeHud();
 dbg.setVisible(false);
 const hud = new Hud();
+const dust = new Dust(scene, Q);
+const rearP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 loop.onEvent = (e) => dbg.event(e);
@@ -73,6 +76,14 @@ function view(dt) {
   cam.update(dt, phys, line);
   world.update(camera.position, loop.s, phys.pos);
   bike.update(phys);
+  // Staub am Aufstandspunkt des Hinterrads
+  const W = phys.w[1];
+  if (W.contact && dt > 0) {
+    rearP.set(W.ax - W.nx * phys.B.r, W.ay - W.ny * phys.B.r, W.az - W.nz * phys.B.r);
+    const surf = terrain.surface(rearP.x, rearP.z);
+    dust.emit(rearP, phys.vel, dustRate(phys.speed, phys.skid, surf && surf.name, Q), dt, phys.skid);
+  }
+  dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
   dbg.update(dt, phys, readInput(keys));
 }
@@ -91,6 +102,7 @@ let last = performance.now();
 renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now; frame(dt); });
 
 window.__game = {
+  dust,
   seed,
   /** sec Sekunden in festen Schritten rechnen, nur das letzte Bild zeichnen */
   advance(sec, noRender) {
