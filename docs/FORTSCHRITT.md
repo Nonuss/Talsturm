@@ -6,10 +6,10 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Neuaufbau nach dem Entwurf vom 3.12.2026 (`docs/superpowers/specs/2026-12-03-talsturm-neu-design.md`): Phase A (Trail-Welt als Graumodell) fertig und geprüft auf Zweig `neu`, Gesamtprüfung mit drei Befunden behoben (7.12.2026), Vorschau unter `https://nonuss.github.io/Talsturm/neu/`. Noah will ab 7.12. weiter zum spielbaren Spiel (Phasen B bis D: Welt mit Bergen, Fahrer, Tricks, spannendere Trails); `neu` kommt erst nach seinem OK nach `main`. |
-| Letzter Prüflauf | 7.12.2026, nach der Gesamtprüfung: `npm test` 40 von 40; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs` (20 Strecken je 3 km): vorsichtig 0 Stürze, hart 0 Stürze, 271 von 271 Landungen sauber, je Sprungart 100 % (Table 157, Drop 69, Double 22, Stepdown 16, Stufe 7), Anlauf 346 von 346; einzig rot: „Aufsetzen im Landefenster“ 270 von 271 (Seed 18 Stufe bei 2283 m, Bot ordnet einen sauberen Hüpfer am Knick zum Auslauf der Stufe zu, siehe Offen); `npm run build` ohne Fehler, Vorschau live ohne Konsolenfehler. Nachladen eines 64-m-Stücks rund 12 ms (vorher 22 ms, Node). |
+| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-07-talsturm-stufe1-welt.md`): Himmel, Sonne und Fernberge, Talflanken bis 2.000 m voraus, Wald mit Fichten und Buchen, Steine und Pflanzen, Bodentexturen aus Blender, Staub im Gegenlicht. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 2 Fahrer und Rad aus Blender. `neu` kommt erst nach Noahs OK nach `main`. |
+| Letzter Prüflauf | 8.12.2026: `npm test` 81 von 81; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 271 von 271 Landungen sauber, einzig rot weiter „Aufsetzen im Landefenster“ 270 von 271 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Tabelle unten. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `talsturm-v2` (online seit 3.12.2026) |
+| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v4` (8.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
@@ -76,14 +76,16 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 ## Offen
 
-- Weiter ab 7.12.2026 (Noahs Auftrag): schönes Fahrermodell, Berge neben dem Trail wie bei Gipfelsturm, coolere Trails, echte Trick-Mechanik nach dem Vorbild Descenders, zufällige aber spannende und abwechselnde Strecken. Entspricht den Phasen B, C und D im Entwurf plus mehr Abwechslung der Trail-Abschnitte aus Phase A.
+- Stufe 1 Welt, beobachtet: Felsplatten haben eine harte, helle Kante zum Erdboden; Buchenkronen sind von unten sehr dunkel; einzelne Bildspitzen bis 24 ms beim Nachladen (Nachladen auf zwei Bilder verteilen steht noch aus).
+- Noahs Testfahrt Stufe 1 (Vorschau `/neu/`): Sieht die Welt gut aus, nah und fern?
+- Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 Welt fertig; offen Stufe 2 schönes Fahrermodell aus Blender, Stufe 3 echte Trick-Mechanik nach dem Vorbild Descenders, Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails.
 - Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
 - Trail-Bot: Prüfung „Aufsetzen im Landefenster“ zählt bei Stufen einen späteren Hüpfer am Knick zum Auslauf mit (Seed 18, 2283 m). Zuordnung im Bot verbessern, wenn Stufen umgebaut werden.
 - Kleine Befunde der Gesamtprüfung (aufgeschoben): Bot prüft Anlauf nur auf 25 m; nearest() springt innen in engen Kurven; Speicher für Bäume und Zellen ohne Grenze; Holzstege von der Seite befahrbar; Geländestück-Ränder mit verschiedenen x-Rastern; aria-live auf der ganzen Anzeige; doppelte Kommentare in physics.js; rollender Neustart kann in Kehren in Bäume rollen.
 - Kehren sind Richtungswechsel um rund 120 Grad, keine echten Spitzkehren (Hinweis an Noah).
 - Noahs Testfahrt Phase A (Vorschau `/neu/`): Fährt es sich wie ein Trail (kurvig, springt, schwierige Stellen)? Wechseln die Abschnitte spürbar? Ist alles machbar?
 - Phase A: Der harte Bot richtet das Rad in der Luft mit Gewicht zur Landefläche aus, wie ein Fahrer es tut. Wer in der Luft nichts drückt, landet öfter unsauber (das Rad dreht sich ohne Eingabe nur langsam zur Fläche). Bei der Testfahrt beobachten.
-- Phase A: Die Kamera kollidiert noch nicht mit Bäumen, ein Stamm kann ins Bild ragen (Phase B).
+- Die Kamera kollidiert noch nicht mit Bäumen. Seit Stufe 1 ragen Kronen kaum in den Trail, ein Stamm am Kurvenrand kann aber noch ins Bild kommen.
 - Phase A: Große Drops haben einen langen, flachen Landehang und einen kürzeren senkrechten Teil (35 bis 60 Prozent der Höhe), damit man nicht ins Flache landet. Ob das als Drop noch genug hermacht, zeigt die Optik in Phase B.
 - Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
 - Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
@@ -103,6 +105,25 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-08: Stufe 1 Welt (Ausbau zum spielbaren Spiel)
+
+- Himmel mit Sonne, Wolken und Dunst, Fernberge; Kamera reicht jetzt bis 20 km (`src/render/sky.js`).
+- Talflanken links und rechts als eigene Streifen bis 2.000 m voraus, Farbe nach Höhe und Neigung wie bei den Gipfeln, weicher Übergang ins Gras am Fuß (`src/render/flanks.js`).
+- Wald, Steine, Pflanzen als Instanzen je Trailstück (`src/terrain/scatter.js`, `src/render/forest.js`): Fichten aus Gipfelsturm im Sommer umgefärbt, auf Ultra in drei Feinheitsstufen, zwei Buchen aus Blender (`tools/blender_trees.py`). Kronen ragen höchstens 0,3 m (Fichten) bzw. 2 m hoch oben (Buchen) in den Trail, die Kamera fährt nicht mehr durch Äste; Stämme nahe am Trail bleiben auf jeder Stufe sichtbar.
+- Bodentexturen ganz aus Blender (`tools/blender_textures.py`): Erde mit Kieseln und Krümeln, Waldboden mit Laub und Nadeln, Gras, Fels, Holz; nahtlos über einen flachen Torus im 4D-Rauschen, zusammen 2,5 MB. Bodenmaterial mischt sie nach Bodenart (`src/render/groundmat.js`), Grundfarbe bleibt die Eckpunktfarbe.
+- Staub hinter dem Hinterrad nach Tempo, Rutschen und Boden, leuchtet im Gegenlicht, beim Rutschen fliegen Erdbrocken (`src/render/dust.js`).
+- Bildzeit je Bild (600 Bilder mit Bot, Seed 7, Fenster 1234 mal 1680 Pixel, CPU plus Warten auf die Grafikkarte):
+
+| Stufe | Mittel | 95 % | längstes |
+|---|---|---|---|
+| Ultra | 8,6 ms | 14,4 ms | 24,4 ms |
+| Hoch | 7,7 ms | 15,7 ms | 24,0 ms |
+| Mittel | 8,8 ms | 15,6 ms | 20,9 ms |
+| Niedrig | 6,9 ms | 10,1 ms | 12,6 ms |
+| Sparsam | 3,1 ms | 7,0 ms | 8,8 ms |
+
+- Standbilder `docs/img/stufe1-*.jpg` (Alm, Drop, Holz, Kehren, Platten, Sprung, Wald, Staub, Flanken).
 
 ### 2026-12-07: Gesamtprüfung Phase A, drei Befunde behoben
 

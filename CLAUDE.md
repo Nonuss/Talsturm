@@ -11,6 +11,7 @@ Konzept: @docs/KONZEPT.md · Phasenplan und Stand: @docs/FORTSCHRITT.md · Regel
 - npm test: alle Tests in tests/ (Node, ohne Browser)
 - node tools/bike_metrics.mjs: Messstand der Fahrradphysik, Tabelle Ist gegen Ziel
 - node tools/trail_bot.mjs: Bot auf 20 Zufallsstrecken je 3 km, vorsichtig und hart, mit Prüfliste (SEED0, DBG, TRACE als Umgebungsvariablen)
+- Blender -b --factory-startup -P tools/blender_textures.py -- public/textures: Bodentexturen neu backen (ebenso blender_trees.py für die Buchen)
 
 # Regeln
 - Gipfelsturm nie verändern. Die Lesekopie liegt im Projektordner unter ski-vorlage.nosync und wird nur gelesen. Nichts ins Ski-Repository pushen.
