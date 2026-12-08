@@ -15,10 +15,16 @@ import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
 import { Tricks } from './game/tricks.js';
+import { makeLine } from './trail/make.js';
+import { GRATHANG } from './trail/courses/grathang.js';
+import { Race, offCourse } from './game/race.js';
+import { RaceHud } from './game/racehud.js';
+import { buildRaceProps } from './render/raceprops.js';
 
 const qs = new URLSearchParams(location.search);
 setTier(qs.get('q') || 'high');
 const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
+const RACE = qs.get('mode') === 'rennen' ? GRATHANG : null;   // ?mode=rennen: feste Strecke mit Zeitnahme
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
@@ -28,7 +34,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 20000);
 
-const line = new TrailLine(seed);
+const line = RACE ? makeLine({ course: RACE.id }) : new TrailLine(seed);
 const terrain = makeTerrain(line);
 const phys = new BikePhysics(terrain);
 const world = new GreyWorld(scene, line, terrain);
@@ -54,10 +60,32 @@ const tricks = new Tricks();
 loop.onEvent = (e) => { dbg.event(e); tricks.event(e); };
 loop.onZone = (z) => hud.zone(z);
 
+// Rennen: Uhr in den festen Schritten der Schleife, Zurücksetzen ab 3 m außerhalb des Absperrbands (Uhr läuft weiter)
+let race = null, rhud = null;
+if (RACE) {
+  race = new Race(RACE);
+  rhud = new RaceHud();
+  scene.add(buildRaceProps(line, RACE, terrain, Q));
+  loop.onTick = (s, u) => {
+    const n = race.splits.length;
+    race.tick(STEP, s);
+    if (race.splits.length > n) { const x = race.splits[n]; rhud.split(n, x.t, x.delta); }
+    if (race.state === 'done' && !race.shown) { race.shown = true; rhud.result(race.result()); }
+    if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
+  };
+}
+function startRace() {
+  loop.place(RACE.start);
+  tricks.reset();
+  race.start(); race.shown = false;
+  rhud.clear();
+}
+
 const keys = new Set();
 let auto = null, paused = false, lastInp = null;
 attachKeys(keys, (code) => {
-  if (code === 'KeyR') { loop.place(loop.s, true); tricks.reset(); }
+  if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.s, true); tricks.reset(); }
+  else if (code === 'Enter' && race && race.state === 'done') startRace();
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });
@@ -95,17 +123,24 @@ function view(dt) {
   tricks.update(dt, phys);
   hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys));
+  if (race) { rhud.update(dt); rhud.time(race.t); }
 }
 
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
-  const n = paused ? 0 : loop.frame(dtReal, input(dtReal));
+  // Countdown hält die Schleife an, läuft in echter Zeit
+  if (race && race.state === 'countdown' && !paused) {
+    race.tick(Math.min(dtReal, 0.25), loop.s);
+    rhud.countdown(race.state === 'countdown' ? Math.ceil(race.cd) : 0);
+    if (race.state === 'run') setTimeout(() => race.state === 'run' && rhud.countdown(null), 700);
+  }
+  const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dtReal, input(dtReal));
   view(Math.min(dtReal, 0.25));
   renderer.render(scene, camera);
   return n;
 }
 
-loop.place(5);
+if (race) startRace(); else loop.place(5);
 view(0);
 let last = performance.now();
 renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now; frame(dt); });
@@ -141,5 +176,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, race, startRace,
 };

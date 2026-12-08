@@ -28,7 +28,23 @@
     #hud .score b { font-size: 26px; font-variant-numeric: tabular-nums; }
     #hud .score small { opacity: .8; margin-left: 6px; }
     #hud .keys { position: absolute; left: 16px; bottom: 14px; font-size: 12px; opacity: .85; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-    @media (prefers-reduced-motion: reduce) { #hud [data-sign] { transition: none; } }
+    #hud.is-race .score { display: none; }
+    #hud .race-clock { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); font: 600 30px/1 "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums; padding: 6px 12px; background: rgba(23,33,27,.78); border-radius: 2px; }
+    #hud.is-race [data-sign] { top: 70px; }
+    #hud .race-cd { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.9); opacity: 0;
+      font: 800 120px/1 "Big Shoulders Stencil Display", Impact, sans-serif; color: #eee9dd; text-shadow: 0 4px 18px rgba(0,0,0,.5); transition: opacity .2s, transform .2s; }
+    #hud .race-cd.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #hud .race-split { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline;
+      padding: 6px 12px; background: #eee9dd; color: #17211b; border-radius: 2px; opacity: 0; transition: opacity .25s; }
+    #hud .race-split.on { opacity: 1; }
+    #hud .race-split b, #hud .race-split em, #hud .race-res b { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
+    #hud .race-split .faster { color: #3f7a2e; } #hud .race-split .slower { color: #b8321f; }
+    #hud .race-res { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 6px;
+      padding: 18px 28px; background: #eee9dd; color: #17211b; border-radius: 2px; }
+    #hud .race-res.on { display: flex; }
+    #hud .race-res b { font-size: 44px; }
+    @media (prefers-reduced-motion: reduce) { #hud [data-sign], #hud .race-cd, #hud .race-split { transition: none; } }
   </style>
 </head>
 <body>
