@@ -25,7 +25,7 @@ export class ChaseCam {
       return;
     }
     // Blickrichtung: Fahrtrichtung (bei Tempo) gemischt mit dem Trail voraus
-    const n = line.nearest(p.x, p.z), a = line.at(n.s + 8);
+    const n = line.nearest(p.x, p.z), a = line.at(n.s + 8);   // line: Weg des Fahrers (auch Zweig)
     // in der Luft und bei Tempo folgt der Blick der Flugrichtung, nicht dem Rahmen (Drehungen und Whips)
     const vh = Math.hypot(phys.vel.x, phys.vel.z);
     if (vh > 2 && !phys.grounded) F.set(phys.vel.x / vh, 0, phys.vel.z / vh);

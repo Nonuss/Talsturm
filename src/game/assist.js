@@ -3,7 +3,7 @@
 const LA0 = 2, LA1 = 0.4, GAIN = 4, DAMP = 0.35;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Ändert inp.steer; P Physik, line Trail, s Strecke des Fahrers. */
+/** Ändert inp.steer; P Physik, line Weg des Fahrers (Hauptlinie oder Zweig), s Strecke darauf. */
 export function steerAssist(inp, P, line, s) {
   if (!P.grounded || P.crashed > 0) return inp;
   const v = P.speed;

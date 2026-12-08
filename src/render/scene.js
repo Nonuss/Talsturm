@@ -15,6 +15,7 @@ export { SUN_DIR };
 const BACK = 150, AHEAD = 700;
 const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
+const PAPIER = '#eee9dd', SIGN_FONT = '800 82px "Big Shoulders Stencil Display", Impact, sans-serif';
 
 function geo({ positions, colors, normals, index, mix }) {
   const g = new THREE.BufferGeometry();
@@ -156,6 +157,58 @@ export class GreyWorld {
       this._sign(g, s, -sd * (w / 2 + 0.6), HARDER[diff], 1.2, 0.4);
       this._sign(g, s, sd * (w / 2 + 0.6), 'blau', 1.2, 0.4);
     }
+    for (const b of line.branches || []) if (b.sFork >= s0 && b.sFork < s1) this._forkSign(g, b);
+  }
+
+  /** Wegweiser an einer Gabel: oben die Sprunglinie mit Pfeil zu ihrer Seite, darunter die Hauptlinie mit ihrem Namen. */
+  _forkSign(g, b) {
+    const { line } = this;
+    // Stelle zwischen den Wegen, wo sie sich gerade trennen (Abstand der Mitten breiter als beide Wege plus 1,5 m)
+    const wm = line.widthAt(b.sFork + 10);
+    let t = 6;
+    while (t < b.end / 3 && Math.abs(line.nearest(b.X[t], b.Z[t]).u) < (wm + b.width) / 2 + 1.5) t++;
+    const pb = b.at(t), n = line.nearest(pb.x, pb.z), pm = line.at(n.s);
+    const x = (pb.x + pm.x) / 2, z = (pb.z + pm.z) / 2, y = this.terrain.height(x, z), h = line.at(b.sFork).heading;
+    const post = new THREE.Mesh(this.gBox, this.mPost);
+    post.scale.set(0.12, 2.1, 0.12); post.position.set(x, y + 1.05, z);
+    post.castShadow = true;
+    g.add(post);
+    const zone = line.zoneAt(b.sFork + 30);
+    const boards = [[b.zone.name.toUpperCase(), b.side, b.zone.diff], [zone.name.toUpperCase(), -b.side, zone.diff]];
+    boards.forEach(([text, dir, diff], i) => {
+      const board = new THREE.Mesh(this.gBox, [this.mPost, this.mPost, this.mPost, this.mPost, this._signFace(text, dir, diff), this.mPost]);
+      board.scale.set(1.5, 0.34, 0.05);
+      // Brett steht zur Seite seines Wegs hinaus, wie ein Pfeil
+      board.position.set(x + Math.cos(h) * dir * 0.45, y + 1.85 - i * 0.42, z + Math.sin(h) * dir * 0.45);
+      board.rotation.y = -h;
+      board.castShadow = true;
+      g.add(board);
+    });
+  }
+
+  /** Vorderseite eines Wegweisers: Farbe der Schwierigkeit, Name in Schablonenschrift, Pfeil zur Seite (dir rechts positiv). */
+  _signFace(text, dir, diff) {
+    const key = `${text}|${dir}|${diff}`;
+    this.signFaces ??= new Map();
+    if (this.signFaces.has(key)) return this.signFaces.get(key);
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 232;
+    const x = c.getContext('2d'), col = '#' + DIFF_COL[diff].toString(16).padStart(6, '0');
+    x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = PAPIER;
+    x.fillRect(12, 12, c.width - 24, 8); x.fillRect(12, c.height - 20, c.width - 24, 8);
+    // Pfeil an der Seite des Wegs
+    const ax = dir > 0 ? c.width - 70 : 70, s = dir > 0 ? 1 : -1;
+    x.beginPath(); x.moveTo(ax + s * 44, 116); x.lineTo(ax - s * 30, 50); x.lineTo(ax - s * 30, 182); x.closePath(); x.fill();
+    x.font = SIGN_FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text, c.width / 2 - s * 40, 122, c.width - 240);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const m = new THREE.MeshLambertMaterial({ map: tex });
+    // erst merken, wenn die Schablonenschrift geladen war (sonst beim nächsten Bau neu zeichnen)
+    if (document.fonts?.check(SIGN_FONT)) this.signFaces.set(key, m);
+    return m;
   }
 
   _decks(g, s0, s1) {

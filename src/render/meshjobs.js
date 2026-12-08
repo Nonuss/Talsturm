@@ -1,6 +1,6 @@
 // Netzbau je Teil eines Stücks als reine Felder (ohne THREE): läuft im Hintergrund-Thread (meshworker.js) oder direkt.
 // Farben werden hier von sRGB nach linear gewandelt, Normalen hier gerechnet, damit im Hauptthread nichts mehr zu tun ist.
-import { buildTrailStrip, buildTerrainChunk } from './terrainmesh.js';
+import { buildStripWithBranches, buildTerrainChunk } from './terrainmesh.js';
 
 export const CHUNK = 64, HALF_W = 170;
 
@@ -26,7 +26,7 @@ export function buildPartArrays(terrain, line, k, part) {
   const s0 = k * CHUNK, s1 = s0 + CHUNK;
   line.ensure(s1 + 20);
   let m;
-  if (part === 'strip') m = buildTrailStrip(terrain, line, s0, s1);
+  if (part === 'strip') m = buildStripWithBranches(terrain, line, s0, s1);
   else {
     let xMin = Infinity, xMax = -Infinity;
     for (let s = s0; s <= s1; s += 4) { const x = line.at(s).x; xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); }

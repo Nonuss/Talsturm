@@ -27,8 +27,9 @@ function grid(rows, cols) {
   return index;
 }
 
-/** Feiner Streifen über Trail, Umfahrungen und Böschung von s0 bis s1. */
-export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
+/** Feiner Streifen über Trail, Umfahrungen und Böschung von s0 bis s1. line darf auch ein Zweig sein (branch.js);
+ *  under(x, z): dort liegt schon der Streifen der Hauptlinie, der Zweig-Streifen kommt 5 cm darunter (kein Flimmern). */
+export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null) {
   const rows = Math.max(2, Math.ceil((s1 - s0) / step) + 1);
   const positions = new Float32Array(rows * NC * 3), colors = new Float32Array(rows * NC * 3), mix = new Float32Array(rows * NC * 4);
   let k = 0, q = 0;
@@ -43,7 +44,7 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
     const cs = Math.cos(p.heading), sn = Math.sin(p.heading);
     for (let c = 0; c < NC; c++) {
       const u = -ul + ((ul + ur) * c) / (NC - 1);
-      const x = p.x + cs * u, z = p.z + sn * u, S = terrain.sample(x, z), y = S.h, d = S.d;
+      const x = p.x + cs * u, z = p.z + sn * u, S = terrain.sample(x, z), y = S.h - (under && under(x, z) ? 0.05 : 0), d = S.d;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
       let col = COL[S.surf.name] || COL['Erde fest'];
       const W = MIX[S.surf.name] || MIX['Erde fest'];
@@ -63,6 +64,40 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
     }
   }
   return { positions, colors, mix, index: grid(rows, NC) };
+}
+
+/** Zwei Netze zu einem zusammenfügen (gleiche Felder). */
+export function mergeMesh(a, b) {
+  const cat = (A, B) => { const C = new A.constructor(A.length + B.length); C.set(A); C.set(B, A.length); return C; };
+  const index = new Uint32Array(a.index.length + b.index.length), off = a.positions.length / 3;
+  index.set(a.index);
+  for (let i = 0; i < b.index.length; i++) index[a.index.length + i] = b.index[i] + off;
+  return { positions: cat(a.positions, b.positions), colors: cat(a.colors, b.colors), mix: cat(a.mix, b.mix), index };
+}
+
+/** Teil eines Zweigs, dessen Höhe z zu den Strecken s0 bis s1 der Hauptlinie gehört (Zweigstrecken t0, t1). */
+export function branchSpan(b, s0, s1) {
+  const T = (s) => {
+    if (s <= b.SM[0]) return 0;
+    if (s >= b.SM[b.end]) return b.end;
+    let lo = 0, hi = b.end;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (b.SM[m] <= s) lo = m; else hi = m; }
+    return lo + (s - b.SM[lo]) / (b.SM[hi] - b.SM[lo]);
+  };
+  return [T(s0), T(s1)];
+}
+
+/** Trail-Streifen der Hauptlinie von s0 bis s1 samt den Zweigen auf dieser Höhe. */
+export function buildStripWithBranches(terrain, line, s0, s1) {
+  let m = buildTrailStrip(terrain, line, s0, s1);
+  for (const b of line.branches || []) {
+    if (b.SM[b.end] < s0 || b.SM[0] >= s1) continue;
+    const [t0, t1] = branchSpan(b, s0, s1);
+    if (t1 - t0 < 0.5) continue;
+    const under = (x, z) => { const n = line.nearest(x, z); return Math.abs(n.u) < line.widthAt(n.s) / 2 + SIDE + 0.3; };
+    m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, 0.25, under));
+  }
+  return m;
 }
 
 /** Grobes Gelände-Stück zwischen z0 und z1, quer von xC - halfW bis xC + halfW. */

@@ -2,6 +2,7 @@
 // Tempo nach Abschnitt, vor Sprüngen das Anlauftempo, in der Luft Gewicht zur Landefläche. Nur Darstellung, keine Wertung.
 import { approachSpeed, vEq } from '../trail/features.js';
 import { BRAKE_KEYS } from '../bike/physics.js';
+import { steerPath } from '../trail/branch.js';
 
 const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
 const CRUISE = { flow: 7, sprung: 8, wald: 5, drop: 5.5, holz: 5, kehren: 3.5, platten: 5, alm: 8, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
@@ -12,8 +13,9 @@ function nextLip(line, s, dist) {
   return null;
 }
 
-/** Setzt alle Felder von inp für einen Schritt. */
-export function autopilot(inp, P, line, s) {
+/** Setzt alle Felder von inp für einen Schritt. loop (falls da): fährt auf dem eigenen Weg und an Gabeln in die Sprunglinie. */
+export function autopilot(inp, P, main, s0, loop) {
+  const { path: line, ps: s } = loop ? steerPath(main, loop.path, loop.ps, true) : { path: main, ps: s0 };
   const v = P.speed, zone = line.zoneAt(s);
   const a = line.at(s + LA0 + v * LA1);
   let e = Math.atan2(a.x - P.pos.x, -(a.z - P.pos.z)) - P.heading;

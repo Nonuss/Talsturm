@@ -5,6 +5,7 @@
 import { mulberry32, clamp, smoothstep } from '../mathutil.js';
 import { zoneSequence } from './zones.js';
 import { placeFeatures, vEq } from './features.js';
+import { planBranch, branchFeatures } from './branch.js';
 
 const DEG = Math.PI / 180;
 // Gefälle (Anteil), Breite (m), kleinster Radius (m), Zielrichtungen (Grad) und wie lange sie gelten (m)
@@ -31,6 +32,9 @@ export class TrailLine {
     this.fin = -1;          // letzter fester Meter
     this.features = [];
     this.featZone = -1;     // Hindernisse bis zu diesem Abschnitt gesetzt
+    this.branches = [];     // Gabelungen (branch.js), nach Strecke sortiert
+    this.blocks = [];       // Stellen der Hauptlinie ohne Hindernisse (Gabel, Zusammenführung)
+    this._placing = false;
     this.ctl = { target: 0, left: 0, sign: 1, zone: -1, rnd: null };
     this._zonesTo(1);
   }
@@ -121,10 +125,18 @@ export class TrailLine {
     const zi = this._zoneIdx(Math.max(0, sMax));
     const need = this.zones[zi].s1 + 2;
     while (this.fin < need) this._generate(64);
+    if (this._placing) return;   // Aufruf aus dem Setzen heraus: nur Linie erzeugen, Reihenfolge der Hindernisse bleibt
+    this._placing = true;
     while (this.featZone < zi) {
-      const i = ++this.featZone;
-      this.features.push(...placeFeatures(this, this.zones[i]));
+      const i = ++this.featZone, z = this.zones[i];
+      // Gabelung zuerst, dann die Hindernisse der Hauptlinie außerhalb der Stellen, wo der Zweig nah ist
+      this._zonesTo(i + 2);
+      while (this.fin < this.zones[i + 1].s1 + 80) this._generate(64);
+      const br = planBranch(this, z);
+      if (br) { this.branches.push(br); this.blocks.push(...branchFeatures(this, br)); }
+      this.features.push(...placeFeatures(this, z, this.blocks));
     }
+    this._placing = false;
   }
 
   /** Abtastwert bei s (linear zwischen den Metern). */

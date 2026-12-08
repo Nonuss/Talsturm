@@ -124,7 +124,7 @@ attachKeys(keys, (code) => {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
-  if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.s, true); tricks.reset(); }
+  if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });
@@ -133,9 +133,9 @@ const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, 
 function input(dt = 1 / 120) {
   let inp = readInput(keys, phys.grounded);
   inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
-  if (auto) auto(inp, phys, line, loop.s);   // Menühintergrund oder Testhilfe über window.__game.setAuto
+  if (auto) auto(inp, phys, line, loop.s, loop);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
-  else steerAssist(inp, phys, line, loop.s);   // Lenkhilfe in engen Kurven bei langsamer Fahrt
+  else steerAssist(inp, phys, loop.path, loop.ps);   // Lenkhilfe in engen Kurven bei langsamer Fahrt
   lastInp = inp;
   return inp;
 }
@@ -150,7 +150,7 @@ addEventListener('resize', resize);
 resize();
 
 function view(dt) {
-  cam.update(dt, phys, line);
+  cam.update(dt, phys, loop.path);
   world.update(camera.position, loop.s, phys.pos);
   bike.update(phys, dt, lastInp);
   // Staub am Aufstandspunkt des Hinterrads
@@ -202,7 +202,7 @@ window.__game = {
     const n = Math.round(sec / STEP);
     for (let i = 0; i < n; i++) {
       loop.tick(input());
-      if (i % 30 === 29) { cam.update(STEP * 30, phys, line); world.update(camera.position, loop.s, phys.pos); }
+      if (i % 30 === 29) { cam.update(STEP * 30, phys, loop.path); world.update(camera.position, loop.s, phys.pos); }
     }
     view(STEP);
     if (!noRender) renderer.render(scene, camera);
