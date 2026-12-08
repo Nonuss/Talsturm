@@ -32,7 +32,7 @@ export function vEq(grade) {
 }
 
 // ---------------------------------------------------------------- Profile entlang der Hauptlinie
-function jumpProfile(f, x) {
+export function jumpProfile(f, x) {
   const P = f.p;
   if (x < -P.Lr) return 0;
   if (x <= 0) return P.h * Math.pow((x + P.Lr) / P.Lr, P.pw);
@@ -161,15 +161,16 @@ function flight(prof, v, slope0, g, y0) {
 export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
   const vE = vEq(g), fixed = opts.v !== undefined;
   // tol < 1: engere Tempospanne beim Auslegen (feste Strecke, Ankunftstempo bekannt); 1 = Endlos
-  const tol = opts.tol ?? 1, k = LAUNCH, sc = (e) => [k.kv + (e[0] - k.kv) * tol, k.ka + (e[1] - k.ka) * tol];
-  const LO = tol === 1 ? k.lo : sc(k.lo), HI = tol === 1 ? k.hi : sc(k.hi);
+  // kv: Abhebetempo im Verhältnis zum Kantentempo (feste Strecke: am Bot gemessen); Spanne LO bis HI wandert mit
+  const tol = opts.tol ?? 1, k = LAUNCH, kv0 = opts.kv ?? k.kv, sc = (e) => [kv0 + (e[0] - k.kv) * tol, k.ka + (e[1] - k.ka) * tol];
+  const same = tol === 1 && opts.kv === undefined, LO = same ? k.lo : sc(k.lo), HI = same ? k.hi : sc(k.hi);
   let h = opts.h !== undefined ? opts.h : type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
   if (big && opts.h === undefined) h = 1.4 + rnd() * 0.4;   // große Table: höher, damit die Landung lang genug für die Tempospanne wird
   // Sprunglinie (Stufe 3): steilere Kante und mehr Tempo, rund eine Sekunde Luft für Flips und Drehungen
   // Tempo, das man mit Treten auf diesem Gefälle sicher erreicht (gemessen: 7,5 m/s bei 4 %, 9,7 m/s bei 12 %), mit Rand
   const phi = opts.phi !== undefined ? opts.phi * DEG : (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vPed = 0.93 * Math.min(10.5, 6.6 + 26 * Math.max(0, g));
   for (; h >= 0.4; h -= 0.1) {
-    const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
+    const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, opts.lrMax ?? 5);
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
     const climb = 2 * G * Math.max(0, h - g * Lr);
     const v = fixed ? opts.v : Math.sqrt(Math.max(9, (big ? Math.max(vE, vPed) ** 2 : vE * vE) - climb));
@@ -183,7 +184,7 @@ export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
     const fly = (f, [kv, ka]) => flight((xx) => jumpProfile(f, xx), v * kv, Math.tan(ka * Math.atan(lip(f))), g, h);
     for (let T = type === 'table' ? 1.5 : 1.2; T <= (opts.tMax ?? 11); T += 0.05) {
       const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
-      const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LO), xh = fly(f, HI);
+      const xm = fly(f, [kv0, LAUNCH.ka]), xl = fly(f, LO), xh = fly(f, HI);
       if (xm === null || xl === null || xh === null) continue;
       const frac = (xm - T) / fl;
       // langsam: hinter der Rundung der Landekante (Table: auch auf dem letzten Meter des Plateaus); schnell: vor dem Ende

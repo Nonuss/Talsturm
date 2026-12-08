@@ -3,6 +3,7 @@
 //        hart (keine Umfahrung, ab 25 m vor Sprung oder Drop weder Bremse noch Treten).
 // Aufruf: node tools/trail_bot.mjs [seeds=20] [km=3]. Rückgabewert 1, wenn eine Prüfung fehlschlägt.
 import { TrailLine } from '../src/trail/line.js';
+import { makeLine, COURSES } from '../src/trail/make.js';
 import { KINDS } from '../src/trail/zones.js';
 import { approachSpeed, bypassAt, vEq } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
@@ -14,7 +15,9 @@ const SEEDS = Number(process.argv[2]) || 20, KM = Number(process.argv[3]) || 3;
 const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
 const LA0 = Number(process.env.LA0 ?? 2), LA1 = Number(process.env.LA1 ?? 0.4), GAIN = Number(process.env.GAIN ?? 4), DAMP = Number(process.env.DAMP ?? 0.35);
 const AIR_K = Number(process.env.AIR_K ?? 3);   // Gewicht je Radiant Nickfehler in der Luft (harter Stil)
-const CRUISE = { flow: 7, sprung: 8, wald: 5, drop: 5.5, holz: 5, kehren: 3.5, platten: 5, alm: 8 };
+const CRUISE = { flow: 7, sprung: 8, wald: 5, drop: 5.5, holz: 5, kehren: 3.5, platten: 5, alm: 8, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
+// COURSE=grathang: feste Rennstrecke einmal je Stil bis zur Ziellinie, mit Tabelle je Sprung und Zielzeit
+const COURSE = process.env.COURSE ? COURSES[process.env.COURSE] : null;
 
 /** Nächstes Hindernis mit Absprungkante voraus (innerhalb von dist m). */
 function nextLip(line, s, dist) {
@@ -23,10 +26,10 @@ function nextLip(line, s, dist) {
 }
 
 function ride(seed, style) {
-  const line = new TrailLine(seed), T = makeTerrain(line), P = new BikePhysics(T), loop = new GameLoop(P, line, T);
-  const end = KM * 1000;
+  const line = COURSE ? makeLine({ course: COURSE.id }) : new TrailLine(seed), T = makeTerrain(line), P = new BikePhysics(T), loop = new GameLoop(P, line, T);
+  const end = COURSE ? COURSE.finish : KM * 1000;
   line.ensure(end + 100);
-  const r = { seed, style, crashes: 0, why: [], flights: 0, clean: 0, inWin: 0, rolled: 0, lips: 0, lipOk: 0, stuck: false, bad: [], byType: {} };
+  const r = { seed, style, crashes: 0, why: [], flights: 0, clean: 0, inWin: 0, rolled: 0, lips: 0, lipOk: 0, stuck: false, bad: [], byType: {}, jumps: [], time: null };
   let flight = null, lipSeen = new Set(), slowT = 0, t = 0, lastCrash = -99, loopN = 0, anchor = -99;
   loop.onEvent = (e) => {
     if (e.type === 'crash') { if (Math.abs(loop.s - anchor) < 30) loopN++; else { loopN = 0; anchor = loop.s; } lastCrash = loop.s; r.crashes++; const nf = line.features.find((f) => loop.s >= f.s0 - 3 && loop.s <= f.s1 + 3);
@@ -37,6 +40,7 @@ function ride(seed, style) {
       const s = flight.touch ?? line.nearest(P.pos.x, P.pos.z).s, f = flight.f, HALF_WB = 0.62;
       if (s > f.sLand1 + 15) { flight = null; return; }   // gehört nicht mehr zu diesem Sprung
       r.flights++;
+      r.jumps.push({ f, v: flight.v, air: e.airTime, clean: e.clean, s });
       if (process.env.DBG) console.log(`  Landung ${f.type} ${f.sLip.toFixed(1)}: Schwerpunkt bei ${s.toFixed(2)}, Fenster ${f.sLand0.toFixed(2)} bis ${f.sLand1.toFixed(2)}, Luft ${e.airTime.toFixed(2)} s, Nicken ${e.dPitch.toFixed(0)}°, Aufprall ${e.impact.toFixed(1)}, ${e.clean ? 'sauber' : 'unsauber'}`);
       if (e.clean) r.clean++;
       const bt = (r.byType[f.type] ??= { flights: 0, clean: 0 });   // je Sprungart, damit eine Art nicht im Mittel verschwindet
@@ -51,7 +55,7 @@ function ride(seed, style) {
   const markFresh = () => { for (const f of line.features) if (f.sLip !== undefined && f.sLip > loop.s && f.sLip - loop.s < 25) { fresh.add(f); lipSeen.add(f); } };
   const place0 = loop.place.bind(loop);
   loop.place = (q, rl) => { place0(q, rl); flight = null; markFresh(); };
-  loop.place(5);
+  loop.place(COURSE ? COURSE.start : 5);
   const inp = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false };
   while (loop.s < end && t < end / 1.2) {
     const s = loop.s, v = P.speed, zone = line.zoneAt(s);
@@ -85,12 +89,13 @@ function ride(seed, style) {
     if (lip && JUMPS.has(lip.type) && !lipSeen.has(lip) && s >= lip.sLip - 0.2 && P.crashed <= 0) {
       lipSeen.add(lip);
       const onMain = style === 'hart' || !lip.bypass;
-      if (onMain && lip.vDesign) { r.lips++; if (Math.abs(v - lip.vDesign) <= 0.25 * lip.vDesign) r.lipOk++; else if (style === 'hart') r.bad.push(`${lip.type} bei ${Math.round(lip.sLip)} m: Anlauf ${v.toFixed(1)} statt ${lip.vDesign.toFixed(1)} m/s`); }
-      if (onMain) flight = { f: lip, off: false };
+      if (onMain && lip.vDesign) { r.lips++; if (Math.abs(v - lip.vDesign) <= (COURSE ? 0.15 : 0.25) * lip.vDesign) r.lipOk++; else if (style === 'hart') r.bad.push(`${lip.type} bei ${Math.round(lip.sLip)} m: Anlauf ${v.toFixed(1)} statt ${lip.vDesign.toFixed(1)} m/s`); }
+      if (onMain) flight = { f: lip, off: false, v };
       if (process.env.DBG && onMain) console.log(`  Kante ${lip.type} ${lip.sLip.toFixed(1)}: v ${v.toFixed(2)} (Auslegung ${lip.vDesign?.toFixed(2)}), Steigung Flugbahn ${(Math.atan2(P.vel.y, Math.hypot(P.vel.x, P.vel.z)) * 57.3).toFixed(1)}°, Rampe oben ${(Math.atan(lip.p.h * lip.p.pw / lip.p.Lr - line.gradeAt(lip.sLip)) * 57.3).toFixed(1)}°, Boden ${P.grounded}`);
     }
     loop.tick(inp);
     t += STEP;
+    if (COURSE && r.time === null && loop.s >= end) r.time = t;
     if (TRACE && style === TRACE[2] && loop.s > TRACE[0] && loop.s < TRACE[1] && Math.round(t / STEP) % 3 === 0) {
       const nn = line.nearest(P.pos.x, P.pos.z);
       console.log(`s ${nn.s.toFixed(2)} u ${nn.u.toFixed(2)} v ${P.speed.toFixed(1)} Nicken ${(P.pitch * 57.3).toFixed(0)} Bezug ${(P.refSlope() * 57.3).toFixed(0)} Räder ${+P.w[0].contact}${+P.w[1].contact} Luft ${P.airTime.toFixed(2)} Lenk ${inp.steer.toFixed(2)} Lage ${(P.lean * 57.3).toFixed(0)} y ${P.pos.y.toFixed(2)} ${P.crashed > 0 ? 'GESTÜRZT ' + P.crashWhy : ''}`);
@@ -109,6 +114,32 @@ function ride(seed, style) {
   return r;
 }
 
+if (COURSE) {
+  const fmt = (t) => (t === null ? '-' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
+  const res = {};
+  for (const style of ['vorsichtig', 'hart']) {
+    const r = (res[style] = ride(0, style));
+    console.log(`\nStil ${style}: Ziel ${fmt(r.time)}, Stürze ${r.crashes}`);
+    for (const w of r.why) console.log(`  Sturz: ${w}`);
+    console.log('  Art       Kante   Kante gemessen/Auslegung   Luft     sauber  Fenster');
+    for (const j of r.jumps) console.log(`  ${j.f.type.padEnd(9)} ${String(Math.round(j.f.sLip)).padStart(5)}   ${j.v.toFixed(1).padStart(5)} / ${j.f.vDesign.toFixed(1).padEnd(14)}  ${j.air.toFixed(2)} s   ${j.clean ? 'ja    ' : 'NEIN  '}  ${j.s >= j.f.sLand0 - 0.62 && j.s <= j.f.sLand1 + 0.62 ? 'ja' : `NEIN (${j.s.toFixed(1)} statt ${j.f.sLand0.toFixed(1)} bis ${j.f.sLand1.toFixed(1)})`}`);
+    for (const b of r.bad) console.log(`  ! ${b}`);
+  }
+  const V = res.vorsichtig, H = res.hart;
+  const checks = [
+    ['vorsichtig: 0 Stürze, im Ziel', V.crashes === 0 && V.time !== null],
+    ['hart: 0 Stürze, im Ziel', H.crashes === 0 && H.time !== null],
+    ['hart: alle Landungen sauber', H.flights > 0 && H.clean === H.flights, `${H.clean} von ${H.flights}`],
+    ['hart: Aufsetzen im Landefenster', H.inWin === H.flights, `${H.inWin} von ${H.flights}`],
+    ['hart: Anlauf ±15 % der Auslegung', H.lipOk === H.lips, `${H.lipOk} von ${H.lips}`],
+    ['hart: jeder Sprung geflogen', H.rolled === 0, `${H.rolled} gerollt`],
+  ];
+  let bad = false;
+  console.log('\nPrüfung');
+  for (const [n, ok, info] of checks) { console.log(`${ok ? 'ok  ' : 'FEHL'}  ${n}${info ? `  (${info})` : ''}`); if (!ok) bad = true; }
+  console.log(`Zielzeit hart ${fmt(H.time)}, vorsichtig ${fmt(V.time)}`);
+  process.exit(bad ? 1 : 0);
+}
 let fail = false;
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)} %` : '-');
 const all = { vorsichtig: [], hart: [] };

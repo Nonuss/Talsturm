@@ -35,7 +35,13 @@ test('Abschnitte und Zwischenzeiten', () => {
 test('Sprungschneise und Zielsprung', () => {
   const sch = L.features.filter((f) => f.sLip !== undefined && L.zoneAt(f.sLip).kind === 'schneise');
   assert.equal(sch.length, 6);
-  for (const f of sch) assert.ok(f.vDesign >= 12, `Kante ${f.sLip}: ${f.vDesign}`);
+  // Kantentempo vom Bot gemessen (rund 35 km/h), Lücke mindestens 8 m, daneben eine Umfahrung
+  for (const f of sch) {
+    assert.ok(f.vDesign >= 9.5 && f.p.T >= 8, `Kante ${f.sLip}: ${f.vDesign} m/s, Lücke ${f.p.T}`);
+    assert.ok(f.bypass, `Kante ${f.sLip} ohne Umfahrung`);
+  }
+  const gap = L.features.find((f) => f.road);
+  assert.ok(gap && gap.type === 'double' && gap.p.T >= 6 && gap.bypass, 'Road Gap fehlt oder zu kurz');
   const last = L.features.find((f) => f.type === 'stepdown' && f.sLip > P.splits[2]);
   assert.ok(last && last.height >= 2, 'Zielsprung fehlt');
   assert.ok(last.s1 < P.finish, 'Zielsprung endet vor der Ziellinie');

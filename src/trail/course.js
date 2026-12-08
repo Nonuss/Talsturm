@@ -8,6 +8,8 @@ const DEG = Math.PI / 180;
 // Plan nennt die Kante; buildFeature erwartet den Anfang des Hindernisses (Sprünge 6 m, Drops 3 m davor)
 const LIP_OFF = { table: 6, double: 6, stepdown: 6, drop: 3, step: 3 };
 const SURF = { roots: 'wurzel', slab: 'fels', deck: 'holz' };
+// Auf den großen Kanten der Strecke hebt das Rad mit vollem Kantentempo ab (Bot gemessen 8.12.: Landepunkte passen zu kv 1,0)
+const KV = 1;
 
 export class CourseLine extends TrailLine {
   constructor(plan) {
@@ -54,7 +56,7 @@ export class CourseLine extends TrailLine {
   _place() {
     const out = this.plan.features.map((d, i) => {
       const zone = this.zoneAt(d.s), rnd = mulberry32(this.plan.seed * 31 + i * 977 + 5);
-      const f = buildFeature(d.type, d.s - (LIP_OFF[d.type] || 0), this, zone, rnd, d);
+      const f = buildFeature(d.type, d.s - (LIP_OFF[d.type] || 0), this, zone, rnd, { kv: KV, ...d });
       if (!f) throw new Error(`${this.plan.id}: ${d.type} bei ${d.s} m lässt sich nicht auslegen`);
       const w = this.widthAt(f.sLip ?? f.s0), bw = 1.2;
       f.bypass = d.side ? { side: d.side, offset: w / 2 + 1.8 + bw / 2, width: bw, s0: f.s0 - 4, s1: f.s1 + 4 } : null;

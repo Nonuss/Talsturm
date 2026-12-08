@@ -34,3 +34,10 @@ test('Stepdown mit tiefer Landung', () => {
 test('Drop mit Tempo', () => {
   assert.equal(designDrop('drop', 100, 0.19, 2.0, 11).vDesign, 11);
 });
+
+test('Abhebetempo kv: volles Kantentempo gibt längere Lücke', () => {
+  const o = { v: 9.9, h: 2.2, phi: 38, D: 0.6, tol: 0.8 };
+  const a = designJump('table', 100, 0.27, mulberry32(1), 'schwarz', true, o);
+  const b = designJump('table', 100, 0.27, mulberry32(1), 'schwarz', true, { ...o, kv: 1 });
+  assert.ok(a && b && b.p.T > a.p.T + 0.5, `${a?.p.T} ${b?.p.T}`);
+});

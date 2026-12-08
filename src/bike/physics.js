@@ -544,6 +544,9 @@ export class BikePhysics {
     if (wf.contact && wr.contact) return Math.atan2(wf.need - wr.need, Math.max(0.3, Math.hypot(wf.hx - wr.hx, wf.hz - wr.hz)));
     const W = wr.contact && !wf.contact ? wr : wf, y = W.need + 1;
     const hb = T.ground(W.hx - FH.x * 0.6, W.hz - FH.z * 0.6, y), hf = T.ground(W.hx + FH.x * 0.6, W.hz + FH.z * 0.6, y);
+    // Absprung an einer Kante mit Lücke (Double, Stepdown): vor dem Hinterrad fällt es steil ab, dann zählt nur die Rampe dahinter
+    if (W === wr && this.grounded && this.landT > 0.5) {   // nur beim Abfahren über die Kante, nie beim Aufsetzen
+      const h0 = T.ground(W.hx, W.hz, y), sb = (h0 - hb) / 0.6; if ((hf - h0) / 0.6 < sb - 0.8) return Math.atan(sb); }
     return Math.atan2(hf - hb, 1.2);
   }
 
