@@ -5,14 +5,14 @@ import { formatDelta } from '../game/racehud.js';
 
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
+  ['W', 'Treten'],
+  ['S', 'Bremsen'],
   ['A  D', 'Lenken, in der Luft drehen'],
-  ['W  S', 'Gewicht vor und zurück, in der Luft Flip'],
-  ['S', 'am Boden Manual'],
-  ['Shift plus Richtung', 'Pose in der Luft, Shift plus W Nose Manual'],
+  ['Pfeil runter', 'Manual, in der Luft Backflip'],
+  ['Pfeil hoch', 'Nose Manual, in der Luft Frontflip'],
+  ['Pfeil links  rechts', 'wie A und D, in der Luft Whip'],
+  ['Shift plus Pfeil', 'Pose in der Luft'],
   ['Leertaste', 'halten spannt vor, loslassen springt'],
-  ['Pfeil hoch', 'Treten'],
-  ['Pfeil runter', 'beide Bremsen'],
-  ['Pfeil links  rechts', 'Bremse hinten, Bremse vorn'],
   ['R', 'neu aufsetzen'],
   ['C', 'Kamera wechseln'],
   ['Esc', 'Pause'],

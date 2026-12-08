@@ -1,18 +1,22 @@
-// Tastatur: gedrückte Tasten als Menge, Belegung nach Entwurf 5.4. Bei Fokusverlust werden alle Tasten gelöscht,
-// sonst tritt der Fahrer nach einem Fensterwechsel endlos weiter.
+// Tastatur: gedrückte Tasten als Menge. Belegung seit 8.12. (Noah): W treten, S bremsen, A D lenken,
+// Pfeil runter Gewicht zurück (Manual, Backflip), Pfeil hoch Gewicht vor (Nose Manual, Frontflip),
+// Pfeil links rechts lenken und drehen wie A D, Shift plus Richtung Pose, Leertaste Hop.
+// Bei Fokusverlust werden alle Tasten gelöscht, sonst tritt der Fahrer nach einem Fensterwechsel endlos weiter.
 import { BRAKE_KEYS } from '../bike/physics.js';
 
-/** Eingaben für die Physik aus den gedrückten Tasten. */
-export function readInput(keys) {
-  const both = keys.has('ArrowDown') ? BRAKE_KEYS.both : [0, 0];
+/** Eingaben für die Physik aus den gedrückten Tasten; grounded: Pfeil hoch am Boden startet den Nose Manual. */
+export function readInput(keys, grounded = true) {
+  const brake = keys.has('KeyS') ? BRAKE_KEYS.both : [0, 0];
+  const up = keys.has('ArrowUp'), shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const right = keys.has('KeyD') || keys.has('ArrowRight'), left = keys.has('KeyA') || keys.has('ArrowLeft');
   return {
-    steer: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
-    weight: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
-    pedal: keys.has('ArrowUp') ? 1 : 0,
-    brakeF: Math.max(both[0], keys.has('ArrowRight') ? BRAKE_KEYS.front[0] : 0),
-    brakeR: Math.max(both[1], keys.has('ArrowLeft') ? BRAKE_KEYS.rear[1] : 0),
+    steer: (right ? 1 : 0) - (left ? 1 : 0),
+    weight: (up ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0),
+    pedal: keys.has('KeyW') ? 1 : 0,
+    brakeF: brake[0],
+    brakeR: brake[1],
     hop: keys.has('Space'),
-    trick: keys.has('ShiftLeft') || keys.has('ShiftRight'),   // Pose in der Luft, Nose Manual am Boden
+    trick: shift || (grounded && up),   // Pose in der Luft, Nose Manual am Boden
   };
 }
 

@@ -51,7 +51,7 @@ export const BIKE = {
 };
 
 // Haftung je Boden (KONZEPT Abschnitt 3, Startwerte zum Abstimmen).
-// Bremsen je Taste (Hebel vorn, hinten): Pfeil runter beide, links nur hinten, rechts nur vorn
+// Bremshebel vorn, hinten für S (beide), dazu einzeln für Bots und Messstand
 export const BRAKE_KEYS = { both: [0.27, 0.42], rear: [0, 1], front: [1, 0] };
 
 export const GROUND = {
@@ -79,7 +79,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
 // Abfangen am Boden: ab hier drückt der Fahrer das Rad zurück (Nase unten, Nase oben), in Grad zur Bodenlinie
 const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
-/** Pose aus Shift plus Richtung: W Superman, S No-Hander, A Can-Can, D Nac-Nac */
+/** Pose aus Shift plus Richtung: hoch Superman, runter No-Hander, links Can-Can, rechts Nac-Nac */
 export const POSES = { superman: 'Superman', nohander: 'No-Hander', cancan: 'Can-Can', nacnac: 'Nac-Nac' };
 function poseOf(inp) {
   const w = inp.weight || 0, s = inp.steer || 0;
@@ -411,11 +411,11 @@ export class BikePhysics {
     } else for (const W of this.w) { W.Fy = 0; W.util = 0; }
     for (const W of this.w) W.utilS += ((W.contact ? W.util : 0) - W.utilS) * Math.min(1, dt / 0.05);
 
-    // ---- Nicken in der Luft: der Fahrer dreht das Rad (W vorn runter, S hinten runter), sonst langsam zur Flugbahn
+    // ---- Nicken in der Luft: der Fahrer dreht das Rad (Pfeil hoch vorn runter, Pfeil runter hinten runter), sonst langsam zur Flugbahn
     if (!grounded) {
       const wIn2 = inp.trick ? 0 : inp.weight || 0;
       const air = smooth(0.06, 0.3, this.airTime);
-      // W/S halten dreht einen Frontflip oder Backflip (bis FLIP rad/s, Anlauf rund 0,15 s)
+      // Pfeil hoch oder runter halten dreht einen Frontflip oder Backflip (bis FLIP rad/s, Anlauf rund 0,15 s)
       // Kurz halten richtet nur das Rad aus (rund 2,7 rad/s), ab rund 0,3 s Halten wird es ein Flip
       this.flipHold = Math.abs(wIn2) > 0.1 ? this.flipHold + dt : 0;
       if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * FLIP * (0.3 + 0.7 * smooth(0.12, 0.4, this.flipHold)) - this.pitchV) * Math.min(1, 10 * air * dt);
@@ -436,7 +436,7 @@ export class BikePhysics {
       this.airFlip += this.pitchV * dt;
     } else this.pose = Math.max(0, this.pose - dt * 5);
 
-    // ---- Manual (S neu drücken, auf flachem Boden) und Nose Manual (Shift plus W): der Fahrer hält das Rad
+    // ---- Manual (Pfeil runter neu drücken, auf flachem Boden) und Nose Manual (Pfeil hoch am Boden): der Fahrer hält das Rad
     // auf einem Zielwinkel zur Bodenlinie, solange er die Taste hält und Tempo hat
     const wRaw = inp.weight || 0;
     if (grounded) {

@@ -130,7 +130,7 @@ attachKeys(keys, (code) => {
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
-  let inp = readInput(keys);
+  let inp = readInput(keys, phys.grounded);
   inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
   if (auto) auto(inp, phys, line, loop.s);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
@@ -162,7 +162,7 @@ function view(dt) {
   hud.update(dt, phys, loop.s);
   tricks.update(dt, phys);
   hud.tricks(tricks, phys);
-  dbg.update(dt, phys, readInput(keys));
+  dbg.update(dt, phys, readInput(keys, phys.grounded));
   if (race) { rhud.update(dt); rhud.time(race.t); }
 }
 
@@ -222,6 +222,6 @@ window.__game = {
   setAuto(fn) { auto = fn; },
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
-  readInput: () => readInput(keys),
+  readInput: () => readInput(keys, phys.grounded),
   keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, race, startRace, menu,
 };
