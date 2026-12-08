@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { restFromNodes, solveRide, bodyPose, Crank, ik2, dist, add, qrot, qaxis, sub, BALL_X, BALL_UP,
-  Ragdoll, ragJoints, solveRag, BONES } from '../src/bike/pose.js';
+  Ragdoll, ragJoints, solveRag, BONES, TRICK } from '../src/bike/pose.js';
 
 // Knoten aus dem GLB lesen (ohne Three.js)
 const buf = fs.readFileSync(new URL('../public/models/rider.glb', import.meta.url));
@@ -100,5 +100,28 @@ test('Sturzpuppe bleibt über dem Boden, behält die Form und kommt zur Ruhe', (
     // Knochen folgen der Puppe: Kopf der Oberschenkel an den Hüftpunkten
     const rs = solveRag(rest, r.joints());
     assert.ok(dist(rs.head.ThighL, r.joints().HipL) < 0.05, 'Hüfte links passt nicht');
+  }
+});
+
+test('Trick-Posen: Knochen behalten ihre Länge, Füße und Hände gehen dorthin, wo die Pose sie will', () => {
+  const lenOk = (sol, tag) => {
+    for (const b of rest.order) {
+      const par = rest.bones[b].parent;
+      if (!par) continue;
+      const d0 = dist(rest.bones[b].head, rest.bones[par].head), d1 = dist(sol.head[b], sol.head[par]);
+      assert.ok(Math.abs(d1 - d0) < 1e-6, `${tag}: ${b} Länge ${d1} statt ${d0}`);
+    }
+  };
+  const bike = bikeAt(0, 0);
+  const base = solveRide(rest, bikeRest, bike, bodyPose({ air: 1 }));
+  for (const kind of Object.keys(TRICK)) for (const k of [0.5, 1]) {
+    const sol = solveRide(rest, bikeRest, bike, bodyPose({ air: 1, trick: { kind, k } }));
+    lenOk(sol, `${kind} ${k}`);
+    if (k < 1) continue;
+    const moved = (b) => dist(sol.head[b], base.head[b]);
+    if (kind === 'superman') assert.ok(moved('FootL') > 0.3 && moved('FootR') > 0.3, 'Superman: Füße bleiben am Pedal');
+    if (kind === 'nohander') assert.ok(moved('HandL') > 0.25 && moved('HandR') > 0.25, 'No-Hander: Hände bleiben am Lenker');
+    if (kind === 'cancan') assert.ok(moved('FootR') > 0.3 && moved('FootL') < 0.1, 'Can-Can: rechtes Bein');
+    if (kind === 'nacnac') assert.ok(moved('FootL') > 0.3 && moved('FootR') < 0.1, 'Nac-Nac: linkes Bein');
   }
 });

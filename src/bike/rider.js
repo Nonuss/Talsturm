@@ -45,7 +45,7 @@ export class RiderBike {
     this.root = this.debug.root;
     this.ready = false;
     this.crank = new Crank();
-    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0 };
+    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, trick: { kind: null, k: 0 } };
     this.rag = null;
     this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
   }
@@ -134,7 +134,8 @@ export class RiderBike {
     this.shockS.quaternion.copy(T.q);
     // Lenkung aus der Gierrate (kleiner Winkel bei Tempo, größer langsam), Gabel taucht entlang der Achse ein
     const sp = Math.max(p.speed || 0, 1.5);
-    const want = p.crashed > 0 ? st.steer : Math.max(-0.5, Math.min(0.5, -(p.yawRate || 0) * B.wheelbase / sp));
+    // in der Luft bleibt der Lenker ruhig (Drehungen kommen aus dem ganzen Rad)
+    const want = p.crashed > 0 ? st.steer : !p.grounded ? 0 : Math.max(-0.5, Math.min(0.5, -(p.yawRate || 0) * B.wheelbase / sp));
     st.steer = smoothTo(st.steer, want, dt, 0.08);
     this.steer.quaternion.setFromAxisAngle(this.axis, st.steer);
     this.slide.position.copy(this.axis).multiplyScalar(s0 / Math.max(0.3, this.axis.y));
@@ -157,7 +158,10 @@ export class RiderBike {
     const svA = ((p.w[0].sv || 0) + (p.w[1].sv || 0)) / 2;
     st.pump = smoothTo(st.pump, Math.max(-0.04, Math.min(0.05, svA * 0.035)), dt, 0.06);
     st.air = smoothTo(st.air, air, dt, 0.18);
-    st.hop = smoothTo(st.hop, inp && inp.hop && p.grounded ? 1 : 0, dt, 0.07);
+    st.hop = smoothTo(st.hop, p.preload || 0, dt, 0.07);   // Vorspannen für den Bunny Hop
+    // Trick-Pose aus der Physik (die Physik hält sie schon weich, hier nur gegen Sprünge geglättet)
+    if (p.poseKind) st.trick.kind = p.poseKind;
+    st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);
     st.lean = smoothTo(st.lean, p.lean || 0, dt, 0.1);
     const bike = this.bikeNow();
     this.sol = solveRide(this.rest, this.bikeRest, bike, bodyPose(st));

@@ -18,6 +18,15 @@
     #hud [data-sign].on { opacity: 1; transform: translate(-50%, 0); }
     #hud [data-sign] .dot { width: 14px; height: 14px; border-radius: 2px; }
     #hud [data-sign] small { opacity: .7; }
+    #hud [data-trick] { position: absolute; left: 50%; top: 26%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+    #hud [data-trick] .now { font-size: 30px; font-weight: 800; letter-spacing: .02em; min-height: 36px; }
+    #hud [data-trick] .chain { font-size: 15px; opacity: .92; min-height: 20px; }
+    #hud [data-trick] .pts { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: #c6d64a; min-height: 26px; }
+    #hud [data-trick] .flash { font-size: 22px; font-weight: 700; min-height: 28px; }
+    #hud [data-trick] .flash.lost { color: #f08a78; }
+    #hud .score { position: absolute; left: 20px; top: 18px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+    #hud .score b { font-size: 26px; font-variant-numeric: tabular-nums; }
+    #hud .score small { opacity: .8; margin-left: 6px; }
     #hud .keys { position: absolute; left: 16px; bottom: 14px; font-size: 12px; opacity: .85; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
     @media (prefers-reduced-motion: reduce) { #hud [data-sign] { transition: none; } }
   </style>
@@ -26,8 +35,10 @@
   <canvas id="c"></canvas>
   <div id="hud" aria-live="polite">
     <div data-sign role="status"></div>
+    <div data-trick><div class="now"></div><div class="chain"></div><div class="pts"></div><div class="flash"></div></div>
+    <div class="score"><b data-score>0</b><small>Punkte</small></div>
     <div class="num"><div><b data-speed>0</b><small>km/h</small></div><div><span data-dist>0</span><small>m</small></div></div>
-    <div class="keys">A D lenken · W S Gewicht · Pfeil hoch treten · Pfeil runter bremsen · Leertaste Hop · R neu aufsetzen · C Kamera · I Messwerte</div>
+    <div class="keys">A D lenken, in der Luft drehen · W S Gewicht, in der Luft Flip, S am Boden Manual · Shift plus Richtung Pose · Leertaste halten und loslassen Hop · Pfeil hoch treten · Pfeil runter bremsen · R neu aufsetzen · C Kamera · I Messwerte</div>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>

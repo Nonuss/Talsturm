@@ -156,14 +156,15 @@ function flight(prof, v, slope0, g, y0) {
   return null;
 }
 
-export function designJump(type, sLip, g, rnd, diff) {
+export function designJump(type, sLip, g, rnd, diff, big = false) {
   const vE = vEq(g);
   let h = type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
-  const phi = (24 + rnd() * 6) * DEG;
+  // Sprunglinie (Stufe 3): steilere Kante und mehr Tempo, rund eine Sekunde Luft für Flips und Drehungen
+  const phi = (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vBig = big ? 10.5 + rnd() * 1.2 : 0;
   for (; h >= 0.4; h -= 0.1) {
     const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
-    const v = Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr)));
+    const v = Math.max(vBig, Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr))));
     const hl = type === 'stepdown' ? Math.max(0.4, h - 0.3 - rnd() * 0.2) : h;
     // Stepdown: tiefere Landung, deshalb flacher (0,35), damit sie lang genug für langsame und schnelle Bahn wird
     const D = type === 'stepdown' ? 0.35 : 0.5, Lk = 1, Lt = Math.min(4.5, (2.2 * hl) / D);
@@ -171,7 +172,7 @@ export function designJump(type, sLip, g, rnd, diff) {
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
     const fly = (f, [kv, ka]) => flight((xx) => jumpProfile(f, xx), v * kv, Math.tan(ka * Math.atan(lip(f))), g, h);
-    for (let T = type === 'table' ? 1.5 : 1.2; T <= 8; T += 0.05) {
+    for (let T = type === 'table' ? 1.5 : 1.2; T <= 11; T += 0.05) {
       const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
       const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LAUNCH.lo), xh = fly(f, LAUNCH.hi);
       if (xm === null || xl === null || xh === null) continue;
@@ -227,7 +228,7 @@ function pickType(kind, diff, rnd) {
 function build(type, s, line, zone, rnd) {
   const g = (line.at(s - 5).y - line.at(s + 5).y) / 10, w = line.widthAt(s), diff = zone.diff;
   switch (type) {
-    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff);
+    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, zone.kind === 'sprung' && type === 'table');
     case 'drop': return designDrop('drop', s + 3, g, diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5);
     case 'step': return designDrop('step', s + 3, g, 0.3 + rnd() * 0.2);
     case 'roller': { const A = 0.25 + rnd() * 0.25, L = 6 + rnd() * 6; return { type, s0: s, s1: s + L, height: A, p: { L } }; }

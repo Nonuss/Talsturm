@@ -150,6 +150,26 @@ export function solveRide(rest, bikeRest, bike, body) {
     toeT[s] = add(b1, qrot(heel, [0, -0.004, -0.075]));
     wristT[s] = add(bike['grip' + s], sub(B['Hand' + s].head, bikeRest['grip' + s]));
   }
+  // Trick-Pose: Ziele für Füße und Hände zur Pose hin mischen (k von 0 bis 1)
+  const tr = body.trick, k = tr && TRICK[tr.kind] ? tr.k : 0;
+  const handT = { L: bike.gripL, R: bike.gripR };
+  if (k > 0.01) {
+    const T = TRICK[tr.kind];
+    for (const s of ['L', 'R']) {
+      const sg = s === 'L' ? -1 : 1;
+      const leg = T.leg && T.leg(s, sg);
+      if (leg) {
+        const a = add(add(B['Thigh' + s].head, body.hip), leg[0]);
+        ankleT[s] = mix(ankleT[s], a, k);
+        toeT[s] = mix(toeT[s], add(a, leg[1]), k);
+      }
+      if (T.arms) {
+        const w = add(add(B['UpperArm' + s].head, body.hip), [sg * 0.5, 0.3, 0.1]);
+        wristT[s] = mix(wristT[s], w, k);
+        handT[s] = mix(bike['grip' + s], add(w, [sg * 0.11, 0.05, 0]), k);
+      }
+    }
+  }
   const tgt = (name, h) => {
     const s = name.slice(-1);
     switch (name) {
@@ -164,7 +184,7 @@ export function solveRide(rest, bikeRest, bike, body) {
       case 'UpperArmL': case 'UpperArmR':
         return ik2(h, wristT[s], Lg.upper, Lg.fore, [s === 'L' ? -1 : 1, 0.35, 0.45]);
       case 'ForeArmL': case 'ForeArmR': return wristT[s];
-      case 'HandL': case 'HandR': return bike['grip' + s];
+      case 'HandL': case 'HandR': return handT[s];
       case 'ThighL': case 'ThighR':
         return ik2(h, ankleT[s], Lg.thigh, Lg.shin, [s === 'L' ? -0.15 : 0.15, 0.2, -1]);
       case 'ShinL': case 'ShinR': return ankleT[s];
@@ -175,6 +195,19 @@ export function solveRide(rest, bikeRest, bike, body) {
   return solveFK(rest, rootPos, hipsQ, tgt);
 }
 
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** Trick-Posen: Knöchelziel relativ zum Hüftgelenk und Richtung zur Fußspitze (Modellraum, -z vorn), Körper */
+export const TRICK = {
+  // Superman: beide Beine gestreckt nach hinten, Körper flach über dem Rad
+  superman: { leg: (s, sg) => [[sg * 0.1, 0.16, 0.82], [0, -0.03, 0.13]], hip: [0, 0.1, -0.12], pitch: 0.55, head: -0.35 },
+  // No-Hander: Hände weg vom Lenker, Arme seitlich hoch, Oberkörper aufrecht
+  nohander: { arms: true, hip: [0, 0.07, 0.06], pitch: -0.25, head: 0.15 },
+  // Can-Can: rechtes Bein über das Oberrohr nach vorn auf die linke Seite
+  cancan: { leg: (s) => (s === 'R' ? [[-0.5, -0.12, -0.5], [-0.04, -0.02, -0.12]] : null), hip: [0.05, 0.04, 0], roll: -0.12 },
+  // Nac-Nac: linkes Bein über das Hinterrad nach rechts hinten
+  nacnac: { leg: (s) => (s === 'L' ? [[0.55, 0.12, 0.55], [0.06, -0.02, 0.1]] : null), hip: [-0.05, 0.06, 0.04], roll: 0.15 },
+};
+
 /**
  * Körperhaltung aus dem Fahrzustand (alles schon geglättet oder roh, die Glättung macht der Aufrufer).
  * st: { weight, crouch, pump, air, hop, lean } → hip-Versatz, Vorlage, Seitenneigung, Kopf
@@ -182,11 +215,13 @@ export function solveRide(rest, bikeRest, bike, body) {
 export function bodyPose(st) {
   const w = st.weight || 0, cr = st.crouch || 0, air = st.air || 0, hop = st.hop || 0;
   const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0);
+  const tr = st.trick, T = tr && TRICK[tr.kind], k = T ? tr.k : 0, th = (T && T.hip) || [0, 0, 0];
   return {
-    hip: [0, -down, -w * 0.15 + air * 0.03],
-    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1,
-    roll: (st.lean || 0) * 0.3,
-    head: -(w * 0.16 + cr * 0.1 + air * 0.12) * 0.8,
+    hip: [th[0] * k, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k],
+    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k,
+    roll: (st.lean || 0) * 0.3 + ((T && T.roll) || 0) * k,
+    head: -(w * 0.16 + cr * 0.1 + air * 0.12) * 0.8 + ((T && T.head) || 0) * k,
+    trick: tr,
   };
 }
 

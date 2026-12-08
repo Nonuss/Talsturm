@@ -1,4 +1,4 @@
-// Verfolgerkamera: 4,5 m hinter und 1,8 m über dem Fahrer, Blick weich aus Fahrtrichtung und Trail 8 m voraus.
+// Verfolgerkamera: 4,5 m hinter und 1,8 m über dem Fahrer, Blick weich aus Fahrtrichtung (in der Luft Flugrichtung) und Trail 8 m voraus.
 // Nie tiefer als 0,8 m über dem Boden. C schaltet auf Fahrersicht.
 import * as THREE from 'three';
 
@@ -22,7 +22,10 @@ export class ChaseCam {
     }
     // Blickrichtung: Fahrtrichtung (bei Tempo) gemischt mit dem Trail voraus
     const n = line.nearest(p.x, p.z), a = line.at(n.s + 8);
-    F.set(Math.sin(phys.heading), 0, -Math.cos(phys.heading));
+    // in der Luft und bei Tempo folgt der Blick der Flugrichtung, nicht dem Rahmen (Drehungen und Whips)
+    const vh = Math.hypot(phys.vel.x, phys.vel.z);
+    if (vh > 2 && !phys.grounded) F.set(phys.vel.x / vh, 0, phys.vel.z / vh);
+    else F.set(Math.sin(phys.heading), 0, -Math.cos(phys.heading));
     W.set(a.x - p.x, 0, a.z - p.z);
     if (W.lengthSq() > 1) F.lerp(W.normalize(), 0.4).normalize();
     const want = V.copy(p).addScaledVector(F, -4.5);

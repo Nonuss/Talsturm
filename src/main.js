@@ -14,6 +14,7 @@ import { readInput, attachKeys } from './game/input.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
+import { Tricks } from './game/tricks.js';
 
 const qs = new URLSearchParams(location.search);
 setTier(qs.get('q') || 'high');
@@ -49,13 +50,14 @@ const dust = new Dust(scene, Q);
 const rearP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
-loop.onEvent = (e) => dbg.event(e);
+const tricks = new Tricks();
+loop.onEvent = (e) => { dbg.event(e); tricks.event(e); };
 loop.onZone = (z) => hud.zone(z);
 
 const keys = new Set();
 let auto = null, paused = false, lastInp = null;
 attachKeys(keys, (code) => {
-  if (code === 'KeyR') loop.place(loop.s, true);
+  if (code === 'KeyR') { loop.place(loop.s, true); tricks.reset(); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });
@@ -88,6 +90,8 @@ function view(dt) {
   }
   dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
+  tricks.update(dt, phys);
+  hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys));
 }
 
@@ -135,5 +139,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks,
 };

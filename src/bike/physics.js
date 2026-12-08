@@ -71,6 +71,17 @@ const FH = new THREE.Vector3(), FR = new THREE.Vector3(), FF = new THREE.Vector3
 const ACC = new THREE.Vector3(), TMP = new THREE.Vector3();
 const RIDER_DAMP = 4;   // Dämpfung des Nickens durch den Körper in der Luft (1/s)
 const UP = new THREE.Vector3(0, 1, 0);
+const SPIN = 9;     // höchste Drehrate in der Luft um die Hochachse (rad/s)
+const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Pose aus Shift plus Richtung: W Superman, S No-Hander, A Can-Can, D Nac-Nac */
+export const POSES = { superman: 'Superman', nohander: 'No-Hander', cancan: 'Can-Can', nacnac: 'Nac-Nac' };
+function poseOf(inp) {
+  const w = inp.weight || 0, s = inp.steer || 0;
+  if (Math.abs(w) < 0.3 && Math.abs(s) < 0.3) return null;
+  if (Math.abs(w) >= Math.abs(s)) return w > 0 ? 'superman' : 'nohander';
+  return s < 0 ? 'cancan' : 'nacnac';
+}
 
 function wheelState() {
   return { s: 0, sv: 0, pen: 0, N: 0, F: 0, Fx: 0, Fy: 0, cap: 0, util: 0, utilS: 0, lock: false, lockT: 0, bottom: false,
@@ -122,7 +133,9 @@ export class BikePhysics {
     this.lsT = 0; this.lsV = undefined;
     this.washT = 0; this.endoWhy = '';
     this.frontBrakeT = 0;
-    this.hopCool = 0;
+    this.hopCool = 0; this.preload = 0; this.hopPrev = false; this.flipHold = 0;
+    this.airSpin = 0; this.airFlip = 0; this.whip = 0; this.pose = 0; this.poseKind = null; this.poseT = {};
+    this.manual = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
     this.lev = [0, 0];
     this.dbgT = 0;
     // Lage am Boden: Nicken nach dem Gefälle, Federn im Sag
@@ -205,13 +218,17 @@ export class BikePhysics {
       const drift = Math.atan2(vlat0, Math.max(1, sp));
       if (Math.abs(drift) > 30 * DEG) yaw += drift * 2.5;
     } else {
-      // Luft: A/D dreht das Rad quer (Whip), ohne Eingabe dreht es sich zur Flugrichtung zurück
+      // Luft: A/D dreht das Rad (antippen gibt einen Whip, halten eine ganze Drehung); losgelassen dreht der
+      // Fahrer zur nächsten Lage in Flugrichtung zurück. In einer Pose (Shift) bleibt die Drehung stehen.
       const vh = Math.hypot(v.x, v.z);
-      if (vh > 1) {
-        const path = Math.atan2(v.x, -v.z);
-        let dif = path - this.heading; dif = Math.atan2(Math.sin(dif), Math.cos(dif));
-        yaw = steer * 2.2 + dif * (Math.abs(steer) > 0.1 ? 0.6 : 3.0);
-      }
+      let dif = 0;
+      if (vh > 1) { dif = Math.atan2(v.x, -v.z) - this.heading; dif = Math.atan2(Math.sin(dif), Math.cos(dif)); }
+      const st = inp.trick ? 0 : steer;
+      // kurz über einer Wurzel lenkt A/D wie bisher sanft, erst ab rund 0,2 s Luft wird daraus eine Drehung
+      const want = Math.abs(st) > 0.1 ? st * (2.2 + (SPIN - 2.2) * smooth(0.08, 0.22, this.airTime)) + dif * 0.6 * (1 - smooth(0.08, 0.22, this.airTime)) : clamp(dif * 3.5, -5, 5);
+      yaw = this.yawRate + (want - this.yawRate) * Math.min(1, (Math.abs(st) > 0.1 ? 6 : 8) * dt);
+      if (Math.abs(this.airSpin) < Math.PI) this.whip = Math.max(this.whip, Math.abs(dif));
+      this.airSpin += yaw * dt;
     }
     this.yawRate = yaw;
     this.heading += yaw * dt;
@@ -286,14 +303,16 @@ export class BikePhysics {
       W.nx = tN.x; W.ny = tN.y; W.nz = tN.z;
       // Achse und Aufstandspunkt (für Darstellung und Moment)
       W.ax = ax + FU.x * s; W.ay = ay + FU.y * s; W.az = az + FU.z * s;
-      // Federkraft am Rahmen entlang Rahmen-Oben, angreifend an der Achse
-      ACC.addScaledVector(FU, F);
+      // Federkraft am Rahmen entlang Rahmen-Oben, angreifend an der Achse. Im Manual entlang der Bodennormale:
+      // das steile Rad bremst sonst über die schräge Federkraft von selbst.
+      const D = this.manual ? tN : FU;
+      ACC.addScaledVector(D, F);
       const rx = (W.ax - p.x) * FH.x + (W.az - p.z) * FH.z, ry = W.ay - p.y;
-      const fx = F * (FU.x * FH.x + FU.z * FH.z), fy = F * FU.y;
+      const fx = F * (D.x * FH.x + D.z * FH.z), fy = F * D.y;
       tau += rx * fy - ry * fx;
     }
     const grounded = contacts > 0;
-    if (grounded) tau -= this.weight * B.riderTorque;
+    if (grounded && !this.manual) tau -= this.weight * B.riderTorque;   // im Manual hält der Regler unten das Rad
 
     // ---- Längskräfte: Treten, Bremsen, Rollen; Blockieren
     tN.set(0, 0, 0);
@@ -382,24 +401,66 @@ export class BikePhysics {
 
     // ---- Nicken in der Luft: der Fahrer dreht das Rad (W vorn runter, S hinten runter), sonst langsam zur Flugbahn
     if (!grounded) {
-      const wIn2 = inp.weight || 0;
+      const wIn2 = inp.trick ? 0 : inp.weight || 0;
       const air = smooth(0.06, 0.3, this.airTime);
-      if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * 3.4 - this.pitchV) * Math.min(1, 5 * air * dt);
+      // W/S halten dreht einen Frontflip oder Backflip (bis FLIP rad/s, Anlauf rund 0,15 s)
+      // Kurz halten richtet nur das Rad aus (rund 2,7 rad/s), ab rund 0,3 s Halten wird es ein Flip
+      this.flipHold = Math.abs(wIn2) > 0.1 ? this.flipHold + dt : 0;
+      if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * FLIP * (0.3 + 0.7 * smooth(0.12, 0.4, this.flipHold)) - this.pitchV) * Math.min(1, 10 * air * dt);
       else {
         // ohne Eingabe dreht der Fahrer das Rad zur Neigung der voraussichtlichen Landestelle (Zeitkonstante rund 0,5 s);
-        // schon kurz nach dem Abheben fängt sein Körper einen Stoß (Stein, Wurzel) ab, statt das Rad weiterdrehen zu lassen
-        const target = this.landingSlope();
-        this.pitchV += ((target - this.pitch) * 2 * smooth(0.2, 0.5, this.airTime) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
+        // schon kurz nach dem Abheben fängt sein Körper einen Stoß (Stein, Wurzel) ab, statt das Rad weiterdrehen zu lassen.
+        // Fast halb gedreht (über 150 Grad) dreht er in Drehrichtung fertig, statt zurückzudrehen.
+        let d = wrap(this.landingSlope() - this.pitch);
+        if (Math.abs(d) > 2.6 && Math.abs(this.pitchV) > 1.5 && Math.sign(d) !== Math.sign(this.pitchV)) d += Math.sign(this.pitchV) * 2 * Math.PI;
+        const gain = Math.abs(this.pitchV) > 2 ? 4 : 2;   // aus einem Flip heraus zieht er schneller fertig
+        this.pitchV += (clamp(d * gain * smooth(0.2, 0.5, this.airTime), -FLIP, FLIP) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
+      }
+      // Pose (Shift plus Richtung): baut sich in rund 0,25 s auf, Haltezeit je Pose zählt für die Wertung
+      const want = inp.trick && this.airTime > 0.08 ? poseOf(inp) : null;
+      if (want && (this.pose === 0 || want === this.poseKind)) { this.poseKind = want; this.pose = Math.min(1, this.pose + dt * 4); }
+      else this.pose = Math.max(0, this.pose - dt * 5);
+      if (this.pose > 0.8) this.poseT[this.poseKind] = (this.poseT[this.poseKind] || 0) + dt;
+      this.airFlip += this.pitchV * dt;
+    } else this.pose = Math.max(0, this.pose - dt * 5);
+
+    // ---- Manual (S neu drücken, auf flachem Boden) und Nose Manual (Shift plus W): der Fahrer hält das Rad
+    // auf einem Zielwinkel zur Bodenlinie, solange er die Taste hält und Tempo hat
+    const wRaw = inp.weight || 0;
+    if (grounded) {
+      const ref = this.refSlope(), fresh = (this.wPrev || 0) > -0.3 && wRaw < -0.3;
+      if (!this.manual && sp > 2 && ref > -14 * DEG && this.landT > 0.3 && (inp.brakeF || 0) + (inp.brakeR || 0) < 0.2) {
+        if (fresh || (inp.trick && wRaw < -0.3 && !this.trickPrev)) this.manual = 1;
+        else if (inp.trick && wRaw > 0.3 && !this.trickPrev) { this.manual = -1; this.pitchV -= 1.6; v.addScaledVector(tN, 0.5); }   // Hinterrad lupfen
       }
     }
+    if (this.manual) {
+      const [wf, wr] = this.w, k = this.manual;
+      const hold = k > 0 ? wRaw < -0.3 : inp.trick && wRaw > 0.3;
+      const other = k > 0 ? wf : wr;
+      this.manualOff = other.contact ? this.manualOff + dt : 0;
+      if (!hold || !grounded || sp < 1.5 || this.manualOff > (this.manualT < 0.5 ? 0.6 : 0.25) || (inp.brakeF || 0) > 0.2) { this.manual = 0; this.manualOff = 0; }
+      else {
+        this.manualT += dt;
+        const rel = this.pitch - this.refSlope(), target = (k > 0 ? 20 : -11) * DEG;
+        this.pitchV += (clamp((target - rel) * 6, -2.5, 2.5) - this.pitchV) * Math.min(1, (k > 0 ? 20 : 70) * dt);   // vorn verlagert er den ganzen Körper über den Lenker
+      }
+    } else this.manualT = 0;
+    this.wPrev = wRaw; this.trickPrev = !!inp.trick;
 
-    // ---- Bunny Hop (einfach; Vorspannen kommt mit dem Fahrer in Phase 2)
-    if (inp.hop && grounded && this.hopCool <= 0) {
-      v.addScaledVector(tN, 2.7);
-      this.pitchV += 0.8;
+    // ---- Bunny Hop: Leertaste halten spannt vor (voll nach 0,35 s), Loslassen springt. Kurz nach dem
+    // Abheben (an einer Kante) zählt das Loslassen noch: Absprung von der Kante gibt zusätzliche Höhe.
+    if (inp.hop && (grounded || this.airTime < 0.12)) this.preload = Math.min(1, this.preload + dt / 0.35);
+    else if (!inp.hop && this.hopPrev && this.preload > 0.05 && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
+      const up = grounded ? tN : UP;
+      v.addScaledVector(up, 1.5 + 1.7 * this.preload);
+      this.pitchV += 0.3 + 0.6 * this.preload;
       this.hopCool = 0.4;
-      this.events.push({ type: 'jump' });
+      this.events.push({ type: 'jump', pop: !grounded, preload: this.preload });
+      this.preload = 0;
     }
+    if (!inp.hop) this.preload = Math.max(0, this.preload - dt * 4);
+    this.hopPrev = !!inp.hop;
     this.hopCool = Math.max(0, (this.hopCool || 0) - dt);
 
     // ---- Integration
@@ -417,9 +478,12 @@ export class BikePhysics {
 
     // ---- Luft und Landung
     if (!grounded) {
-      if (this.grounded) { this.airTime = 0; this.airStart.copy(p); }
+      if (this.grounded) { this.airTime = 0; this.airStart.copy(p); this.airSpin = 0; this.airFlip = 0; this.whip = 0; this.poseT = {}; }
       this.airTime += dt;
     } else if (!this.grounded && this.airTime > 0.15) this.land(tN, xs);
+    // Winkel gewickelt halten (Drehungen und Flips zählen airSpin und airFlip)
+    this.pitch = wrap(this.pitch);
+    this.heading = wrap(this.heading);
     this.grounded = grounded;
     this.landT += dt;
     this.hard = Math.max(0, this.hard - dt);
@@ -488,7 +552,7 @@ export class BikePhysics {
     const q = clamp(n.x * FR.x + n.z * FR.z, -0.9, 0.9), c = Math.sqrt(1 - q * q);
     TMP.set(FR.x * q - FH.x * Math.sin(slope) * c, Math.cos(slope) * c, FR.z * q - FH.z * Math.sin(slope) * c);
     const vn = -v.dot(TMP);
-    const dPitch = (this.pitch - slope) / DEG;
+    const dPitch = wrap(this.pitch - slope) / DEG;
     const vh = Math.hypot(v.x, v.z);
     let dYaw = 0;
     if (vh > 1) { dYaw = Math.atan2(v.x, -v.z) - this.heading; dYaw = Math.abs(Math.atan2(Math.sin(dYaw), Math.cos(dYaw))) / DEG; }
@@ -496,8 +560,10 @@ export class BikePhysics {
     const clean = Math.abs(dPitch) <= 35 && dYaw <= 30;
     this.lastLand = { impact: vn, dPitch, dYaw, clean, front: this.w[0].contact && !this.w[1].contact };
     this.landT = 0;
-    this.events.push({ type: 'land', impact: Math.max(0, vn), airTime: this.airTime, dist, clean, dPitch, dYaw });
-    if (dYaw > 50) this.crash('Landung quer zur Fahrtrichtung');
+    this.events.push({ type: 'land', impact: Math.max(0, vn), airTime: this.airTime, dist, clean, dPitch, dYaw,
+      spin: this.airSpin, flip: this.airFlip, whip: this.whip, poses: { ...this.poseT } });
+    if (this.pose > 0.4) this.crash('Pose nicht rechtzeitig gelöst');
+    else if (dYaw > 50) this.crash('Landung quer zur Fahrtrichtung');
     else if (vn > 7.5) this.crash('Landung zu hart');
     else if (dPitch < -50) this.crash('Landung zu steil auf dem Vorderrad');
     else if (dPitch > 60) this.crash('Landung zu flach, nach hinten gekippt');
@@ -570,7 +636,12 @@ export class BikePhysics {
         : 'Über den Lenker: Vorderrad hängen geblieben';
       this.crash(why); return;
     }
-    if (rel > 62 && (wr.contact || this.grounded)) { this.crash('Nach hinten abgekippt'); return; }
+    if (rel > 62 && (wr.contact || this.grounded)) { this.crash(this.manual > 0 ? 'Aus dem Manual nach hinten gekippt' : 'Nach hinten abgekippt'); return; }
+    // Kopfüber oder quer in Bodennähe (mitten im Flip aufgekommen): Fahrer schlägt vor den Rädern auf
+    if (!this.grounded && this.airTime > 0.2 && Math.abs(wrap(this.pitch - this.refSlope())) > 100 * DEG) {
+      const p = this.pos, up = p.y - this.T.ground(p.x, p.z, p.y);
+      if (up < 0.75) { this.crash('Kopfüber aufgeschlagen, Flip nicht fertig gedreht'); return; }
+    }
     // Vorderrad blockiert: in Schräglage oder Kurve sofort weg, geradeaus nach einer Weile
     if (wf.lock && wf.contact && (wf.lockT > 0.45 || (wf.lockT > 0.12 && Math.abs(this.lean) > 10 * DEG))) { this.crash('Vorderrad blockiert'); return; }
     // Vorderrad schmiert in Schräglage weg
@@ -591,7 +662,7 @@ export class BikePhysics {
     // Rahmen legt sich längs auf den Boden (Nicken folgt dem Gefälle)
     const fx = Math.sin(this.heading), fz = -Math.cos(this.heading);
     const slope = Math.atan2(T.ground(p.x + fx * 0.6, p.z + fz * 0.6, p.y) - T.ground(p.x - fx * 0.6, p.z - fz * 0.6, p.y), 1.2);
-    this.pitch += (slope - this.pitch) * Math.min(1, dt * 5);
+    this.pitch += wrap(slope - this.pitch) * Math.min(1, dt * 5);
     this.pitchV = 0;
     this.frame();
     const k = B.H + B.r - 0.01, cx = p.x - FU.x * k, cz = p.z - FU.z * k;
@@ -640,6 +711,9 @@ export class BikePhysics {
     this.crashed = clamp(2.0 + this.speed * 0.045, 2.2, 3.3);
     this.crashWhy = why;
     this.crashPose = 0;
+    // Federung entspannt sich beim Umfallen: Aufstandslinie sofort auf den Boden, nicht darin
+    const B = this.B, p = this.pos, k = B.H + B.r - 0.01, g = this.T.ground(p.x - FU.x * k, p.z - FU.z * k, p.y) + FU.y * k;
+    if (p.y < g) p.y = g;
     this.events.push({ type: 'crash', why });
   }
 }

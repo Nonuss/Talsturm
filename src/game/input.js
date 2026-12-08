@@ -12,6 +12,7 @@ export function readInput(keys) {
     brakeF: Math.max(both[0], keys.has('ArrowRight') ? BRAKE_KEYS.front[0] : 0),
     brakeR: Math.max(both[1], keys.has('ArrowLeft') ? BRAKE_KEYS.rear[1] : 0),
     hop: keys.has('Space'),
+    trick: keys.has('ShiftLeft') || keys.has('ShiftRight'),   // Pose in der Luft, Nose Manual am Boden
   };
 }
 
