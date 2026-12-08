@@ -85,10 +85,10 @@ function row(name, ist, ziel, ok, note = '') { rows.push({ name, ist, ziel, ok, 
 {
   const b = bike(flat, 30 / 3.6);
   const [bf, br] = BRAKE_KEYS.front;
-  const r = run(b, () => ({ ...IDLE(), weight: 1, brakeF: bf, brakeR: br }), 4, (t, bb) => bb.crashed > 0 || bb.speed < 0.05);
+  let lift = 0;   // Verzeihend seit 8.12.: das Hinterrad hebt (Stoppie), der Fahrer fängt sich, kein Überschlag
+  const r = run(b, () => ({ ...IDLE(), weight: 1, brakeF: bf, brakeR: br }), 6, (t, bb) => { lift = Math.min(lift, bb.pitch); return bb.crashed > 0 || bb.speed < 0.3; });
   const c = crashOf(r);
-  const endo = c && /Lenker/.test(c.why);
-  row('Nur Vorderbremse voll, Gewicht vorn, 30 km/h', c ? c.why : 'kein Sturz', 'Überschlag', !!endo, c ? `nach ${c.t.toFixed(2)} s` : '');
+  row('Nur Vorderbremse voll, Gewicht vorn, 30 km/h', c ? c.why : `Stoppie bis ${(-lift * DEG).toFixed(0)}°, steht nach ${r.t.toFixed(1)} s`, 'Hinterrad hebt, kein Sturz', !c && lift * DEG < -5, c ? `nach ${c.t.toFixed(2)} s` : '');
   if (VERBOSE) console.log(r.log.join('\n'));
 }
 

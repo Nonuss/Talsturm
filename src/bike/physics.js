@@ -75,6 +75,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SPIN = 9;     // höchste Drehrate in der Luft um die Hochachse (rad/s)
 const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Grenzen für einen Landesturz in Grad (darunter Wackler statt Sturz)
+const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
+// Abfangen am Boden: ab hier drückt der Fahrer das Rad zurück (Nase unten, Nase oben), in Grad zur Bodenlinie
+const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
 /** Pose aus Shift plus Richtung: W Superman, S No-Hander, A Can-Can, D Nac-Nac */
 export const POSES = { superman: 'Superman', nohander: 'No-Hander', cancan: 'Can-Can', nacnac: 'Nac-Nac' };
 function poseOf(inp) {
@@ -315,7 +319,9 @@ export class BikePhysics {
       tau += rx * fy - ry * fx;
     }
     const grounded = contacts > 0;
-    if (grounded && !this.manual) tau -= this.weight * B.riderTorque;   // im Manual hält der Regler unten das Rad
+    // Nase schon weit unten: der Fahrer drückt nicht weiter nach vorn (er geht instinktiv zurück)
+    const relW = grounded ? wrap(this.pitch - this.refSlope()) : 0;
+    if (grounded && !this.manual) tau -= this.weight * B.riderTorque * (this.weight > 0 ? 1 - smooth(6 * DEG, 16 * DEG, -relW) : 1);   // im Manual hält der Regler unten das Rad
 
     // ---- Längskräfte: Treten, Bremsen, Rollen; Blockieren
     tN.set(0, 0, 0);
@@ -341,11 +347,14 @@ export class BikePhysics {
     this.frontBrakeT = lev[0] > 0.3 ? this.frontBrakeT + dt : 0;
     const sgn = vL >= 0 ? 1 : -1;
     let fxSum = 0;
+    // Hinterrad kommt hoch: der Fahrer lässt die Vorderbremse etwas auf (Stoppie statt Überschlag)
+    const relB = grounded ? wrap(this.pitch - this.refSlope()) : 0;
+    const endo = 1 - 0.7 * smooth(18 * DEG, 30 * DEG, -relB);
     for (let i = 0; i < 2; i++) {
       const W = this.w[i];
       const muI = i === 0 ? mu : mu * B.muRearK;
       const lim = muI * W.N;
-      const brake = lev[i] * B.brakeMax[i] * M * G;
+      const brake = lev[i] * B.brakeMax[i] * M * G * (i === 0 ? endo : 1);
       let Fx = 0;
       if (!W.contact) {
         W.lock = lev[i] > 0.5;   // in der Luft steht das gebremste Rad
@@ -450,6 +459,12 @@ export class BikePhysics {
       }
     } else this.manualT = 0;
     this.wPrev = wRaw; this.trickPrev = !!inp.trick;
+    // Abfangen am Boden: Nase weit unten oder weit oben, dann drückt der Fahrer das Rad zurück, statt zu stürzen
+    if (grounded) {
+      const rel = wrap(this.pitch - this.refSlope()), kc = Math.min(1, 14 * dt);
+      if (rel < -CATCH_NOSE) this.pitchV += (Math.max(this.pitchV, Math.min(4, (-CATCH_NOSE - rel) * 9)) - this.pitchV) * kc;
+      else if (rel > CATCH_TAIL) this.pitchV += (Math.min(this.pitchV, -Math.min(4, (rel - CATCH_TAIL) * 9)) - this.pitchV) * kc;
+    }
 
     // ---- Bunny Hop: Leertaste halten spannt vor (voll nach 0,35 s), Loslassen springt. Kurz nach dem
     // Abheben (an einer Kante) zählt das Loslassen noch: Absprung von der Kante gibt zusätzliche Höhe.
@@ -568,12 +583,18 @@ export class BikePhysics {
     this.landT = 0;
     this.events.push({ type: 'land', impact: Math.max(0, vn), airTime: this.airTime, dist, clean, dPitch, dYaw,
       spin: this.airSpin, flip: this.airFlip, whip: this.whip, poses: { ...this.poseT } });
-    if (this.pose > 0.4) this.crash('Pose nicht rechtzeitig gelöst');
-    else if (dYaw > 50) this.crash('Landung quer zur Fahrtrichtung');
-    else if (vn > 7.5) this.crash('Landung zu hart');
-    else if (dPitch < -50) this.crash('Landung zu steil auf dem Vorderrad');
-    else if (dPitch > 60) this.crash('Landung zu flach, nach hinten gekippt');
-    else if (!clean) { this.hard = 0.4; v.multiplyScalar(0.9); }
+    // Verzeihend (Noah, 8.12.): Sturz nur ganz quer, ganz schief oder mit voller Pose; sonst Wackler und Tempo weg
+    if (this.pose > 0.8) this.crash('Pose nicht rechtzeitig gelöst');
+    // angefangener Flip oder Dreher, der nicht fertig gedreht ist: strengere Grenze (Noah: halber Flip heißt Sturz)
+    else if (Math.abs(this.airFlip) > 60 * DEG && Math.abs(dPitch) > 35) this.crash('Flip nicht fertig gedreht');
+    else if (Math.abs(this.airSpin) > 100 * DEG && dYaw > 45) this.crash('Drehung nicht fertig gedreht');
+    else if (dYaw > LAND_YAW) this.crash('Landung quer zur Fahrtrichtung');
+    else if (dPitch < -LAND_NOSE) this.crash('Landung kopfüber auf dem Vorderrad');
+    else if (dPitch > LAND_TAIL) this.crash('Landung zu flach, nach hinten gekippt');
+    else if (!clean || vn > 4.5) {
+      this.hard = 0.5; v.multiplyScalar(clamp(1 - 0.05 - 0.012 * Math.max(0, vn - 4.5) - (clean ? 0 : 0.05), 0.75, 0.95));
+      this.events.push({ type: 'hardland', why: clean ? 'harte Landung' : 'schiefe Landung' });
+    }
   }
 
   /** Sicherheitsnetz gegen Durchfallen, Geländerand, Wand-Regel, Hindernisse. */
@@ -636,25 +657,23 @@ export class BikePhysics {
     // Für Aufsetzen und Anzeige zählt die Fläche unter dem Rad (wie bisher)
     const tt = TMP.copy(FH).addScaledVector(n, -FH.dot(n)).normalize();
     this.pitchRel = (this.pitch - Math.asin(clamp(tt.y, -1, 1))) / DEG;
-    if (rel < -38 && wf.contact) {   // nur mit Vorderrad am Boden; in der Luft über einem Steilhang ist Nase unten normal
+    if (rel < -LAND_NOSE - 10 && wf.contact) {   // nur mit Vorderrad am Boden; in der Luft über einem Steilhang ist Nase unten normal
       const why = this.frontBrakeT > 0.15 ? 'Über den Lenker: zu stark vorn gebremst'
         : this.landT < 0.6 ? 'Über den Lenker: Landung auf dem Vorderrad'
         : 'Über den Lenker: Vorderrad hängen geblieben';
       this.crash(why); return;
     }
-    if (rel > 62 && (wr.contact || this.grounded)) { this.crash(this.manual > 0 ? 'Aus dem Manual nach hinten gekippt' : 'Nach hinten abgekippt'); return; }
+    if (rel > 88 && (wr.contact || this.grounded)) { this.crash(this.manual > 0 ? 'Aus dem Manual nach hinten gekippt' : 'Nach hinten abgekippt'); return; }
     // Kopfüber oder quer in Bodennähe (mitten im Flip aufgekommen): Fahrer schlägt vor den Rädern auf
     if (!this.grounded && this.airTime > 0.2 && Math.abs(wrap(this.pitch - this.refSlope())) > 100 * DEG) {
       const p = this.pos, up = p.y - this.T.ground(p.x, p.z, p.y);
       if (up < 0.75) { this.crash('Kopfüber aufgeschlagen, Flip nicht fertig gedreht'); return; }
     }
     // Vorderrad blockiert: in Schräglage oder Kurve sofort weg, geradeaus nach einer Weile
-    if (wf.lock && wf.contact && (wf.lockT > 0.45 || (wf.lockT > 0.12 && Math.abs(this.lean) > 10 * DEG))) { this.crash('Vorderrad blockiert'); return; }
-    // Vorderrad schmiert weg: nur deutlich und länger über der Haftung (Lenken allein schiebt nur)
-    this.washT = wf.contact && wf.utilS > 1.3 && Math.abs(this.lean) > 20 * DEG ? this.washT + dt : Math.max(0, this.washT - dt * 2);
-    if (this.washT > 0.4) { this.crash('Vorderrad weggerutscht'); return; }
-    // Durchschlag bei einer harten Landung
-    if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 5.6) { this.crash('Federung durchgeschlagen, Landung zu hart'); return; }
+    // Vorderrad blockiert oder schmiert weg: kein Sturz mehr, der Fahrer richtet sich auf (Rutscher, Tempo weg)
+    this.washT = wf.contact && ((wf.utilS > 1.3 && Math.abs(this.lean) > 20 * DEG) || (wf.lock && wf.lockT > 0.12)) ? this.washT + dt : Math.max(0, this.washT - dt * 2);
+    if (this.washT > 0.3) { this.lean *= 1 - Math.min(1, 6 * dt); this.vel.multiplyScalar(1 - Math.min(1, 0.6 * dt)); }
+    // Durchschlag bei einer harten Landung: Wackler, nie Sturz
     if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 4.2 && this.hard <= 0) { this.hard = 0.4; this.vel.multiplyScalar(0.92); this.events.push({ type: 'hardland' }); }
   }
 
