@@ -19,6 +19,7 @@ import { loadModels } from './render/models.js';
 import { loadGroundTextures } from './render/groundmat.js';
 import { Dust, dustRate } from './render/dust.js';
 import { readInput, attachKeys, SteerRamp } from './game/input.js';
+import { steerAssist } from './game/assist.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
@@ -134,6 +135,7 @@ function input(dt = 1 / 120) {
   inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
   if (auto) auto(inp, phys, line, loop.s);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
+  else steerAssist(inp, phys, line, loop.s);   // Lenkhilfe in engen Kurven bei langsamer Fahrt
   lastInp = inp;
   return inp;
 }

@@ -14,7 +14,7 @@ export const KIND_SPEC = {
   wald:    { grade: [0.14, 0.20], width: [1.2, 1.6], radius: 7,   head: [15, 45], seg: [12, 25] },
   drop:    { grade: [0.15, 0.20], width: [1.5, 2.0], radius: 15,  head: [5, 30],  seg: [35, 55] },
   holz:    { grade: [0.08, 0.12], width: [1.0, 1.4], radius: 15,  head: [5, 25],  seg: [35, 55] },
-  kehren:  { grade: [0.18, 0.24], width: [1.3, 1.8], radius: 4.5, head: [60, 60], seg: [12, 20], berm: true, zigzag: true },
+  kehren:  { grade: [0.13, 0.17], width: [2.0, 2.6], radius: 7,   head: [52, 52], seg: [20, 28], berm: true, zigzag: true },   // weiter und flacher seit 8.12.
   platten: { grade: [0.15, 0.22], width: [2.0, 3.0], radius: 15,  head: [10, 35], seg: [25, 45] },
   alm:     { grade: [0.06, 0.09], width: [3.0, 4.0], radius: 30,  head: [5, 25],  seg: [40, 80] },
 };

@@ -22,7 +22,7 @@ export const GRATHANG = {
       path: [[30, -20], [30, 20], [130, 0], [1e9, -15]] },
     { kind: 'schneise', diff: 'schwarz', name: 'Sprungschneise', len: 460, grade: 0.27, width: 3.0, radius: 28, berm: true, vBank: 12,
       path: [[60, 18], [72, -18], [72, 18], [72, -18], [72, 18], [72, -18], [1e9, 0]] },
-    { kind: 'kehren', diff: 'schwarz', name: 'Steilhang', len: 280, grade: 0.24, width: 1.6, radius: 5, berm: true, vBank: 4, relief: 0.4,
+    { kind: 'kehren', diff: 'schwarz', name: 'Steilhang', len: 280, grade: 0.2, width: 2.0, radius: 7, berm: true, vBank: 4, relief: 0.4,
       path: [[20, 0], [18, 55], [18, -55], [18, 55], [18, -55], [18, 55], [18, -55], [18, 55], [18, -55], [18, 55], [18, -55], [1e9, 0]] },
     { kind: 'forstweg', diff: 'rot', name: 'Forstweg', len: 160, grade: 0.25, width: 2.6, radius: 20, path: [[1e9, 0]] },
     { kind: 'ziel', diff: 'rot', name: 'Zielhang', len: 305, grade: 0.27, width: 3.5, radius: 30, path: [[40, -15], [40, 15], [1e9, 0]] },

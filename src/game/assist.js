@@ -1,0 +1,24 @@
+// Lenkhilfe (Noah, 8.12.: enge Kehren waren zu schwer): langsam in engen Kurven zieht sie die Tastatur-Lenkung
+// zur Trailmitte voraus. Lenkt man gegen die Kurve, gewinnt die eigene Eingabe; schnell oder neben dem Trail wirkt sie nicht.
+const LA0 = 2, LA1 = 0.4, GAIN = 4, DAMP = 0.35;
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Ändert inp.steer; P Physik, line Trail, s Strecke des Fahrers. */
+export function steerAssist(inp, P, line, s) {
+  if (!P.grounded || P.crashed > 0) return inp;
+  const v = P.speed;
+  const n = line.nearest(P.pos.x, P.pos.z);
+  if (Math.abs(n.u) > line.widthAt(n.s) / 2 + 0.6) return inp;   // auf einer Umfahrung oder daneben: keine Hilfe
+  const h0 = line.at(s).heading, h1 = line.at(s + 8).heading;
+  const kap = Math.abs(h1 - h0) / 8;                               // Krümmung voraus (1/m)
+  const k = sm(1 / 30, 1 / 14, kap) * (1 - sm(7, 11, v));
+  if (k <= 0) return inp;
+  const a = line.at(s + LA0 + v * LA1);
+  let e = Math.atan2(a.x - P.pos.x, -(a.z - P.pos.z)) - P.heading;
+  e = Math.atan2(Math.sin(e), Math.cos(e));
+  const need = Math.max(-1, Math.min(1, e * GAIN - P.yawRate * DAMP));
+  const own = inp.steer || 0;
+  if (own * need < 0 && Math.abs(own) > 0.5) return inp;           // bewusst dagegen: eigene Eingabe
+  inp.steer = own + (need - own) * k;
+  return inp;
+}
