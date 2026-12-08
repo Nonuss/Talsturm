@@ -1,0 +1,147 @@
+// Menü-Ebene über dem Spiel: Titel, Pause, Ergebnis, Steuerung. Ganz per Tastatur bedienbar
+// (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js), Fokus immer sichtbar.
+import { formatTime } from '../game/race.js';
+import { formatDelta } from '../game/racehud.js';
+
+const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
+const KEYS = [
+  ['A  D', 'Lenken, in der Luft drehen'],
+  ['W  S', 'Gewicht vor und zurück, in der Luft Flip'],
+  ['S', 'am Boden Manual'],
+  ['Shift plus Richtung', 'Pose in der Luft, Shift plus W Nose Manual'],
+  ['Leertaste', 'halten spannt vor, loslassen springt'],
+  ['Pfeil hoch', 'Treten'],
+  ['Pfeil runter', 'beide Bremsen'],
+  ['Pfeil links  rechts', 'Bremse hinten, Bremse vorn'],
+  ['R', 'neu aufsetzen'],
+  ['C', 'Kamera wechseln'],
+  ['Esc', 'Pause'],
+];
+
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+export class Menu {
+  constructor(parent = document.body) {
+    this.root = h('div', 'menu');
+    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('aria-modal', 'true');
+    this.root.hidden = true;
+    parent.append(this.root);
+    this.view = null; this.prev = null;
+    this.onEndlos = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = null;
+    addEventListener('keydown', (e) => this._key(e));
+  }
+
+  get visible() { return !this.root.hidden; }
+
+  /** view: 'titel' | 'pause' | 'ergebnis' | 'steuerung'; data: { best } für den Titel, Ergebnis aus race.result(). */
+  show(view, data = {}) {
+    if (view === 'steuerung' && this.view !== 'steuerung') this.prev = { view: this.view, data: this.data };
+    this.view = view; this.data = data;
+    const R = this.root;
+    R.replaceChildren();
+    R.dataset.view = view;
+    this[`_${view}`](data);
+    R.hidden = false;
+    document.body.classList.add('menu-open');
+    const first = this.buttons()[0];
+    first?.classList.add('sel');   // Auswahl sichtbar, auch wenn das Fenster gerade keinen Fokus hat
+    first?.focus({ preventScroll: true });
+  }
+
+  hide() {
+    this.root.hidden = true; this.view = null;
+    document.body.classList.remove('menu-open');
+  }
+
+  /** Esc: Steuerung zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
+  back() {
+    if (this.view === 'steuerung') this.show(this.prev?.view || 'titel', this.prev?.data);
+    else if (this.view === 'pause') this.onWeiter?.();
+    else if (this.view === 'ergebnis') this.onMenu?.();
+  }
+
+  buttons() { return [...this.root.querySelectorAll('button')]; }
+
+  _key(e) {
+    if (!this.visible) return;
+    const dir = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
+    if (!dir) return;
+    e.preventDefault();
+    const b = this.buttons(), i = b.indexOf(document.activeElement);
+    b[(i + dir + b.length) % b.length]?.focus();
+  }
+
+  _button(label, sub, act, parent) {
+    const b = h('button', 'm-btn');
+    b.type = 'button';
+    b.append(h('span', 'm-lbl', label));
+    if (sub) b.append(h('small', 'm-sub', sub));
+    b.addEventListener('click', act);
+    b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }));
+    b.addEventListener('focus', () => { for (const o of this.buttons()) o.classList.toggle('sel', o === b); });
+    parent.append(b);
+    return b;
+  }
+
+  _titel({ best }) {
+    const box = h('div', 'm-panel m-titel');
+    const brand = h('div', 'm-brand');
+    brand.append(h('h1', 'm-logo', 'Talsturm'), h('p', 'm-claim', 'Mountainbike bergab'));
+    const nav = h('nav', 'm-list');
+    nav.setAttribute('aria-label', 'Hauptmenü');
+    this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
+    this._button('Rennen', `Grathang · ${best ? `Bestzeit ${formatTime(best)}` : 'noch keine Bestzeit'}`, () => this.onRennen?.(), nav);
+    this._button('Steuerung', '', () => this.show('steuerung'), nav);
+    box.append(brand, nav);
+    this.root.append(box);
+  }
+
+  _pause() {
+    const box = h('div', 'm-panel m-pause');
+    box.append(h('h2', 'm-head', 'Pause'));
+    const nav = h('nav', 'm-list');
+    this._button('Weiter', '', () => this.onWeiter?.(), nav);
+    this._button('Neustart', '', () => this.onNeustart?.(), nav);
+    this._button('Menü', '', () => this.onMenu?.(), nav);
+    box.append(nav);
+    this.root.append(box);
+  }
+
+  _ergebnis(r) {
+    const card = h('div', 'm-card');
+    card.append(h('p', 'm-over', 'Grathang · Ziel'));
+    card.append(h('div', 'm-time', formatTime(r.t)));
+    const info = [];
+    if (r.medal) info.push(MEDAL[r.medal]);
+    if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
+    else if (r.best) info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
+    if (info.length) card.append(h('p', 'm-info', info.join(' · ')));
+    if (r.splits?.length) {
+      const ol = h('ol', 'm-splits');
+      r.splits.forEach((x, i) => {
+        const li = h('li');
+        li.append(h('span', '', `Zwischenzeit ${i + 1}`), h('b', '', formatTime(x.t)));
+        if (x.delta !== null && x.delta !== undefined) li.append(h('em', x.delta < 0 ? 'faster' : 'slower', formatDelta(x.delta)));
+        ol.append(li);
+      });
+      card.append(ol);
+    }
+    const nav = h('nav', 'm-list m-row');
+    this._button('Nochmal', '', () => this.onNeustart?.(), nav);
+    this._button('Menü', '', () => this.onMenu?.(), nav);
+    card.append(nav);
+    this.root.append(card);
+  }
+
+  _steuerung() {
+    const box = h('div', 'm-panel m-keys');
+    box.append(h('h2', 'm-head', 'Steuerung'));
+    const dl = h('dl', 'm-keylist');
+    for (const [k, v] of KEYS) dl.append(h('dt', '', k), h('dd', '', v));
+    const nav = h('nav', 'm-list');
+    this._button('Zurück', '', () => this.back(), nav);
+    box.append(dl, nav);
+    this.root.append(box);
+  }
+}

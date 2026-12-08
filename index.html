@@ -38,12 +38,8 @@
     #hud .race-split { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline;
       padding: 6px 12px; background: #eee9dd; color: #17211b; border-radius: 2px; opacity: 0; transition: opacity .25s; }
     #hud .race-split.on { opacity: 1; }
-    #hud .race-split b, #hud .race-split em, #hud .race-res b { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
+    #hud .race-split b, #hud .race-split em { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
     #hud .race-split .faster { color: #3f7a2e; } #hud .race-split .slower { color: #b8321f; }
-    #hud .race-res { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 6px;
-      padding: 18px 28px; background: #eee9dd; color: #17211b; border-radius: 2px; }
-    #hud .race-res.on { display: flex; }
-    #hud .race-res b { font-size: 44px; }
     @media (prefers-reduced-motion: reduce) { #hud [data-sign], #hud .race-cd, #hud .race-split { transition: none; } }
   </style>
 </head>
@@ -54,7 +50,7 @@
     <div data-trick><div class="now"></div><div class="chain"></div><div class="pts"></div><div class="flash"></div></div>
     <div class="score"><b data-score>0</b><small>Punkte</small></div>
     <div class="num"><div><b data-speed>0</b><small>km/h</small></div><div><span data-dist>0</span><small>m</small></div></div>
-    <div class="keys">A D lenken, in der Luft drehen · W S Gewicht, in der Luft Flip, S am Boden Manual · Shift plus Richtung Pose · Leertaste halten und loslassen Hop · Pfeil hoch treten · Pfeil runter bremsen · R neu aufsetzen · C Kamera · I Messwerte</div>
+    <div class="keys">A D lenken, in der Luft drehen · W S Gewicht, in der Luft Flip, S am Boden Manual · Shift plus Richtung Pose · Leertaste halten und loslassen Hop · Pfeil hoch treten · Pfeil runter bremsen · R neu aufsetzen · C Kamera · I Messwerte · Esc Pause</div>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>

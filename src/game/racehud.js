@@ -1,8 +1,6 @@
-// Anzeige im Rennen: Countdown, Uhr in Monoschrift, Zwischenzeit mit Abstand zur Bestzeit, kurzes Ergebnis.
-// Grün = schneller als die Bestzeit, Rot = langsamer. Das Ergebnisbild mit Knöpfen kommt aus dem Menü (ui/menu.js).
+// Anzeige im Rennen: Countdown, Uhr in Monoschrift, Zwischenzeit mit Abstand zur Bestzeit.
+// Grün = schneller als die Bestzeit, Rot = langsamer. Das Ergebnisbild kommt aus dem Menü (ui/menu.js).
 import { formatTime } from './race.js';
-
-const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 
 /** Abstand als „+1,23“ oder „−0,45“ (Minuszeichen, kein Gedankenstrich). */
 export function formatDelta(d) {
@@ -17,7 +15,6 @@ export class RaceHud {
     this.cd = el('race-cd', this.box);
     this.clock = el('race-clock', this.box);
     this.splitEl = el('race-split', this.box);
-    this.res = el('race-res', this.box);
     this.splitT = 0; this.lastClock = ''; this.lastCd = null;
     root.classList.add('is-race');
   }
@@ -47,15 +44,6 @@ export class RaceHud {
     E.classList.add('on');
     this.splitT = 4;
   }
-  result(r) {
-    this.res.innerHTML = '';
-    const t = document.createElement('b'); t.textContent = formatTime(r.t);
-    const info = document.createElement('span');
-    info.textContent = [r.medal ? MEDAL[r.medal] : '', r.newBest ? 'Neue Bestzeit' : r.best ? `Bestzeit ${formatTime(r.best)}` : ''].filter(Boolean).join(' · ');
-    const hint = document.createElement('small'); hint.textContent = 'Eingabetaste: nochmal';
-    this.res.append(t, info, hint);
-    this.res.classList.add('on');
-  }
-  clear() { this.res.classList.remove('on'); this.splitEl.classList.remove('on'); this.countdown(null); this.time(0); }
+  clear() { this.splitEl.classList.remove('on'); this.countdown(null); this.time(0); }
   update(dt) { if (this.splitT > 0 && (this.splitT -= dt) <= 0) this.splitEl.classList.remove('on'); }
 }

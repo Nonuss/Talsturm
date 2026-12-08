@@ -1,9 +1,17 @@
-// Talsturm neu, Phase A: Graumodell der Trail-Welt mit Fahrradphysik, Verfolgerkamera und Anzeige.
+// Talsturm: Trail-Welt mit Fahrradphysik, Verfolgerkamera, Anzeige, Titelmenü und Rennen „Grathang“.
+// Ohne ?mode Titelmenü mit dem Grathang im Hintergrund; ?mode=rennen und ?mode=endlos überspringen das Menü.
+import '@fontsource/big-shoulders-stencil-display/latin-700';
+import '@fontsource/big-shoulders-stencil-display/latin-800';
+import '@fontsource/instrument-sans/latin-400';
+import '@fontsource/instrument-sans/latin-600';
+import '@fontsource/jetbrains-mono/latin-500';
+import '@fontsource/jetbrains-mono/latin-700';
+import './ui/ui.css';
 import * as THREE from 'three';
 import { Q, setTier } from './quality.js';
 import { TrailLine } from './trail/line.js';
 import { makeTerrain } from './terrain/terrain.js';
-import { BikePhysics } from './bike/physics.js';
+import { BikePhysics, BRAKE_KEYS } from './bike/physics.js';
 import { RiderBike } from './bike/rider.js';
 import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
@@ -20,11 +28,15 @@ import { GRATHANG } from './trail/courses/grathang.js';
 import { Race, offCourse } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
 import { buildRaceProps } from './render/raceprops.js';
+import { Menu } from './ui/menu.js';
+import { autopilot } from './game/autopilot.js';
+import { beep, countdownTone, unlockAudio } from './game/beep.js';
 
 const qs = new URLSearchParams(location.search);
 setTier(qs.get('q') || 'high');
 const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
-const RACE = qs.get('mode') === 'rennen' ? GRATHANG : null;   // ?mode=rennen: feste Strecke mit Zeitnahme
+const MODE = qs.get('mode');   // 'rennen' | 'endlos' | null (Titelmenü)
+const RACE = MODE === 'endlos' ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
@@ -65,35 +77,63 @@ let race = null, rhud = null;
 if (RACE) {
   race = new Race(RACE);
   rhud = new RaceHud();
-  scene.add(buildRaceProps(line, RACE, terrain, Q));
+  // Schrift der Banner erst nach dem Laden der Schablonenschrift zeichnen
+  document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildRaceProps(line, RACE, terrain, Q)));
   loop.onTick = (s, u) => {
     const n = race.splits.length;
     race.tick(STEP, s);
     if (race.splits.length > n) { const x = race.splits[n]; rhud.split(n, x.t, x.delta); }
-    if (race.state === 'done' && !race.shown) { race.shown = true; rhud.result(race.result()); }
+    if (race.state === 'done' && !race.shown) { race.shown = true; menu.show('ergebnis', race.result()); }
     if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
   };
 }
+let lastTone = null;
 function startRace() {
   loop.place(RACE.start);
   tricks.reset();
-  race.start(); race.shown = false;
+  race.start(); race.shown = false; lastTone = null;
   rhud.clear();
 }
 
+// Menü: Rückrufe für Titel, Pause und Ergebnis
 const keys = new Set();
 let auto = null, paused = false, lastInp = null;
+const menu = new Menu();
+const toMenu = () => {
+  if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); location.href = u; return; }
+  race.stop(); rhud.clear(); paused = false;
+  auto = autopilot; loop.place(RACE.start, true); tricks.reset();
+  menu.show('titel', { best: race.best });
+};
+menu.onEndlos = () => { const u = new URL(location.href); u.searchParams.set('mode', 'endlos'); location.href = u; };
+menu.onRennen = () => { menu.hide(); auto = null; paused = false; startRace(); };
+menu.onWeiter = () => { menu.hide(); paused = false; };
+menu.onNeustart = () => {
+  menu.hide(); paused = false;
+  if (race) startRace(); else { loop.place(5); tricks.reset(); }
+};
+menu.onMenu = toMenu;
+addEventListener('keydown', unlockAudio, { once: true });
+addEventListener('pointerdown', unlockAudio, { once: true });
+
 attachKeys(keys, (code) => {
+  if (code === 'Escape') {
+    if (menu.visible) menu.back();
+    else if (!auto) { paused = true; menu.show('pause'); }
+    return;
+  }
+  if (menu.visible) return;   // Tasten bedienen dann nur das Menü
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.s, true); tricks.reset(); }
-  else if (code === 'Enter' && race && race.state === 'done') startRace();
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });
 const steerRamp = new SteerRamp();
+const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
-  const inp = readInput(keys);
+  let inp = readInput(keys);
   inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
-  if (auto) auto(inp, phys, line, loop.s);   // Testhilfe: Bot über window.__game.setAuto
+  if (auto) auto(inp, phys, line, loop.s);   // Menühintergrund oder Testhilfe über window.__game.setAuto
+  else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
   lastInp = inp;
   return inp;
 }
@@ -131,16 +171,23 @@ function frame(dtReal) {
   // Countdown hält die Schleife an, läuft in echter Zeit
   if (race && race.state === 'countdown' && !paused) {
     race.tick(Math.min(dtReal, 0.25), loop.s);
-    rhud.countdown(race.state === 'countdown' ? Math.ceil(race.cd) : 0);
+    const cd = race.state === 'countdown' ? Math.ceil(race.cd) : 0, f = countdownTone(lastTone, cd);
+    if (f) beep(f, cd ? 0.12 : 0.35);
+    lastTone = cd;
+    rhud.countdown(cd);
     if (race.state === 'run') setTimeout(() => race.state === 'run' && rhud.countdown(null), 700);
   }
+  // Menühintergrund: nach dem Ziel wieder oben am Start
+  if (auto === autopilot && loop.s > RACE.finish + 30) loop.place(RACE.start, true);
   const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dtReal, input(dtReal));
   view(Math.min(dtReal, 0.25));
   renderer.render(scene, camera);
   return n;
 }
 
-if (race) startRace(); else loop.place(5);
+if (MODE === 'rennen') startRace();
+else if (race) { auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
+else loop.place(5);
 view(0);
 let last = performance.now();
 renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now; frame(dt); });
@@ -176,5 +223,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, race, startRace,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, race, startRace, menu,
 };

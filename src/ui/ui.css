@@ -1,0 +1,70 @@
+/* Menü-Ebene. Design-System aus KONZEPT.md Abschnitt 4: Nadelwald, Papier, Farnlicht, Radius 2 px, Raster 4 px. */
+:root {
+  --wald: #17211b; --flaeche: #22302a; --papier: #eee9dd; --farn: #c6d64a; --lehm: #b5653a;
+  --gut: #3f7a2e; --schlecht: #b8321f;
+  --titel: "Big Shoulders Stencil Display", Impact, sans-serif;
+  --text: "Instrument Sans", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+body.menu-open #hud { visibility: hidden; }
+
+.menu { position: fixed; inset: 0; z-index: 10; display: flex; color: var(--papier); font: 400 16px/1.4 var(--text); }
+.menu[hidden] { display: none; }
+.menu *, .menu *::before, .menu *::after { box-sizing: border-box; }
+.menu[data-view="titel"] { align-items: flex-end; background: linear-gradient(90deg, rgba(23,33,27,.88) 0, rgba(23,33,27,.55) 34%, rgba(23,33,27,0) 62%); }
+.menu[data-view="pause"], .menu[data-view="steuerung"] { align-items: center; background: rgba(23,33,27,.72); }
+.menu[data-view="ergebnis"] { align-items: center; justify-content: center; background: rgba(23,33,27,.45); }
+
+.m-panel { padding: 0 clamp(20px, 6vw, 88px) clamp(28px, 8vh, 96px); max-width: 560px; }
+.m-pause, .m-keys { padding-bottom: 0; }
+.m-pause { min-width: min(360px, 100vw); }
+
+/* Titel: Schablonenschrift wie gesprühte Trailmarkierung, Farnlicht als Strich darunter */
+.m-logo { margin: 0; font: 800 clamp(72px, 13vw, 184px)/.82 var(--titel); letter-spacing: .01em; text-transform: uppercase; }
+.m-claim { margin: 12px 0 36px; display: flex; align-items: center; gap: 12px; font: 600 14px/1 var(--text); letter-spacing: .16em; text-transform: uppercase; color: var(--papier); opacity: .86; }
+.m-claim::before { content: ""; width: 40px; height: 4px; background: var(--farn); border-radius: 2px; }
+.m-head { margin: 0 0 20px; font: 800 64px/.9 var(--titel); text-transform: uppercase; }
+
+.m-list { display: flex; flex-direction: column; gap: 4px; }
+.m-row { flex-direction: row; gap: 8px; margin-top: 24px; }
+.m-btn { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 48px;
+  padding: 10px 16px 10px 20px; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  overflow: hidden; isolation: isolate; }
+.m-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--farn); transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.2,.7,.2,1); }
+.m-btn::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; background: var(--farn); border-radius: 2px; }
+.m-btn:focus { outline: none; }
+.m-btn.sel { color: var(--wald); }
+.m-btn.sel::before { transform: scaleX(1); }
+.m-btn.sel::after { background: var(--wald); }
+.m-btn:focus-visible { box-shadow: 0 0 0 2px var(--wald), 0 0 0 4px var(--farn); }
+.m-lbl { font: 700 28px/1 var(--titel); letter-spacing: .03em; text-transform: uppercase; }
+.m-sub { font: 500 14px/1.2 var(--text); opacity: .82; }
+.m-btn.sel .m-sub { opacity: 1; }
+
+/* Ergebnis auf Papier wie ein Zeitnahme-Zettel */
+.m-card { min-width: min(420px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 28px 32px; background: var(--papier); color: var(--wald); border-radius: 2px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.m-over { margin: 0; font: 600 13px/1 var(--text); letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.m-time { margin: 8px 0 4px; font: 700 clamp(48px, 9vw, 72px)/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.m-info { margin: 0 0 12px; font: 600 16px/1.3 var(--text); }
+.m-splits { margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid rgba(23,33,27,.2); display: grid; gap: 4px; }
+.m-splits li { display: grid; grid-template-columns: 1fr auto 72px; gap: 12px; align-items: baseline; font-size: 14px; }
+.m-splits b, .m-splits em { font: 500 14px/1.3 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
+.m-splits .faster { color: var(--gut); } .m-splits .slower { color: var(--schlecht); }
+.m-card .m-btn { color: var(--wald); }
+.m-card .m-btn::after { top: 12px; bottom: 12px; }
+.m-card .m-btn:focus-visible { box-shadow: 0 0 0 2px var(--papier), 0 0 0 4px var(--wald); }
+
+/* Steuerung */
+.m-keylist { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 24px; font-size: 15px; }
+.m-keylist dt { font: 600 14px/1.5 var(--mono); color: var(--farn); }
+.m-keylist dd { margin: 0; }
+
+@media (max-width: 520px) {
+  .menu[data-view="titel"] { background: linear-gradient(0deg, rgba(23,33,27,.92) 0, rgba(23,33,27,.6) 55%, rgba(23,33,27,.1) 100%); }
+  .m-panel { padding: 0 20px 28px; }
+  .m-claim { margin-bottom: 24px; }
+  .m-keylist { grid-template-columns: 1fr; gap: 2px; }
+  .m-keylist dd { margin-bottom: 8px; }
+  .m-card { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .m-btn::before { transition: none; } }

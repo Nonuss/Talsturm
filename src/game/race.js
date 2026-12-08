@@ -35,6 +35,12 @@ export class Race {
     this.t = 0; this.cd = COUNTDOWN; this.splits = []; this.newBest = false;
   }
 
+  /** Abbruch (Menü): zurück auf idle, ohne Wertung. */
+  stop() {
+    this.state = 'idle';
+    this.t = 0; this.cd = COUNTDOWN; this.splits = []; this.newBest = false;
+  }
+
   /** Ein Schritt der Spielschleife mit der Strecke s des Fahrers. */
   tick(dt, s) {
     if (this.state === 'countdown') {
