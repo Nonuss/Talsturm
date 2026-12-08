@@ -6,10 +6,10 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe2-fahrer.md`): Enduro-Rad und Fahrer mit Fullface-Helm aus Blender, Haltung über Knochen, Sturz mit Ablösen vom Rad. Dazu Noahs Befunde vom 8.12. behoben: keine Stämme mehr direkt am Trail, Rad sinkt beim Sturz nicht mehr ein. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 3 Tricks (Vorbild Descenders), dann Stufe 4 Trails mit schnelleren Sprüngen. `neu` kommt erst nach Noahs OK nach `main`. |
-| Letzter Prüflauf | 8.12.2026 (Stufe 2): `npm test` 90 von 90; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 271 von 271 Landungen sauber, einzig rot weiter „Aufsetzen im Landefenster“ 270 von 271 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
+| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.), **Stufe 3 Tricks fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`): 360 und mehr, Backflip, Frontflip, Whip, vier Posen, Manual, Nose Manual, Bunny Hop mit Vorspannen, Punkte mit Kombi, dazu große Tables (1,4 bis 1,8 m) in steilen Sprunglinien. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 4 Trails mit schnelleren Sprüngen und besseren Gelegenheiten. `neu` kommt erst nach Noahs OK nach `main`. |
+| Letzter Prüflauf | 8.12.2026 (Stufe 3): `npm test` 101 von 101; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 248 von 248 Landungen sauber, Anlauf 319 von 319, einzig rot weiter der bekannte Befund „Aufsetzen im Landefenster“ 247 von 248 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v5` (8.12.2026) |
+| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v6` (8.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
@@ -78,10 +78,12 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 - Stufe 1 Welt, beobachtet: Felsplatten haben eine harte, helle Kante zum Erdboden; Buchenkronen sind von unten sehr dunkel; einzelne Bildspitzen bis 24 ms beim Nachladen (Nachladen auf zwei Bilder verteilen steht noch aus).
 - Noahs Testfahrt Stufe 1 (Vorschau `/neu/`): Sieht die Welt gut aus, nah und fern?
-- Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 Welt und Stufe 2 Fahrer fertig; offen Stufe 3 echte Trick-Mechanik nach dem Vorbild Descenders, Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails mit schnelleren Sprüngen (Noah, 8.12.: Fahrgefühl mit Tricks besser, Sprünge mit mehr Tempo und besseren Gelegenheiten).
-- Stufe 2, beobachtet: Der Fahrer liegt nach dem Sturz gestreckt (die Puppe hat keine Gelenkgrenzen an Knie und Ellbogen); Pumpen ist nur Darstellung, Tempo durch Pumpen kommt mit Stufe 3; rider.glb ist 0,8 MB (Reifen mit vielen Stollen), bei Bedarf verkleinern; Noahs Testfahrt Stufe 2 offen.
-- Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
+- Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 bis 3 fertig; offen Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails mit schnelleren Sprüngen (Noah, 8.12.: Sprünge mit mehr Tempo und besseren Gelegenheiten). Vorgezogen sind nur die großen Tables in Sprunglinien.
+- Stufe 3, offen: Pumpen (Tempo aus Senken) und Tabletop sind nicht gebaut (Vorschlag für später). Große Tables gibt es nur, wo das Gefälle mit Treten mindestens 8 m/s an der Kante erlaubt (rund 2 je 3 km); auf flacheren Sprunglinien bleiben die normalen Tables mit rund 0,7 s Flug, zu kurz für Flip und 360. Mehr Tempo und mehr Gelegenheiten sind Stufe 4. Handy-Knöpfe für Tricks fehlen noch (Phase G). Noahs Testfahrt Stufe 3 offen: Fühlen sich Drehen, Flip und Manual gut an?
 - Trail-Bot: Prüfung „Aufsetzen im Landefenster“ zählt bei Stufen einen späteren Hüpfer am Knick zum Auslauf mit (Seed 18, 2283 m). Zuordnung im Bot verbessern, wenn Stufen umgebaut werden.
+- Nachladen: Das Auslegen einer Sprunglinie dauert bis rund 250 ms (vor Stufe 3 bis 236 ms), weil jeder Sprung über viele Flugbahnen gesucht wird. Gibt einen Ruckler, wenn ein neuer Abschnitt entsteht (gemessen auf Mittel bis 38 ms im Bild). In Stufe 4 auf mehrere Bilder oder einen Worker verteilen.
+- Stufe 2, beobachtet: Der Fahrer liegt nach dem Sturz gestreckt (die Puppe hat keine Gelenkgrenzen an Knie und Ellbogen); Pumpen ist nur Darstellung (Tempo durch Pumpen noch offen, siehe Stufe 3); rider.glb ist 0,8 MB (Reifen mit vielen Stollen), bei Bedarf verkleinern; Noahs Testfahrt Stufe 2 offen.
+- Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
 - Kleine Befunde der Gesamtprüfung (aufgeschoben): Bot prüft Anlauf nur auf 25 m; nearest() springt innen in engen Kurven; Speicher für Bäume und Zellen ohne Grenze; Holzstege von der Seite befahrbar; Geländestück-Ränder mit verschiedenen x-Rastern; aria-live auf der ganzen Anzeige; doppelte Kommentare in physics.js; rollender Neustart kann in Kehren in Bäume rollen.
 - Kehren sind Richtungswechsel um rund 120 Grad, keine echten Spitzkehren (Hinweis an Noah).
 - Noahs Testfahrt Phase A (Vorschau `/neu/`): Fährt es sich wie ein Trail (kurvig, springt, schwierige Stellen)? Wechseln die Abschnitte spürbar? Ist alles machbar?
@@ -90,7 +92,6 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Phase A: Große Drops haben einen langen, flachen Landehang und einen kürzeren senkrechten Teil (35 bis 60 Prozent der Höhe), damit man nicht ins Flache landet. Ob das als Drop noch genug hermacht, zeigt die Optik in Phase B.
 - Noahs Testfahrt Phase 1: Lenkt es schnell genug? War jeder Sturz verständlich? Will ich nochmal?
 - Beobachten beim Testen: Vorderrad, das beim vollen Ziehen der Vorderbremse anfangs blockiert, bleibt blockiert, bis die Bremse unter 75 Prozent der Haftung fällt (gewollt: ein rutschendes Rad greift erst nach dem Lösen wieder). Fühlt sich das zäh an, Hysterese verkleinern.
-- Bunny Hop ist in Phase 1 nur ein Stoß nach oben; Vorspannen und Fahrer als eigene Masse kommen in Phase 2.
 - Die Radkontakte rechnen ohne Schräglage (Aufstandspunkte unter dem Rahmen); die Darstellung kippt um die Aufstandslinie. Reicht für Phase 1, in Phase 2 prüfen.
 - Gipfelsturm-Pisten haben Kuppen von fast flach auf 40 Grad (bei rund 1.270 m und 2.025 m in Super-G und Abfahrt): mit mehr als rund 30 km/h fliegt man über den Steilhang und schlägt durch. Lesbar, aber für Räder später entschärfen (Phase 3, eigene Strecken).
 - Unerreichbare Heli-Reste: `src/physics.js` (Ski) prüft noch `cfg.heli`, `src/piste.js` hat Heli-Stilzonen, `src/snow.js` HELISUN-Abschnitte. Laufen nie, beim Umbau in Phase 3 und 4 entfernen.
@@ -106,6 +107,26 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-08: Stufe 3 Tricks
+
+- Auftrag Noah: „Passt, mach jetzt die nächste Stufe (3)“, dazu vom 8.12.: Fahrgefühl mit Tricks besser, Sprünge mit mehr Tempo. Vorbild für die Steuerung ist Descenders, nur das Prinzip. Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`.
+- Physik (`src/bike/physics.js`): In der Luft drehen A und D das Rad um die Hochachse (bis 9 rad/s, steigt in den ersten 0,2 s an, kurz antippen gibt einen Whip), W und S flippen (bis 9 rad/s, ohne Eingabe richtet es sich zur Landung aus und dreht einen fast fertigen Flip zu Ende). Winkel werden gewickelt, gelandet wird modulo 360 Grad; wer kopfüber in Bodennähe kommt, stürzt. Shift plus Richtung hält eine Pose (W Superman, S No-Hander, A Can-Can, D Nac-Nac), wer sie bei der Landung noch hält, stürzt. Manual mit S am Boden (neu drücken), Nose Manual mit Shift plus W, beide als Regler auf einen Zielwinkel; Vorderbremse oder Loslassen beendet sie. Bunny Hop: Leertaste halten spannt vor, Loslassen springt, an der Kante gibt es mehr Höhe.
+- Wertung (`src/game/tricks.js`, in Node getestet): 360 und mehr, Backflip, Frontflip, mehrfach mit Aufschlag, Whip, Posen nach Haltezeit, Manual nach Dauer. Tricks bilden eine Kombi mit Faktor bis 5, die 1,6 s nach der letzten Landung gutgeschrieben wird. Wacklig gelandet zählt halb, ein Sturz löscht die Kombi.
+- Fahrer (`src/bike/pose.js`, `rider.js`): vier Posen über die IK-Ziele für Hände und Füße, Vorspannen beim Hop aus der Physik, Lenker in der Luft gerade. Kamera folgt in der Luft der Flugrichtung, nicht dem Rahmen. Anzeige: laufender Trick, Kombi mit Faktor, Meldungen und Gesamtpunkte.
+- Große Tables (`src/trail/features.js`): In Sprunglinien mit genug Gefälle 1,4 bis 1,8 m hoch, steilere Kante (34 bis 39 Grad), bis 10 m lange Landung, ausgelegt auf das Tempo, das man mit Treten erreicht (mindestens 8 m/s an der Kante, rund 1 s Flug), mit 25 m Anlauf nach dem vorigen Hindernis. Dort gehen 360, Backflip, Frontflip und Posen; ohne Trick weicher Aufprall (rund 4 m/s). Erster Versuch mit 11 m/s an der Kante ließ sich fast nie auslegen und war mit Treten nicht erreichbar, deshalb verworfen. Der harte Bot holt in der Sprunglinie vor großen Tables schon 90 m vorher Schwung.
+- Prüfung: `npm test` 101 von 101 (neu `tests/tricks.test.mjs` mit 10 Tests, `tests/pose.test.mjs` prüft alle Posen); `bike_metrics` 14 von 14; Bot siehe Stand; Bau ohne Fehler. Physik mit Wertung 0,08 ms je Bild.
+- Bildzeit je Bild (600 Bilder mit Bot, Seed 7, CPU plus Warten auf die Grafikkarte):
+
+| Stufe | Mittel | 95 % | längstes |
+|---|---|---|---|
+| Ultra | 9,6 ms | 10,7 ms | 14,6 ms |
+| Hoch | 7,6 ms | 10,8 ms | 19,6 ms |
+| Mittel | 6,4 ms | 13,3 ms | 37,8 ms |
+| Niedrig | 3,4 ms | 9,0 ms | 12,6 ms |
+| Sparsam | 2,0 ms | 5,2 ms | 7,3 ms |
+
+- Standbilder `docs/img/stufe3-*.jpg` (360, Backflip, Superman, No-Hander, Can-Can, Nac-Nac). Cache `talsturm-v6`.
 
 ### 2026-12-08: Stufe 2 Fahrer und Rad, Befunde aus Noahs Testfahrt
 

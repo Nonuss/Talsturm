@@ -159,15 +159,19 @@ function flight(prof, v, slope0, g, y0) {
 export function designJump(type, sLip, g, rnd, diff, big = false) {
   const vE = vEq(g);
   let h = type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
+  if (big) h = 1.4 + rnd() * 0.4;   // große Table: höher, damit die Landung lang genug für die Tempospanne wird
   // Sprunglinie (Stufe 3): steilere Kante und mehr Tempo, rund eine Sekunde Luft für Flips und Drehungen
-  const phi = (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vBig = big ? 10.5 + rnd() * 1.2 : 0;
+  // Tempo, das man mit Treten auf diesem Gefälle sicher erreicht (gemessen: 7,5 m/s bei 4 %, 9,7 m/s bei 12 %), mit Rand
+  const phi = (big ? 34 + rnd() * 5 : 24 + rnd() * 6) * DEG, vPed = 0.93 * Math.min(10.5, 6.6 + 26 * Math.max(0, g));
   for (; h >= 0.4; h -= 0.1) {
     const Lr = clamp((h * 1.7) / Math.tan(phi), 2.5, 5);
     const pw = Math.max(1.2, (Math.tan(phi) * Lr) / h);
-    const v = Math.max(vBig, Math.sqrt(Math.max(9, vE * vE - 2 * G * Math.max(0, h - g * Lr))));
+    const climb = 2 * G * Math.max(0, h - g * Lr);
+    const v = Math.sqrt(Math.max(9, (big ? Math.max(vE, vPed) ** 2 : vE * vE) - climb));
+    if (big && v < 8) return designJump(type, sLip, g, rnd, diff);   // zu flach für viel Luft: normale Table
     const hl = type === 'stepdown' ? Math.max(0.4, h - 0.3 - rnd() * 0.2) : h;
     // Stepdown: tiefere Landung, deshalb flacher (0,35), damit sie lang genug für langsame und schnelle Bahn wird
-    const D = type === 'stepdown' ? 0.35 : 0.5, Lk = 1, Lt = Math.min(4.5, (2.2 * hl) / D);
+    const D = type === 'stepdown' ? 0.35 : 0.5, Lk = 1, Lt = Math.min(big ? 10 : 4.5, (2.2 * hl) / D);
     const fl = faceLength({ Lk, hk: hl, D, Lt });
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
@@ -185,7 +189,7 @@ export function designJump(type, sLip, g, rnd, diff, big = false) {
     const p = { h, Lr, pw, T: best.T, hl, D, Lk, Lt };
     return {
       type, s0: sLip - Lr - 0.5, s1: sLip + best.T + fl + 0.5, sLip,
-      sLand0: sLip + best.T - (type === 'table' ? 1 : 0), sLand1: sLip + best.T + fl + 1, vDesign: v, height: h, p,
+      sLand0: sLip + best.T - (type === 'table' ? 1 : 0), sLand1: sLip + best.T + fl + 1, vDesign: v, height: h, p, big,
     };
   }
   return null;
@@ -273,6 +277,8 @@ export function placeFeatures(line, zone) {
     // Sprünge und Drops brauchen Anlauf im eigenen Abschnitt (der vorige kann langsamer sein, etwa Kehren)
     if (f.sLip !== undefined && f.sLip < zone.s0 + 45) { cur += 3; continue; }
     if (f.s1 > zone.s1 - 15) break;
+    // hohe Tables (ab 1,2 m) brauchen 25 m Anlauf nach dem vorigen Hindernis, sonst kommt man nicht auf Tempo
+    if (type === 'table' && f.height >= 1.2 && out.length && f.s0 - out[out.length - 1].s1 < 25) { cur += 3; continue; }
     const lim = STRAIGHT[type];
     if (lim) {
       let ok = true;

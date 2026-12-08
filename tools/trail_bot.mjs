@@ -64,12 +64,14 @@ function ride(seed, style) {
     e = Math.atan2(Math.sin(e), Math.cos(e));
     inp.steer = Math.max(-1, Math.min(1, e * GAIN - P.yawRate * DAMP));
     // Tempo
-    const lip = nextLip(line, s, 40);
+    // große Tables brauchen wie in echt einen langen Antritt: in der Sprunglinie schon 90 m vorher Schwung holen
+    let lip = nextLip(line, s, 40);
+    if (!lip && zone.kind === 'sprung') { const far = nextLip(line, s, 90); if (far?.big) lip = far; }
     let vT = CRUISE[zone.kind], free = false;
     if (style === 'hart' && lip && JUMPS.has(lip.type)) {
       // Anlauftempo: so schnell, dass nach dem Hochrollen der Rampe vDesign an der Kante bleibt (wie designJump rechnet)
       const vApp = lip.vDesign ? approachSpeed(line, lip) : vEq(line.gradeAt(s));
-      if (lip.sLip - s >= 25) vT = vApp;
+      if (lip.sLip - s >= (lip.big ? 10 : 25)) vT = vApp;
       else if (fresh.has(lip)) vT = vApp;   // nach Neustart im Fenster: darf antreten
       else free = true;
     } else if (lip && lip.vDesign && !(style === 'vorsichtig' && lip.bypass)) vT = Math.min(vT, lip.vDesign);
