@@ -6,11 +6,11 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.), **Stufe 3 Tricks fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`): 360 und mehr, Backflip, Frontflip, Whip, vier Posen, Manual, Nose Manual, Bunny Hop mit Vorspannen, Punkte mit Kombi, dazu große Tables (1,4 bis 1,8 m) in steilen Sprunglinien. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Seit 8.12. neuer Auftrag: Fahrgefühl wie Descenders (nur das Prinzip, eigener Look). Reihenfolge: 1. Physik und Lenkung (**fertig** 8.12., Entwurf `docs/superpowers/specs/2026-12-08-talsturm-handling-design.md`), 2. Menü mit Endlos und Rennen plus ein realistisches Rennen, 3. Sprunglinien ausbauen (Serien aus vier bis sechs großen Sprüngen, Anlieger dazwischen), 4. realistischer Fahrer und Rad. `neu` kommt erst nach Noahs OK nach `main`. |
-| Letzter Prüflauf | 8.12.2026 (Lenkung): `npm test` 108 von 108; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs` alle Prüfungen grün: vorsichtig und hart 0 Stürze, hart 246 von 246 Landungen sauber und im Landefenster, Anlauf 317 von 317; `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
+| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.), **Stufe 3 Tricks fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`): 360 und mehr, Backflip, Frontflip, Whip, vier Posen, Manual, Nose Manual, Bunny Hop mit Vorspannen, Punkte mit Kombi, dazu große Tables (1,4 bis 1,8 m) in steilen Sprunglinien. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Seit 8.12. neuer Auftrag: Fahrgefühl wie Descenders (nur das Prinzip, eigener Look). Reihenfolge: 1. Physik und Lenkung (**fertig** 8.12., Entwurf `docs/superpowers/specs/2026-12-08-talsturm-handling-design.md`), 2. Menü mit Endlos und Rennen plus das Rennen „Grathang“ (**fertig** 8.12., Entwurf `docs/superpowers/specs/2026-12-08-talsturm-rennen-design.md`), 3. Sprunglinien ausbauen (Serien aus vier bis sechs großen Sprüngen, Anlieger dazwischen), 4. realistischer Fahrer und Rad. `neu` kommt erst nach Noahs OK nach `main`. |
+| Letzter Prüflauf | 8.12.2026 (Menü und Rennen): `npm test` 137 von 137; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs` alle Prüfungen grün (vorsichtig und hart 0 Stürze, hart 246 von 246 Landungen sauber und im Landefenster, Anlauf 317 von 317, unverändert); `COURSE=grathang node tools/trail_bot.mjs` alle Prüfungen grün (0 Stürze, 11 von 11 Landungen sauber, Zielzeit hart 4:20,26, vorsichtig 4:31,21); `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v7` (8.12.2026) |
-| Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
+| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v8` (8.12.2026) |
+| Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` Titelmenü mit Endlos und Rennen, `?mode=endlos` und `?mode=rennen` überspringen das Menü; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
 | Vorlage | `ski-vorlage.nosync/` = Gipfelsturm v60 (Commit 279b96f), nur lesen, nie ändern, nichts ins Ski-Repository pushen |
@@ -81,7 +81,8 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 bis 3 fertig; offen Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails mit schnelleren Sprüngen (Noah, 8.12.: Sprünge mit mehr Tempo und besseren Gelegenheiten). Vorgezogen sind nur die großen Tables in Sprunglinien.
 - Stufe 3, offen: Pumpen (Tempo aus Senken) und Tabletop sind nicht gebaut (Vorschlag für später). Große Tables gibt es nur, wo das Gefälle mit Treten mindestens 8 m/s an der Kante erlaubt (rund 2 je 3 km); auf flacheren Sprunglinien bleiben die normalen Tables mit rund 0,7 s Flug, zu kurz für Flip und 360. Mehr Tempo und mehr Gelegenheiten sind Stufe 4. Handy-Knöpfe für Tricks fehlen noch (Phase G). Noahs Testfahrt Stufe 3 offen: Fühlen sich Drehen, Flip und Manual gut an?
 - Noahs Testfahrt neue Lenkung: Fällt das Rad noch beim Lenken um? Passt die Schräglage zum Tempo? Fühlt sich das Antippen der Tasten weich genug an?
-- Nächste Schritte nach Noahs Reihenfolge: Menü mit Endlos und Rennen plus ein realistisches Rennen, dann Sprunglinien, dann Fahrer und Rad (für ein KI-Modell vorher Noah mit Preis fragen). Jeder Schritt bekommt einen kurzen Entwurf und Noahs OK.
+- Nächste Schritte nach Noahs Reihenfolge: Sprunglinien (Schritt 3), dann Fahrer und Rad (Schritt 4, für ein KI-Modell vorher Noah mit Preis fragen). Jeder Schritt bekommt einen kurzen Entwurf und Noahs OK.
+- Rennen „Grathang“, offen: Noahs Testfahrt (Sind die Sprünge cool genug? Sind die Medaillen erreichbar?). Luftzeiten liegen unter den Zielen des Entwurfs, weil saubere Landung Vorrang hatte: Sprungschneise rund 1,2 bis 1,3 s bei rund 35 km/h (Ziel 45 bis 50), Zielsprung 1,26 s (Ziel rund 2 s), Road Gap 6,3 m (Ziel 12 m); Bot-Zeit 4:20 statt 2,5 bis 3 Minuten. Mehr Tempo und Weite gehen über Schritt 3. Die Zielarena ist ein flaches, dunkles Wiesenstück; der Start auf dem Grat wirkt eher wie eine Alm als wie ein Grat über der Baumgrenze. Auf Ultra kostet die Rennausstattung etwas Bildzeit (95 % unter 20 ms, im Endlos unter 11 ms).
 - Standbild Lenkung: eine Baumkrone direkt vor der Kamera erscheint als schwarze Fläche (Kamera stößt noch nicht an Bäume, siehe unten).
 - Nachladen: Das Auslegen einer Sprunglinie dauert bis rund 250 ms (vor Stufe 3 bis 236 ms), weil jeder Sprung über viele Flugbahnen gesucht wird. Gibt einen Ruckler, wenn ein neuer Abschnitt entsteht (gemessen auf Mittel bis 38 ms im Bild). In Stufe 4 auf mehrere Bilder oder einen Worker verteilen.
 - Stufe 2, beobachtet: Der Fahrer liegt nach dem Sturz gestreckt (die Puppe hat keine Gelenkgrenzen an Knie und Ellbogen); Pumpen ist nur Darstellung (Tempo durch Pumpen noch offen, siehe Stufe 3); rider.glb ist 0,8 MB (Reifen mit vielen Stollen), bei Bedarf verkleinern; Noahs Testfahrt Stufe 2 offen.
@@ -109,6 +110,27 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-08: Menü und Rennen „Grathang“ (Descenders-Fahrgefühl, Schritt 2)
+
+- Auftrag Noah: Menü mit Endlos und Rennen, dazu ein Rennen, das „ganz besonders“ ist, weil die Endlos-Strecken langweilig wirken; in Erinnerung bleiben sollen „richtig coole Jumps, mit guten Tricks“. Gewertet wird nur die Zeit. Entwurf `docs/superpowers/specs/2026-12-08-talsturm-rennen-design.md`, Plan `docs/superpowers/plans/2026-12-08-talsturm-rennen.md`.
+- Strecke (`src/trail/course.js`, `src/trail/courses/grathang.js`): von Hand geplante, immer gleiche Strecke von rund 1,9 km: Gratweg, zwei Stepdowns, Felskante mit Umfahrung, Sprungschneise mit sechs großen Tables im Takt (jeder mit Umfahrung), Road Gap über einen Forstweg, Zielsprung als großer Stepdown. Sprünge über das gemessene Tempo an der Kante ausgelegt (Option `kv`, Endlos-Strecken bitgleich, Test mit Vergleichsdaten).
+- Physik (`src/bike/physics.js`): Beim Abfahren über eine Kante mit Lücke (Double, Stepdown) misst die Bezugsneigung nicht mehr in die Lücke hinein; vorher kippte der Bot dort „nach hinten ab“.
+- Rennen (`src/game/race.js`): Countdown 3 s, Uhr in den festen Schritten der Schleife, drei Zwischenzeiten mit Abstand zur Bestfahrt (grün schneller, rot langsamer), Ziel erst nach allen Zwischenzeiten, Bestzeit unter `talsturm_rennen_grathang`, kaputter Speicher wird übergangen. Wer 3 m hinter das Absperrband gerät, wird zurückgesetzt, die Uhr läuft weiter. Medaillen aus der harten Bot-Zeit 4:20,26: Gold 4:28,07, Silber 4:46,29, Bronze 5:12,31.
+- Ausstattung (`src/render/raceprops.js`): Absperrband an Pflöcken alle 4 m beidseits, Starttor mit Zeitnehmerhütte, Bögen an den Zwischenzeiten, Zielbogen in Farnlicht, Fahnen, Fangnetz in der Zielarena, Prallschutz an Stämmen nahe am Trail, Kiesweg unter dem Road Gap.
+- Menü (`src/ui/menu.js`, `src/ui/ui.css`): Titel „Talsturm“ in Big Shoulders Stencil Display, dahinter fährt der Autopilot (`src/game/autopilot.js`) den Grathang; Endlos, Rennen mit Bestzeit, Steuerung. Esc öffnet die Pause (Weiter, Neustart, Menü), nach dem Ziel ein Ergebnis auf Papier mit Zeit, Bestzeit, Abstand und Zwischenzeiten. Alles mit Pfeilen oder W S und Eingabetaste bedienbar, Auswahl immer sichtbar. Schriften Instrument Sans und JetBrains Mono, alle selbst gehostet (OFL). Countdown-Töne 660 Hz und 990 Hz erst nach einer Eingabe.
+- Prüfung: siehe Stand; neu `tests/course.test.mjs`, `coursejumps.test.mjs`, `race.test.mjs`, `raceprops.test.mjs`, `menu.test.mjs`. Menü, Pause, Ergebnis und Steuerung bei 1440, 1024 und 390 Pixel Breite angesehen. Backflip über einem Schneise-Table landet sauber.
+- Bildzeit je Bild (600 Bilder mit Autopilot, Fenster 1024 mal 768 Pixel, CPU plus Warten auf die Grafikkarte):
+
+| Stufe | Rennen Mittel | Rennen 95 % | Rennen längstes | Endlos Mittel | Endlos 95 % | Endlos längstes |
+|---|---|---|---|---|---|---|
+| Ultra | 10,6 ms | 19,7 ms | 23,3 ms | 9,4 ms | 10,1 ms | 16,1 ms |
+| Hoch | 7,7 ms | 8,4 ms | 18,9 ms | 7,4 ms | 7,9 ms | 8,7 ms |
+| Mittel | 6,2 ms | 6,7 ms | 16,8 ms | 6,2 ms | 8,5 ms | 23,0 ms |
+| Niedrig | 2,6 ms | 3,8 ms | 10,8 ms | 2,3 ms | 3,1 ms | 7,8 ms |
+| Sparsam | 2,1 ms | 3,6 ms | 8,1 ms | 1,9 ms | 2,9 ms | 3,9 ms |
+
+- Standbilder `docs/img/rennen-*.jpg` (Menü, Start, Sprungschneise mit Backflip, Road Gap, Zielsprung, Ziel, Ergebnis). Cache `talsturm-v8`.
 
 ### 2026-12-08: Physik und Lenkung (Descenders-Fahrgefühl, Schritt 1)
 
