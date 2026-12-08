@@ -10,7 +10,7 @@ import { GreyWorld } from './render/scene.js';
 import { loadModels } from './render/models.js';
 import { loadGroundTextures } from './render/groundmat.js';
 import { Dust, dustRate } from './render/dust.js';
-import { readInput, attachKeys } from './game/input.js';
+import { readInput, attachKeys, SteerRamp } from './game/input.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
@@ -61,8 +61,10 @@ attachKeys(keys, (code) => {
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
 });
-function input() {
+const steerRamp = new SteerRamp();
+function input(dt = 1 / 120) {
   const inp = readInput(keys);
+  inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
   if (auto) auto(inp, phys, line, loop.s);   // Testhilfe: Bot über window.__game.setAuto
   lastInp = inp;
   return inp;
@@ -97,7 +99,7 @@ function view(dt) {
 
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
-  const n = paused ? 0 : loop.frame(dtReal, input());
+  const n = paused ? 0 : loop.frame(dtReal, input(dtReal));
   view(Math.min(dtReal, 0.25));
   renderer.render(scene, camera);
   return n;

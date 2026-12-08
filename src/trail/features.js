@@ -214,6 +214,26 @@ function designDrop(type, sLip, g, h) {
 
 // ---------------------------------------------------------------- Setzen je Abschnitt
 const STRAIGHT = { table: 1 / 40, double: 1 / 40, stepdown: 1 / 40, drop: 1 / 30, step: 1 / 15, deck: 1 / 25 };
+const A_CORNER = 6.5;   // Querbeschleunigung, die ein Fahrer in Kurven sicher nutzt (m/s², knapp unter der Haftung auf Erde)
+
+/** Reicht der Anlauf nach der letzten engen Kurve, um ohne Treten aufs Auslegungstempo zu kommen (mit 15 % Rand)? */
+function runInOk(line, f) {
+  if (!f.vDesign) return true;
+  const vNeed = 0.85 * approachSpeed(line, f), A = BIKE.cda / BIKE.mass;
+  for (let s = Math.floor(f.sLip - 40); s < f.s0; s++) {
+    const k = Math.abs(line.K[s] || 0);
+    if (k < 1e-4) continue;
+    let v = Math.sqrt(A_CORNER / k);
+    if (v >= vNeed) continue;
+    for (let x = s; x < f.s0 && v < vNeed; x++) {   // ausrollen bis zum Rampenfuß, Verluste wie vEq
+      const th = Math.atan((line.at(x).y - line.at(x + 1).y));
+      const a = G * (Math.sin(th) - BIKE.crr * Math.cos(th)) - A * v * v - BIKE.trailLoss * v;
+      v = Math.sqrt(Math.max(1, v * v + 2 * a));
+    }
+    if (v < vNeed) return false;
+  }
+  return true;
+}
 
 function pickType(kind, diff, rnd) {
   const r = rnd();
@@ -285,6 +305,8 @@ export function placeFeatures(line, zone) {
       for (let s = Math.floor(f.s0 - 8); s <= f.s1 + 2 && ok; s++) if (Math.abs(line.K[s]) > lim) ok = false;
       if (!ok) { cur += 3; continue; }
     }
+    // nach einer engen Kurve muss der Anlauf fürs Auslegungstempo reichen
+    if (!runInOk(line, f)) { cur += 3; continue; }
     const w = line.widthAt(f.sLip ?? f.s0);
     const hard = (type === 'drop' && f.height > 0.5) || type === 'double' || type === 'stepdown'
       || (type === 'step' && f.height > 0.3) || (type === 'deck' && f.height > 1.0);

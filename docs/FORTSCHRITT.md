@@ -6,10 +6,10 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.), **Stufe 3 Tricks fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`): 360 und mehr, Backflip, Frontflip, Whip, vier Posen, Manual, Nose Manual, Bunny Hop mit Vorspannen, Punkte mit Kombi, dazu große Tables (1,4 bis 1,8 m) in steilen Sprunglinien. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 4 Trails mit schnelleren Sprüngen und besseren Gelegenheiten. `neu` kommt erst nach Noahs OK nach `main`. |
-| Letzter Prüflauf | 8.12.2026 (Stufe 3): `npm test` 101 von 101; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 248 von 248 Landungen sauber, Anlauf 319 von 319, einzig rot weiter der bekannte Befund „Aufsetzen im Landefenster“ 247 von 248 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
+| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.), **Stufe 3 Tricks fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe3-tricks.md`): 360 und mehr, Backflip, Frontflip, Whip, vier Posen, Manual, Nose Manual, Bunny Hop mit Vorspannen, Punkte mit Kombi, dazu große Tables (1,4 bis 1,8 m) in steilen Sprunglinien. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Seit 8.12. neuer Auftrag: Fahrgefühl wie Descenders (nur das Prinzip, eigener Look). Reihenfolge: 1. Physik und Lenkung (**fertig** 8.12., Entwurf `docs/superpowers/specs/2026-12-08-talsturm-handling-design.md`), 2. Menü mit Endlos und Rennen plus ein realistisches Rennen, 3. Sprunglinien ausbauen (Serien aus vier bis sechs großen Sprüngen, Anlieger dazwischen), 4. realistischer Fahrer und Rad. `neu` kommt erst nach Noahs OK nach `main`. |
+| Letzter Prüflauf | 8.12.2026 (Lenkung): `npm test` 108 von 108; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs` alle Prüfungen grün: vorsichtig und hart 0 Stürze, hart 246 von 246 Landungen sauber und im Landefenster, Anlauf 317 von 317; `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v6` (8.12.2026) |
+| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v7` (8.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
@@ -80,7 +80,9 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Noahs Testfahrt Stufe 1 (Vorschau `/neu/`): Sieht die Welt gut aus, nah und fern?
 - Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 bis 3 fertig; offen Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails mit schnelleren Sprüngen (Noah, 8.12.: Sprünge mit mehr Tempo und besseren Gelegenheiten). Vorgezogen sind nur die großen Tables in Sprunglinien.
 - Stufe 3, offen: Pumpen (Tempo aus Senken) und Tabletop sind nicht gebaut (Vorschlag für später). Große Tables gibt es nur, wo das Gefälle mit Treten mindestens 8 m/s an der Kante erlaubt (rund 2 je 3 km); auf flacheren Sprunglinien bleiben die normalen Tables mit rund 0,7 s Flug, zu kurz für Flip und 360. Mehr Tempo und mehr Gelegenheiten sind Stufe 4. Handy-Knöpfe für Tricks fehlen noch (Phase G). Noahs Testfahrt Stufe 3 offen: Fühlen sich Drehen, Flip und Manual gut an?
-- Trail-Bot: Prüfung „Aufsetzen im Landefenster“ zählt bei Stufen einen späteren Hüpfer am Knick zum Auslauf mit (Seed 18, 2283 m). Zuordnung im Bot verbessern, wenn Stufen umgebaut werden.
+- Noahs Testfahrt neue Lenkung: Fällt das Rad noch beim Lenken um? Passt die Schräglage zum Tempo? Fühlt sich das Antippen der Tasten weich genug an?
+- Nächste Schritte nach Noahs Reihenfolge: Menü mit Endlos und Rennen plus ein realistisches Rennen, dann Sprunglinien, dann Fahrer und Rad (für ein KI-Modell vorher Noah mit Preis fragen). Jeder Schritt bekommt einen kurzen Entwurf und Noahs OK.
+- Standbild Lenkung: eine Baumkrone direkt vor der Kamera erscheint als schwarze Fläche (Kamera stößt noch nicht an Bäume, siehe unten).
 - Nachladen: Das Auslegen einer Sprunglinie dauert bis rund 250 ms (vor Stufe 3 bis 236 ms), weil jeder Sprung über viele Flugbahnen gesucht wird. Gibt einen Ruckler, wenn ein neuer Abschnitt entsteht (gemessen auf Mittel bis 38 ms im Bild). In Stufe 4 auf mehrere Bilder oder einen Worker verteilen.
 - Stufe 2, beobachtet: Der Fahrer liegt nach dem Sturz gestreckt (die Puppe hat keine Gelenkgrenzen an Knie und Ellbogen); Pumpen ist nur Darstellung (Tempo durch Pumpen noch offen, siehe Stufe 3); rider.glb ist 0,8 MB (Reifen mit vielen Stollen), bei Bedarf verkleinern; Noahs Testfahrt Stufe 2 offen.
 - Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
@@ -107,6 +109,26 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-08: Physik und Lenkung (Descenders-Fahrgefühl, Schritt 1)
+
+- Auftrag Noah: „Das Fahrrad fällt um, einfach weil man lenkt, und das Handling, besonders dass es immer, unabhängig der Situation, so eine extreme Steilkurve macht, ist nicht gut.“ Dazu: komplett ins Descenders-Gefühl, nichts darf schlechter werden. Entwurf `docs/superpowers/specs/2026-12-08-talsturm-handling-design.md`.
+- Ursache: Die Eingabe setzte immer die volle Schräglage von 42 Grad, egal wie schnell. Langsam ergab das eine viel zu enge Kurve, auf losem Boden überstieg sie die Haftung und das Vorderrad rutschte weg.
+- Neu (`src/bike/physics.js`): Die Eingabe gibt eine Kurve vor, gedeckelt durch den kleinsten Radius (3,5 m) und die Haftung des Bodens (55 Prozent bei 4 m/s bis 78 Prozent ab 10 m/s). Die Schräglage folgt daraus: bei 4 m/s rund 20 Grad, bei 8 m/s rund 32 Grad, bei 14 m/s unter 40 Grad, auf Wurzeln und losem Boden flacher. Weggerutscht wird erst deutlich und länger über der Haftung, Lenken allein wirft auf keinem Boden mehr ab.
+- Tastatur (`src/game/input.js`, `SteerRamp`): Am Boden lenkt A und D weich an (voll nach rund 0,25 s), Loslassen und Gegenlenken gehen schneller. In der Luft bleibt es direkt, die Tricks sind unverändert. Bot und Joystick sind nicht betroffen.
+- Strecke (`src/trail/features.js`): Ein Sprung oder Drop wird nur gesetzt, wenn man nach der letzten engen Kurve davor ohne Treten aufs Auslegungstempo kommt (Seed 12 hatte eine Stufe für 11 m/s direkt nach einer Kurve mit 7 m Radius). Damit ist auch der alte Befund auf Seed 18 weg.
+- Prüfung: neu `tests/handling.test.mjs` (7 Tests: langsam enge Kurve mit wenig Schräglage, Schräglage wächst mit dem Tempo, kein Sturz durch Lenken auf allen Böden von 3 bis 14 m/s, Wurzeln flacher als Erde, Lenkwechsel, Tastenrampe, Antippen); `bike_metrics` Kurvenantwort misst jetzt gegen die erreichte Schräglage (0,28 s, Ziel 32 Grad, Radius 8,9 m bei 8 m/s). Bot siehe Stand.
+- Bildzeit je Bild (600 Bilder mit Bot, Seed 7):
+
+| Stufe | Mittel | 95 % | längstes |
+|---|---|---|---|
+| Ultra | 10,0 ms | 10,9 ms | 11,6 ms |
+| Hoch | 8,6 ms | 9,8 ms | 10,5 ms |
+| Mittel | 8,1 ms | 9,8 ms | 10,7 ms |
+| Niedrig | 5,6 ms | 7,4 ms | 9,2 ms |
+| Sparsam | 4,0 ms | 5,6 ms | 7,1 ms |
+
+- Standbild `docs/img/handling-kurve.jpg` (Kurve mit 27 km/h und 26 Grad Schräglage). Cache `talsturm-v7`.
 
 ### 2026-12-08: Stufe 3 Tricks
 

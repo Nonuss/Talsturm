@@ -58,12 +58,13 @@ function row(name, ist, ziel, ok, note = '') { rows.push({ name, ist, ziel, ok, 
 
 // ---------------------------------------------------------------- 1 Kurvenantwort
 {
+  // Ziel-Schräglage hängt seit dem Handling-Umbau von Tempo und Boden ab: gemessen wird gegen die erreichte Lage nach 1,2 s
   const b = bike(flat, 8);
-  const target = b.B.leanMax;
-  let t90 = null;
-  const r = run(b, (t) => ({ ...IDLE(), steer: 1, pedal: 0.3 }), 2, (t, bb) => { if (t90 === null && bb.lean >= 0.9 * target) t90 = t; return t > 1.2; });
+  const tr = [];
+  const r = run(b, (t) => ({ ...IDLE(), steer: 1, pedal: 0.3 }), 2, (t, bb) => { tr.push([t, bb.lean]); return t > 1.2; });
+  const target = tr[tr.length - 1][1], hit = tr.find(([, l]) => l >= 0.9 * target), t90 = hit ? hit[0] : null;
   const c = crashOf(r);
-  row('Kurvenantwort bis 90 % Schräglage (8 m/s)', t90 === null ? 'nie' : `${t90.toFixed(2)} s`, '0,25 bis 0,40 s', t90 !== null && t90 >= 0.25 && t90 <= 0.4 && !c, c ? 'Sturz: ' + c.why : `Radius ${(8 / Math.max(1e-3, Math.abs(b.yawRate))).toFixed(1)} m`);
+  row('Kurvenantwort bis 90 % Schräglage (8 m/s)', t90 === null ? 'nie' : `${t90.toFixed(2)} s`, '0,25 bis 0,40 s', t90 !== null && t90 >= 0.25 && t90 <= 0.4 && !c, c ? 'Sturz: ' + c.why : `Ziel ${(target * DEG).toFixed(0)}°, Radius ${(8 / Math.max(1e-3, Math.abs(b.yawRate))).toFixed(1)} m`);
   if (VERBOSE) console.log(r.log.join('\n'));
 }
 

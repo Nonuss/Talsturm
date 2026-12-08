@@ -16,6 +16,19 @@ export function readInput(keys) {
   };
 }
 
+/** Tastatur-Lenkung: am Boden weich an (rund 0,25 s bis voll), Loslassen und Gegenlenken schneller (0,1 s),
+ *  in der Luft direkt, damit Drehungen und Whips sofort kommen. Joystick und Bots lenken ohne Rampe. */
+export class SteerRamp {
+  constructor() { this.v = 0; }
+  update(raw, dt, grounded) {
+    if (!grounded) return (this.v = raw);
+    const back = raw === 0 || raw * this.v < 0 || Math.abs(raw) < Math.abs(this.v);
+    const rate = back ? 10 : 4, d = raw - this.v, m = rate * dt;
+    this.v += Math.abs(d) <= m ? d : Math.sign(d) * m;
+    return this.v;
+  }
+}
+
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 
 /** Hört auf Tastatur und Fokus; onPress(code) bekommt einzelne Tastendrücke (R, C, I). */

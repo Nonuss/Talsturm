@@ -2,7 +2,7 @@
 // Schrittweite, keine Physik-Bibliothek. Läuft in Node (Messstand, Bot) und im Spiel mit derselben Rechnung.
 //
 // Aufbau je Teilschritt (240 Hz, zwei je Spielschritt von 1/120 s):
-//  1. Schräglage folgt der Ziel-Schräglage, daraus die Gierrate (koordinierte Kurve); unter 3 m/s direktes Lenken.
+//  1. Eingabe gibt eine Kurve nach Tempo und Boden vor, die Schräglage folgt, daraus die Gierrate; langsam direkt.
 //  2. Je Rad: Bodenhöhe mit Radius-Filter (fünf Punkte unter dem Reifen), Reifen als steife Feder, darüber Federung mit
 //     Feder, progressivem Ende, Dämpfer (Druck- und Zugstufe, ab einer Schaftgeschwindigkeit flacher) und Durchschlag.
 //     Die Achse ist masselos; Federweg und Reifen werden zusammen implizit gelöst, damit die steife Reifenfeder stabil bleibt.
@@ -34,7 +34,8 @@ export const BIKE = {
   riderTorque: 180,              // Fahrer zieht oder drückt am Lenker (N m bei voller Gewichtsverlagerung)
   kTire: 120000,                 // Reifen als steife Feder (N/m)
   cTire: 1400,                   // Reifendämpfung, nur bei Durchschlag
-  leanMax: 42 * DEG,             // Ziel-Schräglage bei voller Eingabe: auf Erde fest gerade noch haltbar (tan 42° = 0,9 < µ)
+  leanMax: 42 * DEG,             // höchste Schräglage (tan 42° = 0,9 < µ Erde fest)
+  rMin: 3.5, gripUse: [0.55, 0.78],   // volle Eingabe: kleinster Radius, Anteil der Haftung bei 4 und 10 m/s
   leanTau: 0.14,                 // Zeitkonstante der Schräglage (90 Prozent nach rund 0,32 s)
   steerMax: 34 * DEG,            // Lenkwinkel bei direktem Lenken (Kehren in Schritttempo)
   slipTau: 0.03,                 // wie schnell die Reifen Querrutschen abbauen (wirkt wie Schräglaufsteifigkeit)
@@ -202,7 +203,9 @@ export class BikePhysics {
     const steer = clamp(inp.steer || 0, -1, 1);
     const kb = smooth(2.0, 4.0, sp);                       // 0 = direktes Lenken (Schritttempo), 1 = über Schräglage
     const onGround = this.w[0].contact || this.w[1].contact;
-    this.leanT = onGround ? steer * B.leanMax * kb : this.lean * 0.98;
+    // Eingabe gibt die Querbeschleunigung vor, gedeckelt durch Radius und Haftung: langsam eng und aufrecht
+    const gu = B.gripUse, aMax = Math.min((sp * sp) / B.rMin, (gu[0] + (gu[1] - gu[0]) * smooth(4, 10, sp)) * mu * G);
+    this.leanT = onGround ? clamp(Math.atan((steer * aMax) / G), -B.leanMax, B.leanMax) * kb : this.lean * 0.98;
     this.lean += (this.leanT - this.lean) * (1 - Math.exp(-dt / B.leanTau));
     let yaw = 0;
     if (onGround) {
@@ -644,9 +647,9 @@ export class BikePhysics {
     }
     // Vorderrad blockiert: in Schräglage oder Kurve sofort weg, geradeaus nach einer Weile
     if (wf.lock && wf.contact && (wf.lockT > 0.45 || (wf.lockT > 0.12 && Math.abs(this.lean) > 10 * DEG))) { this.crash('Vorderrad blockiert'); return; }
-    // Vorderrad schmiert in Schräglage weg
-    this.washT = wf.contact && wf.utilS > 1.15 && Math.abs(this.lean) > 15 * DEG ? this.washT + dt : Math.max(0, this.washT - dt * 2);
-    if (this.washT > 0.25) { this.crash('Vorderrad weggerutscht'); return; }
+    // Vorderrad schmiert weg: nur deutlich und länger über der Haftung (Lenken allein schiebt nur)
+    this.washT = wf.contact && wf.utilS > 1.3 && Math.abs(this.lean) > 20 * DEG ? this.washT + dt : Math.max(0, this.washT - dt * 2);
+    if (this.washT > 0.4) { this.crash('Vorderrad weggerutscht'); return; }
     // Durchschlag bei einer harten Landung
     if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 5.6) { this.crash('Federung durchgeschlagen, Landung zu hart'); return; }
     if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 4.2 && this.hard <= 0) { this.hard = 0.4; this.vel.multiplyScalar(0.92); this.events.push({ type: 'hardland' }); }
