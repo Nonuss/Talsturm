@@ -5,6 +5,7 @@ import { Q } from '../quality.js';
 import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
 import { ChunkQueue } from './chunkqueue.js';
 import { Sky, SUN_DIR } from './sky.js';
+import { makeGroundMaterial, makePlankMaterial } from './groundmat.js';
 import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
 import { scatter } from '../terrain/scatter.js';
@@ -15,11 +16,12 @@ const BACK = 150, AHEAD = 700;
 const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 
-function geo({ positions, colors, normals, index }) {
+function geo({ positions, colors, normals, index, mix }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  if (mix) g.setAttribute('gmix', new THREE.BufferAttribute(mix, 4));   // mix ist in GLSL schon vergeben
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   return g;
@@ -50,10 +52,10 @@ export class GreyWorld {
     this.flanks = new Flanks(scene, line, Q, AHEAD);
 
     // gemeinsame Materialien und Formen
-    this.mStrip = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    this.mLand = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.mStrip = makeGroundMaterial({}, Q, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    this.mLand = makeGroundMaterial({}, Q);
     this.mPost = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
-    this.mPlank = new THREE.MeshLambertMaterial({ color: 0x8c6239 });
+    this.mPlank = makePlankMaterial(null);
     this.mSign = Object.fromEntries(Object.entries(DIFF_COL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c })]));
     this.forest = new Forest(null, Q);
     this.lastPrune = 0;
@@ -107,6 +109,16 @@ export class GreyWorld {
   }
 
   /** Modelle sind geladen: Wald, Steine, Pflanzen (und mit ihnen Schilder und Stege) neu bauen. */
+  /** Bodentexturen nachreichen (aus loadGroundTextures). */
+  setGroundTextures(t) {
+    if (!t) return;
+    for (const m of [this.mStrip, this.mLand]) if (m.userData.ground) m.userData.ground.setTextures(t);
+    const old = this.mPlank;
+    this.mPlank = makePlankMaterial(t);
+    this.root.traverse((o) => { if (o.material === old) o.material = this.mPlank; });
+    old.dispose();
+  }
+
   setModels(models) {
     this.forest.models = models;
     for (const [k, g] of this.chunks) {

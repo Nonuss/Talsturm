@@ -124,6 +124,7 @@ export function makeTerrain(line) {
     treesNear,
     trailDist,
     placeOk,
+    zoneKindAt: (z) => line.zoneAt(line.sAtZ(z)).kind,
     /** Bäume, Eimer und Zellen hinter zBehind (größeres z = bergauf) freigeben. */
     prune(zBehind) {
       let n = 0;

@@ -91,3 +91,51 @@ test('Schnellweg weit weg liefert dieselbe Höhe wie die genaue Rechnung', () =>
     }
   }
 });
+
+// Bodengewichte [erde, wald, gras, fels] je Eckpunkt für das Bodenmaterial
+const sums1 = (m) => { for (let i = 0; i < m.mix.length; i += 4) { const s = m.mix[i] + m.mix[i + 1] + m.mix[i + 2] + m.mix[i + 3]; assert.ok(Math.abs(s - 1) < 1e-4, `Summe ${s}`); for (let j = 0; j < 4; j++) assert.ok(m.mix[i + j] >= 0); } };
+const centerCol = (m, L, s0, step, r, NC) => {
+  const p = L.at(Math.min(s0 + r * step)), P = m.positions;
+  let best = 0, bd = Infinity;
+  for (let c = 0; c < NC; c++) { const o = (r * NC + c) * 3, d = Math.hypot(P[o] - p.x, P[o + 2] - p.z); if (d < bd) { bd = d; best = c; } }
+  return r * NC + best;
+};
+
+test('Bodengewichte summieren zu 1', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  const strip = buildTrailStrip(T, L, 64, 128), a = L.at(64), b = L.at(128), land = buildTerrainChunk(T, a.z, b.z, a.x, 170);
+  for (const m of [strip, land]) { assert.equal(m.mix.length, (m.positions.length / 3) * 4); sums1(m); }
+});
+
+test('Fahrlinie ist Erde, Böschungsrand ist Gras', () => {
+  const L = new TrailLine(3), T = makeTerrain(L);
+  L.ensure(2000);
+  let checked = 0;
+  for (let s0 = 0; s0 < 1900 && checked < 4; s0 += 64) {
+    const kind = L.zoneAt(s0 + 32).kind;
+    if (['wald', 'kehren', 'platten'].includes(kind)) continue;
+    if (L.features.some((f) => ['slab', 'roots', 'deck'].includes(f.type) && f.s1 > s0 - 5 && f.s0 < s0 + 69)) continue;
+    const m = buildTrailStrip(T, L, s0, s0 + 64), NC = m.positions.length / 3 / 257;
+    for (const r of [10, 128, 240]) {
+      const i = centerCol(m, L, s0, 0.25, r, NC);
+      assert.ok(m.mix[i * 4] > 0.8, `Mitte Erde ${m.mix[i * 4]}`);
+      for (const c of [0, NC - 1]) assert.ok(m.mix[(r * NC + c) * 4 + 2] > 0.8, `Rand Gras ${m.mix[(r * NC + c) * 4 + 2]}`);
+    }
+    checked++;
+  }
+  assert.ok(checked >= 2);
+});
+
+test('Platten-Abschnitt zeigt Fels', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const L = new TrailLine(seed), T = makeTerrain(L);
+    L.ensure(3000);
+    const f = L.features.find((f) => f.type === 'slab');
+    if (!f) continue;
+    const m = buildTrailStrip(T, L, f.s0, f.s1), rows = Math.ceil((f.s1 - f.s0) / 0.25) + 1, NC = m.positions.length / 3 / rows;
+    const i = centerCol(m, L, f.s0, 0.25, Math.floor(rows / 2), NC);
+    assert.ok(m.mix[i * 4 + 3] > 0.5, `Fels ${m.mix[i * 4 + 3]}`);
+    return;
+  }
+  assert.fail('kein Platten-Abschnitt gefunden');
+});

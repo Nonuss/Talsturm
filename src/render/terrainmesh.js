@@ -10,7 +10,10 @@ const COL = {
   'Erde fest': [0.46, 0.39, 0.31], 'Erde lose': [0.5, 0.43, 0.34], Wurzeln: [0.3, 0.24, 0.18],
   Fels: [0.63, 0.63, 0.61], Holz: [0.5, 0.33, 0.18], Gras: [0.36, 0.45, 0.3],
 };
-const GRASS = COL.Gras;
+const GRASS = COL.Gras, WALD = [0.33, 0.29, 0.21];
+// Bodengewichte [erde, wald, gras, fels] je Bodenart auf der Fahrlinie
+const MIX = { 'Erde fest': [1, 0, 0, 0], 'Erde lose': [1, 0, 0, 0], Wurzeln: [0.4, 0.6, 0, 0], Fels: [0, 0, 0, 1], Holz: [1, 0, 0, 0], Gras: [0, 0, 1, 0] };
+const FOREST = new Set(['wald', 'kehren']);
 
 function grid(rows, cols) {
   const index = new Uint32Array((rows - 1) * (cols - 1) * 6);
@@ -27,10 +30,11 @@ function grid(rows, cols) {
 /** Feiner Streifen über Trail, Umfahrungen und Böschung von s0 bis s1. */
 export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
   const rows = Math.max(2, Math.ceil((s1 - s0) / step) + 1);
-  const positions = new Float32Array(rows * NC * 3), colors = new Float32Array(rows * NC * 3);
-  let k = 0;
+  const positions = new Float32Array(rows * NC * 3), colors = new Float32Array(rows * NC * 3), mix = new Float32Array(rows * NC * 4);
+  let k = 0, q = 0;
   for (let r = 0; r < rows; r++) {
     const s = Math.min(s1, s0 + r * step), p = line.at(s), w = p.width / 2;
+    const edge = FOREST.has(p.zone.kind) ? 1 : 2;   // Böschung läuft im Wald in Waldboden aus, sonst in Gras
     const b = bypassAt(line, s);
     let ul = Math.max(w, b ? b.left : 0) + SIDE, ur = Math.max(w, b ? b.right : 0) + SIDE;
     // auf der Innenseite enger Kurven nicht über den Kurvenmittelpunkt hinaus
@@ -42,36 +46,56 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25) {
       const x = p.x + cs * u, z = p.z + sn * u, S = terrain.sample(x, z), y = S.h, d = S.d;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
       let col = COL[S.surf.name] || COL['Erde fest'];
+      const W = MIX[S.surf.name] || MIX['Erde fest'];
+      if (d <= 0) { mix[q] = W[0]; mix[q + 1] = W[1]; mix[q + 2] = W[2]; mix[q + 3] = W[3]; }
+      else { const t = smoothstep(0, SIDE, d); mix[q] = 1 - t; mix[q + 1] = edge === 1 ? t : 0; mix[q + 2] = edge === 2 ? t : 0; mix[q + 3] = 0; }
+      q += 4;
       if (d <= 0) {
         const sh = 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);
         col = Math.abs(u) > w ? col.map((v) => v * 1.12 * sh) : col.map((v) => v * sh);
       } else {
         const t = smoothstep(0, SIDE, d);
-        col = COL['Erde fest'].map((v, i) => v + (GRASS[i] - v) * t);
+        const E = edge === 1 ? WALD : GRASS;
+        col = COL['Erde fest'].map((v, i) => v + (E[i] - v) * t);
       }
       colors[k] = col[0]; colors[k + 1] = col[1]; colors[k + 2] = col[2];
       k += 3;
     }
   }
-  return { positions, colors, index: grid(rows, NC) };
+  return { positions, colors, mix, index: grid(rows, NC) };
 }
 
 /** Grobes Gelände-Stück zwischen z0 und z1, quer von xC - halfW bis xC + halfW. */
 export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
   const nz = Math.max(2, Math.ceil(Math.abs(z1 - z0) / step) + 1), nx = Math.max(2, Math.ceil((2 * halfW) / step) + 1);
-  const positions = new Float32Array(nz * nx * 3), colors = new Float32Array(nz * nx * 3);
+  const positions = new Float32Array(nz * nx * 3), colors = new Float32Array(nz * nx * 3), mix = new Float32Array(nz * nx * 4);
+  const dist = new Float32Array(nz * nx), forest = new Float32Array(nz);
   let k = 0;
   for (let r = 0; r < nz; r++) {
     const z = z0 + ((z1 - z0) * r) / (nz - 1);
+    forest[r] = FOREST.has(terrain.zoneKindAt ? terrain.zoneKindAt(z) : '') ? 1 : 0;
     for (let c = 0; c < nx; c++) {
       const x = xC - halfW + (2 * halfW * c) / (nx - 1);
       const S = terrain.sample(x, z), h = S.h, d = S.d;
       const y = d < SIDE ? h - 0.3 * (1 - d / SIDE) : h;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
-      const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
-      colors[k] = clamp(GRASS[0] * n, 0, 1); colors[k + 1] = clamp(GRASS[1] * n, 0, 1); colors[k + 2] = clamp(GRASS[2] * n, 0, 1);
+      dist[k / 3] = d;
       k += 3;
     }
   }
-  return { positions, colors, index: grid(nz, nx) };
+  // Gewichte: Waldboden im Wald bis 40 m neben dem Trail, Fels auf steilen Stellen, sonst Gras; Farbe als Tönung danach
+  const FELS = COL.Fels;
+  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c, o = i * 3;
+    const ia = r > 0 ? i - nx : i, ib = r < nz - 1 ? i + nx : i, ja = c > 0 ? i - 1 : i, jb = c < nx - 1 ? i + 1 : i;
+    const dzx = positions[jb * 3] - positions[ja * 3], dyx = positions[jb * 3 + 1] - positions[ja * 3 + 1];
+    const dzz = positions[ib * 3 + 2] - positions[ia * 3 + 2], dyz = positions[ib * 3 + 1] - positions[ia * 3 + 1];
+    const gx = dzx ? dyx / dzx : 0, gz = dzz ? dyz / dzz : 0, ny = 1 / Math.sqrt(1 + gx * gx + gz * gz);
+    const fels = smoothstep(0.85, 0.75, ny), wald = (1 - fels) * forest[r] * (1 - smoothstep(30, 50, dist[i])), gras = 1 - fels - wald;
+    mix[i * 4] = 0; mix[i * 4 + 1] = wald; mix[i * 4 + 2] = gras; mix[i * 4 + 3] = fels;
+    const x = positions[o], z = positions[o + 2];
+    const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
+    for (let j = 0; j < 3; j++) colors[o + j] = clamp((GRASS[j] * gras + WALD[j] * wald + FELS[j] * fels) * n, 0, 1);
+  }
+  return { positions, colors, mix, index: grid(nz, nx) };
 }

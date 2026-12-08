@@ -8,6 +8,7 @@ import { DebugBike } from './bike/debugbike.js';
 import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
 import { loadModels } from './render/models.js';
+import { loadGroundTextures } from './render/groundmat.js';
 import { readInput, attachKeys } from './game/input.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
@@ -30,7 +31,10 @@ const terrain = makeTerrain(line);
 const phys = new BikePhysics(terrain);
 const world = new GreyWorld(scene, line, terrain);
 let modelsReady = false;
-loadModels().then((m) => { if (m) world.setModels(m); modelsReady = true; });
+Promise.all([
+  loadModels().then((m) => { if (m) world.setModels(m); }),
+  loadGroundTextures(import.meta.env.BASE_URL, renderer).then((t) => world.setGroundTextures(t)),
+]).then(() => { modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const bike = new DebugBike(phys.B);
