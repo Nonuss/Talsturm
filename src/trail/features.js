@@ -181,7 +181,7 @@ export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
     const fly = (f, [kv, ka]) => flight((xx) => jumpProfile(f, xx), v * kv, Math.tan(ka * Math.atan(lip(f))), g, h);
-    for (let T = type === 'table' ? 1.5 : 1.2; T <= 11; T += 0.05) {
+    for (let T = type === 'table' ? 1.5 : 1.2; T <= (opts.tMax ?? 11); T += 0.05) {
       const f = { type, p: { h, Lr, pw, T, hl, D, Lk, Lt } };
       const xm = fly(f, [LAUNCH.kv, LAUNCH.ka]), xl = fly(f, LO), xh = fly(f, HI);
       if (xm === null || xl === null || xh === null) continue;

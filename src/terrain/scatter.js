@@ -4,12 +4,13 @@ import { mulberry32 } from '../mathutil.js';
 
 const FIRS = ['TreeA', 'TreeB', 'TreeC'], FIR_H = [11.6, 8.6, 14.6], FIR_R = [3.09, 2.75, 3.57];
 const BEECHES = ['BeechA', 'BeechB'], BEECH_H = [17, 14], BEECH_R = [7.94, 6.99];   // R: Kronenradius bei Größe 1
-const BEECH_SHARE = { flow: 0.4, sprung: 0.4, alm: 0.45 };
+const BEECH_SHARE = { flow: 0.4, sprung: 0.4, alm: 0.45, schneise: 0.3, forstweg: 0.4, ziel: 0.5 };
 const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
 // je 64 m: Steine, Grasbüschel, Farne, Stümpfe
 const MIX = {
   wald: [4, 20, 26, 3], kehren: [6, 18, 16, 2], drop: [8, 24, 8, 1], platten: [14, 18, 4, 1],
   holz: [3, 22, 16, 3], flow: [2, 44, 4, 1], sprung: [2, 40, 2, 1], alm: [3, 70, 0, 0],
+  grat: [12, 40, 0, 0], schneise: [2, 40, 4, 2], forstweg: [3, 30, 10, 2], ziel: [2, 70, 0, 0],
 };
 const hash = (x, z) => ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 + 1) % 1;
 

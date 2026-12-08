@@ -23,6 +23,7 @@ const LAG = 12;       // so weit hinter der Erzeugung gelten Werte als fest (Gl√
 export class TrailLine {
   constructor(seed) {
     this.seed = seed;
+    this.desc = { seed };   // Beschreibung f√ºr den Hintergrund-Thread (makeLine)
     this.zones = [];
     this.zp = [];           // Werte je Abschnitt: grade, width
     this.X = [0]; this.Z = [0]; this.Y = [0]; this.H = [0]; this.K = [0]; this.XS = []; this.BK = [];

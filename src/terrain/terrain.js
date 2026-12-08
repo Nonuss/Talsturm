@@ -14,7 +14,8 @@ const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
 const BUCKET = 8;        // Bäume nach z einsortiert (m)
 const CLEAR = 2.5;       // freier Streifen neben dem Fahrbereich (kein Stamm), Noah 8.12.
 const EDGE = 8;          // bis hierhin wird der Waldrand nach außen dichter
-const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08 };
+const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08,
+  grat: 0, schneise: 0.25, forstweg: 0.6, ziel: 0.02 };   // grat bis ziel: Rennstrecke
 
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
  *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */

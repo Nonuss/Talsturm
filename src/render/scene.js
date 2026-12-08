@@ -37,7 +37,7 @@ export class GreyWorld {
     if (typeof Worker !== 'undefined') {
       try {
         this.worker = new Worker(new URL('./meshworker.js', import.meta.url), { type: 'module' });
-        this.worker.postMessage({ seed: line.seed });
+        this.worker.postMessage({ line: line.desc });
         this.worker.onmessage = ({ data }) => this._arrived(data);
         this.worker.onerror = (e) => { console.warn('Netzbau im Hintergrund aus:', e.message); this.worker = null; this.queue.wait.clear(); };
       } catch (e) { this.worker = null; }
