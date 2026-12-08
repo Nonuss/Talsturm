@@ -90,15 +90,33 @@ test('Kronen ragen kaum in den Fahrbereich (Kamera bleibt frei)', () => {
 
 test('Jeder Stamm nahe am Trail ist sichtbar, auch auf schwachen Stufen (keine unsichtbaren Hindernisse)', () => {
   const L = new TrailLine(3), T = makeTerrain(L);
-  L.ensure(700);
+  L.ensure(1350);
   const shown = new Set();
-  for (let s0 = 0; s0 < 640; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, { trees: 0.35, plants: 0 }).trees) shown.add(t.x + ',' + t.z);
-  const zTop = L.at(0).z, zBot = L.at(640).z;
+  for (let s0 = 0; s0 < 1280; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, { trees: 0.35, plants: 0 }).trees) shown.add(t.x + ',' + t.z);
+  const zTop = L.at(0).z, zBot = L.at(1280).z;
   let near = 0;
   for (const t of T.trees) {
-    if (!(t.z <= zTop && t.z > zBot) || T.trailDist(t.x, t.z) > 4) continue;
+    if (!(t.z <= zTop && t.z > zBot) || T.trailDist(t.x, t.z) > 6) continue;
     near++;
     assert.ok(shown.has(t.x + ',' + t.z), `Stamm bei ${t.x.toFixed(1)}, ${t.z.toFixed(1)} fehlt`);
   }
-  assert.ok(near > 50);
+  assert.ok(near > 30);
+});
+
+test('Freier Streifen: kein Stamm näher als 2,5 m am Fahrbereich, Waldrand bis 6 m licht (Noah, 8.12.)', () => {
+  let near = 0, edge = 0, deep = 0, len = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const L = new TrailLine(seed), T = makeTerrain(L);
+    L.ensure(1600);
+    for (let s0 = 0; s0 < 1500; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, FULL).trees) {
+      const d = T.trailDist(t.x, t.z);
+      assert.ok(d >= 2.5, `Seed ${seed}: ${t.m} ${d.toFixed(2)} m am Fahrbereich`);
+      if (d < 6) edge++; else if (d < 12) deep++;
+    }
+    len += 1500;
+  }
+  // Waldrand (2,5 bis 6 m, 3,5 m breit) deutlich lichter als der Wald dahinter (6 bis 12 m, 6 m breit)
+  const rEdge = edge / 3.5, rDeep = deep / 6;
+  assert.ok(rEdge < rDeep * 0.6, `Rand ${rEdge.toFixed(0)} je m Breite, dahinter ${rDeep.toFixed(0)}`);
+  assert.ok(deep > 1000, `nur ${deep} Bäume dahinter`);
 });

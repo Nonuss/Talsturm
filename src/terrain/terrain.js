@@ -12,6 +12,8 @@ const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
 const CELL = 16;         // Bäume werden je 16 m Trail erzeugt
 const BUCKET = 8;        // Bäume nach z einsortiert (m)
+const CLEAR = 2.5;       // freier Streifen neben dem Fahrbereich (kein Stamm), Noah 8.12.
+const EDGE = 8;          // bis hierhin wird der Waldrand nach außen dichter
 const TREES = { wald: 1.6, kehren: 1.0, drop: 0.7, platten: 0.5, holz: 1.2, flow: 0.6, sprung: 0.4, alm: 0.08 };
 
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
@@ -55,7 +57,7 @@ export function makeTerrain(line) {
     return height(x, z);
   };
 
-  // Bäume: je Trailstück zufällig gestreut, nie im Fahrbereich, nach z einsortiert
+  // Bäume: je Trailstück zufällig gestreut, mindestens CLEAR neben dem Fahrbereich, nach z einsortiert
   const trees = [], buckets = new Map(), cells = new Set();
   const trailDist = (x, z) => where(x, z).out;
   /** Freier Platz für Bäume, Steine, Pflanzen: min Meter außerhalb des Fahrbereichs, an Hindernissen mindestens 2 m. */
@@ -71,9 +73,11 @@ export function makeTerrain(line) {
     const s0 = c * CELL, kind = line.zoneAt(s0 + CELL / 2).kind, n = Math.round(CELL * TREES[kind] * (0.6 + rnd() * 0.8));
     for (let k = 0; k < n; k++) {
       const s = s0 + rnd() * CELL, p = line.at(s);
-      const u = (rnd() < 0.5 ? -1 : 1) * (p.width / 2 + 0.8 + Math.pow(rnd(), 1.6) * 35);
-      const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
-      if (!placeOk(x, z, 0.8)) continue;
+      const u = (rnd() < 0.5 ? -1 : 1) * (p.width / 2 + CLEAR + Math.pow(rnd(), 1.3) * 35);
+      const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u, keep = rnd();
+      // Abstand zum ganzen Fahrbereich (auch zu anderen Kehrenschenkeln und Umfahrungen), Waldrand licht
+      const out = where(x, z).out;
+      if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out)) continue;
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: 14 + rnd() * 16 };
       trees.push(t);
       const key = Math.floor(z / BUCKET);

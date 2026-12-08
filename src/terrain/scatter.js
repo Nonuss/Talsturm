@@ -24,7 +24,7 @@ export function scatter(terrain, line, s0, s1, q) {
     if (!(t.z <= zTop && t.z > zBot)) continue;
     // Grafikstufe dünnt nur fern vom Trail aus: jeder Stamm, an dem man hängen bleiben kann, bleibt sichtbar
     const d = terrain.trailDist(t.x, t.z);
-    if (d > 4 && hash(t.x, t.z) >= q.trees + 1e-9) continue;
+    if (d > 6 && hash(t.x, t.z) >= q.trees + 1e-9) continue;
     const kind = line.zoneAt(line.sAtZ(t.z)).kind, h2 = hash(t.z, t.x);
     const beech = h2 < (BEECH_SHARE[kind] || 0);
     const v = Math.floor(hash(t.x * 1.7, t.z * 0.3) * (beech ? 2 : 3));
