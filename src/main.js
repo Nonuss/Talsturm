@@ -135,5 +135,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike,
 };

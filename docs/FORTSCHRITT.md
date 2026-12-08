@@ -6,10 +6,10 @@ Bergab-Mountainbike-Spiel auf der Technik von Gipfelsturm (Three.js 0.187, Vite)
 
 | Punkt | Wert |
 |---|---|
-| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-07-talsturm-stufe1-welt.md`): Himmel, Sonne und Fernberge, Talflanken bis 2.000 m voraus, Wald mit Fichten und Buchen, Steine und Pflanzen, Bodentexturen aus Blender, Staub im Gegenlicht. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 2 Fahrer und Rad aus Blender. `neu` kommt erst nach Noahs OK nach `main`. |
-| Letzter Prüflauf | 8.12.2026: `npm test` 81 von 81; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 271 von 271 Landungen sauber, einzig rot weiter „Aufsetzen im Landefenster“ 270 von 271 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Tabelle unten. |
+| Aktuelle Phase | Ausbau zum spielbaren Spiel (Noahs Auftrag vom 7.12.2026), Reihenfolge Welt, Fahrer, Tricks, Trails. **Stufe 1 Welt fertig** (8.12.), **Stufe 2 Fahrer und Rad fertig** (8.12.2026, Plan `docs/superpowers/plans/2026-12-08-talsturm-stufe2-fahrer.md`): Enduro-Rad und Fahrer mit Fullface-Helm aus Blender, Haltung über Knochen, Sturz mit Ablösen vom Rad. Dazu Noahs Befunde vom 8.12. behoben: keine Stämme mehr direkt am Trail, Rad sinkt beim Sturz nicht mehr ein. Vorschau `https://nonuss.github.io/Talsturm/neu/`. Als Nächstes Stufe 3 Tricks (Vorbild Descenders), dann Stufe 4 Trails mit schnelleren Sprüngen. `neu` kommt erst nach Noahs OK nach `main`. |
+| Letzter Prüflauf | 8.12.2026 (Stufe 2): `npm test` 90 von 90; `node tools/bike_metrics.mjs` 14 von 14; `node tools/trail_bot.mjs`: vorsichtig 0 Stürze, hart 271 von 271 Landungen sauber, einzig rot weiter „Aufsetzen im Landefenster“ 270 von 271 (Seed 18, siehe Offen); `npm run build` ohne Fehler. Bildzeit siehe Verlauf. |
 | Offene Fehler | keine der Stufe „kaputt“; Beobachtungen siehe Offen |
-| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v4` (8.12.2026) |
+| Cache | `main`: `talsturm-v2` (online seit 3.12.2026); `neu`: `talsturm-v5` (8.12.2026) |
 | Lokal | `npm run dev`, dann `http://localhost:5184` (auf Zweig `neu` die Trail-Welt; Hilfezeile unten zeigt die Tasten, I blendet die Messwerte ein, C wechselt die Kamera, R setzt neu auf, `?seed=` und `?q=` in der Adresse) |
 | Entwicklung | 3.12.2026 bis spätestens 11.2.2027 (höchstens zehn Wochen, Noahs Vorgabe) |
 | Veröffentlichung | im Frühjahr 2027, genauer Tag offen (Noah entscheidet) |
@@ -78,7 +78,8 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 - Stufe 1 Welt, beobachtet: Felsplatten haben eine harte, helle Kante zum Erdboden; Buchenkronen sind von unten sehr dunkel; einzelne Bildspitzen bis 24 ms beim Nachladen (Nachladen auf zwei Bilder verteilen steht noch aus).
 - Noahs Testfahrt Stufe 1 (Vorschau `/neu/`): Sieht die Welt gut aus, nah und fern?
-- Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 Welt fertig; offen Stufe 2 schönes Fahrermodell aus Blender, Stufe 3 echte Trick-Mechanik nach dem Vorbild Descenders, Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails.
+- Weiter (Noahs Auftrag vom 7.12.2026): Stufe 1 Welt und Stufe 2 Fahrer fertig; offen Stufe 3 echte Trick-Mechanik nach dem Vorbild Descenders, Stufe 4 coolere, zufällige aber spannende und abwechselnde Trails mit schnelleren Sprüngen (Noah, 8.12.: Fahrgefühl mit Tricks besser, Sprünge mit mehr Tempo und besseren Gelegenheiten).
+- Stufe 2, beobachtet: Der Fahrer liegt nach dem Sturz gestreckt (die Puppe hat keine Gelenkgrenzen an Knie und Ellbogen); Pumpen ist nur Darstellung, Tempo durch Pumpen kommt mit Stufe 3; rider.glb ist 0,8 MB (Reifen mit vielen Stollen), bei Bedarf verkleinern; Noahs Testfahrt Stufe 2 offen.
 - Nachladen: Trail-Streifen und Gelände eines Stücks noch im selben Bild gebaut (rund 12 ms); in Phase B beim Neubau von Trail-Netz und Gelände auf zwei Bilder verteilen.
 - Trail-Bot: Prüfung „Aufsetzen im Landefenster“ zählt bei Stufen einen späteren Hüpfer am Knick zum Auslauf mit (Seed 18, 2283 m). Zuordnung im Bot verbessern, wenn Stufen umgebaut werden.
 - Kleine Befunde der Gesamtprüfung (aufgeschoben): Bot prüft Anlauf nur auf 25 m; nearest() springt innen in engen Kurven; Speicher für Bäume und Zellen ohne Grenze; Holzstege von der Seite befahrbar; Geländestück-Ränder mit verschiedenen x-Rastern; aria-live auf der ganzen Anzeige; doppelte Kommentare in physics.js; rollender Neustart kann in Kehren in Bäume rollen.
@@ -105,6 +106,25 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 - Portal-Fassung (CrazyGames oder ähnlich) nach dem Start.
 
 ## Verlauf
+
+### 2026-12-08: Stufe 2 Fahrer und Rad, Befunde aus Noahs Testfahrt
+
+- Noahs Befunde vom 8.12.: Bäume standen zu dicht am Trail (2.598 Stämme näher als 1,5 m am Fahrbereich, in Kehren fuhr die Kamera durch Kronen). Jetzt freier Streifen von 2,5 m ohne Stamm, Waldrand bis 8 m nach außen dichter (`src/terrain/terrain.js`, Test in `tests/scatter.test.mjs`). Commit 5e8ac56.
+- Einsinken: Beim Sturz lag die Physik 0,3 m über dem Boden, die Darstellung kippt aber um eine Linie gut 1 m darunter, das Rad stak bis 82 cm im Boden. Jetzt liegt die Aufstandslinie auf dem Boden und der Rahmen folgt dem Gefälle (`subCrashed` in `src/bike/physics.js`, `tests/sink.test.mjs`). Beim Fahren neben dem Trail höchstens rund 18 cm an Stufenkanten. Commit ee37ea0. Dazu: das liegende Rad glitt hangab knapp über dem Boden fast ohne Reibung weiter (8 m/s über 3 s), jetzt 5 cm Spielraum, es rutscht aus (Test in `tests/sink.test.mjs`).
+- Rad und Fahrer ganz aus Blender per Skript (`tools/blender_kit.py`, `blender_bike.py`, `blender_rider.py`, Ergebnis `public/models/rider.glb`, 0,8 MB): Enduro-Rad mit Rahmen in Lehm, Hinterbau mit Stahlfeder-Dämpfer, Federgabel, Stollenreifen, Scheibenbremsen, Kette, Kurbel und Pedalen (16.128 Dreiecke); Fahrer mit Fullface-Helm, Brille, Trikot in Nadelwald mit Farnlicht, Shorts, Knieschonern, Handschuhen und Schuhen (7.742 Dreiecke), Skelett mit 19 Knochen, Gewichte selbst gerechnet.
+- Im Spiel (`src/bike/rider.js`): Gabel taucht entlang ihrer Achse ein, Hinterbau dreht um den Drehpunkt, Dämpfer folgt, Lenker schlägt nach der Gierrate ein, Kurbel dreht beim Treten und steht sonst waagrecht. Haltung (`src/bike/pose.js`): Hände am Lenker und Füße auf den Pedalen über Zwei-Gelenk-IK, Gewicht vor und zurück, Hocke beim Einfedern, Pumpen mit der Federung, Hocke in der Luft, Vorspannen beim Hop, Gegenneigen in der Kurve. Beim Sturz fliegt der Fahrer als Puppe aus 15 Punkten weiter, rutscht aus und bleibt liegen.
+- Prüfung: `tests/pose.test.mjs` (über 400 Lagen: Knochenlängen, Hände und Füße unter 1 cm, Kurbel, Puppe über dem Boden und in Ruhe); im Browser tiefster Knochen beim Sturz 4 cm über dem Boden.
+- Bildzeit je Bild (600 Bilder mit Bot, Seed 7, Fenster 1024 mal 768 Pixel, CPU plus Warten auf die Grafikkarte); Fahrer und Rad kosten 0,009 ms je Bild:
+
+| Stufe | Mittel | 95 % | längstes |
+|---|---|---|---|
+| Ultra | 9,6 ms | 10,3 ms | 18,7 ms |
+| Hoch | 7,5 ms | 8,0 ms | 12,8 ms |
+| Mittel | 6,1 ms | 6,9 ms | 20,1 ms |
+| Niedrig | 2,3 ms | 3,1 ms | 5,2 ms |
+| Sparsam | 2,1 ms | 3,6 ms | 8,6 ms |
+
+- Standbilder `docs/img/stufe2-*.jpg` (Blender, Seite, schräg, Luft, Sturz), `docs/img/fix-*.jpg`. Cache `talsturm-v5`.
 
 ### 2026-12-08: Stufe 1 Welt (Ausbau zum spielbaren Spiel)
 

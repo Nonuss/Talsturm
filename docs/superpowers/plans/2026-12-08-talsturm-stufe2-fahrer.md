@@ -21,9 +21,9 @@
 - `npm test`, `bike_metrics` 14 von 14, `trail_bot`, `npm run build`.
 
 **Schritte**
-- [ ] Baukasten und Rad in Blender, Vorschaubild ansehen
-- [ ] Fahrer mit Skelett, Gewichte, Export, Vorschaubild ansehen
-- [ ] `pose.js` mit Tests
-- [ ] `rider.js` im Spiel, Standbilder
-- [ ] Sturz mit Ablösen
-- [ ] Prüfen, committen, veröffentlichen
+- [x] Baukasten und Rad in Blender, Vorschaubild ansehen
+- [x] Fahrer mit Skelett, Gewichte, Export, Vorschaubild ansehen
+- [x] `pose.js` mit Tests
+- [x] `rider.js` im Spiel, Standbilder
+- [x] Sturz mit Ablösen
+- [x] Prüfen, committen, veröffentlichen
