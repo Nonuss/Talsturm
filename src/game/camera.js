@@ -13,6 +13,7 @@ export class ChaseCam {
     this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.init = false;
     this.zoom = 0; this.side = 0;
+    this.dir = new THREE.Vector3(0, 0, -1); this.y = 0; this.dip = 0; this.dipV = 0; this.roll = 0; this.landT = 9;
   }
   toggle() { this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; }
 
@@ -32,6 +33,18 @@ export class ChaseCam {
     else F.set(Math.sin(phys.heading), 0, -Math.cos(phys.heading));
     W.set(a.x - p.x, 0, a.z - p.z);
     if (W.lengthSq() > 1) F.lerp(W.normalize(), 0.4).normalize();
+    // Richtung weich nachführen (kein Ruck bei Lenkkorrekturen und Wurzeln)
+    if (this.init) this.dir.lerp(F, 1 - Math.exp(-dt * 4.5)).normalize(); else this.dir.copy(F);
+    F.copy(this.dir);
+    // Landung: Kamera sackt kurz mit ein und federt zurück
+    const lt = phys.landT ?? 9;
+    if (lt < this.landT && phys.lastLand) this.dipV -= Math.min(1.6, 0.15 + 0.13 * Math.max(0, phys.lastLand.impact || 0));
+    this.landT = lt;
+    for (let t = Math.min(dt, 0.5); t > 1e-6; t -= 1 / 120) {
+      const h = Math.min(t, 1 / 120);
+      this.dipV += (-70 * this.dip - 13 * this.dipV) * h;
+      this.dip = Math.max(-0.5, Math.min(0.3, this.dip + this.dipV * h));
+    }
     // Trick: Manual, Flip, Drehung oder Pose in der Luft; rein schnell, raus langsam
     const man = phys.manual && phys.manualT > 0.2 && phys.crashed <= 0;
     const trick = man || (!phys.grounded && phys.airTime > 0.25 && phys.crashed <= 0 && (Math.abs(phys.pitchV) > 2 || Math.abs(phys.yawRate) > 3 || phys.pose > 0.3));
@@ -41,16 +54,23 @@ export class ChaseCam {
     const z = this.zoom;
     const want = V.copy(p).addScaledVector(F, -4.5 + 1.4 * z);
     want.x += F.z * 1.3 * this.side; want.z -= F.x * 1.3 * this.side;   // nach rechts versetzt
-    want.y = p.y + 1.8 - 0.5 * z;
+    // Höhe ruhiger als die Lage (Unebenheiten schlagen nicht durch)
+    this.y = this.init ? this.y + (p.y + 1.8 - 0.5 * z - this.y) * (1 - Math.exp(-dt * 5)) : p.y + 1.8 - 0.5 * z;
+    want.y = this.y + this.dip;
     const k = this.init ? 1 - Math.exp(-dt * 6) : 1;
     this.pos.lerp(want, k);
+    this.pos.y = want.y;
     const g = this.T.ground(this.pos.x, this.pos.z, this.pos.y) + 0.8;
     if (this.pos.y < g) this.pos.y = g;
-    W.copy(p).addScaledVector(F, 6); W.y = p.y + 0.4;
+    W.copy(p).addScaledVector(F, 6); W.y = p.y + 0.4 + this.dip * 0.5;
     this.look.lerp(W, this.init ? 1 - Math.exp(-dt * 8) : 1);
     this.init = true;
     cam.position.copy(this.pos);
     cam.lookAt(this.look);
+    // leicht mit der Schräglage mitneigen
+    const rl = phys.grounded && phys.crashed <= 0 ? (phys.lean || 0) * 0.12 : 0;
+    this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 4));
+    cam.rotateZ(-this.roll);
     const fov = FOV - 8 * z;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }

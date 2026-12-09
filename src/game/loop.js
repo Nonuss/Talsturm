@@ -8,6 +8,7 @@ import { approachSpeed, vEq } from '../trail/features.js';
 import { locate } from '../trail/branch.js';
 const LOOP_R = 30, LOOP_N = 3;
 export const STEP = 1 / 120;
+const VIEW = ['pitch', 'heading', 'lean', 'weight'];   // für weiche Bilder gemischte Werte
 export const MAX_ACC = 0.25;
 const ZERO = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false };
 
@@ -35,6 +36,7 @@ export class GameLoop {
     this.path = path; this.ps = r.s;
     this.s = path.mainS ? path.mainS(r.s) : r.s;
     this.acc = 0;
+    if (this.prev) this.prev.ok = false;   // nach dem Versetzen nicht über den Sprung hinweg mischen
     if (rolling) {
       const v0 = lip ? approachSpeed(path, lip) : Math.min(6, 0.8 * vEq(path.gradeAt(r.s)));
       this.phys.vel.copy(this.phys.frameFwd).multiplyScalar(v0);
@@ -56,8 +58,36 @@ export class GameLoop {
   frame(dtReal, inp) {
     this.acc += Math.min(Math.max(0, dtReal), MAX_ACC);
     let n = 0;
-    while (this.acc >= STEP) { this.tick(inp); this.acc -= STEP; n++; }
+    while (this.acc >= STEP) { this.snap(); this.tick(inp); this.acc -= STEP; n++; }
     return n;
+  }
+
+  /** Lage vor dem Schritt merken (für weiche Bilder zwischen zwei Schritten). */
+  snap() {
+    const P = this.phys, o = this.prev || (this.prev = { pos: P.pos.clone(), cur: P.pos.clone(), w: [0, 0], a: [0, 0], c: {} });
+    o.pos.copy(P.pos);
+    for (const k of VIEW) o[k] = P[k];
+    for (let i = 0; i < 2; i++) { o.w[i] = P.w[i].s; o.a[i] = P.w[i].angle; }
+    o.ok = true;
+  }
+
+  /** fn mit der Lage zwischen letztem und vorletztem Schritt (Anteil acc/STEP) zeichnen, danach zurücksetzen.
+   *  Ohne das ruckelt das Bild, wenn die Bildrate nicht genau zu 120 Schritten je Sekunde passt. */
+  lerpView(fn) {
+    const P = this.phys, o = this.prev;
+    if (!o || !o.ok || P.crashed > 0) return fn();
+    const t = Math.min(1, this.acc / STEP), c = o.c, mix = (a, b) => a + (b - a) * t;
+    o.cur.copy(P.pos);
+    for (const k of VIEW) c[k] = P[k];
+    const cw = [P.w[0].s, P.w[1].s], ca = [P.w[0].angle, P.w[1].angle];
+    P.pos.lerpVectors(o.pos, o.cur, t);
+    for (const k of VIEW) P[k] = k === 'heading' ? o[k] + Math.atan2(Math.sin(c[k] - o[k]), Math.cos(c[k] - o[k])) * t : mix(o[k], c[k]);
+    for (let i = 0; i < 2; i++) { P.w[i].s = mix(o.w[i], cw[i]); P.w[i].angle = mix(o.a[i], ca[i]); }
+    try { fn(); } finally {
+      P.pos.copy(o.cur);
+      for (const k of VIEW) P[k] = c[k];
+      for (let i = 0; i < 2; i++) { P.w[i].s = cw[i]; P.w[i].angle = ca[i]; }
+    }
   }
 
   tick(inp) {

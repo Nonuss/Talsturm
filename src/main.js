@@ -184,8 +184,7 @@ function frame(dtReal) {
   // Menühintergrund: nach dem Ziel wieder oben am Start
   if (RACE && auto === autopilot && loop.s > RACE.finish + 30) loop.place(RACE.start, true);
   const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dtReal, input(dtReal));
-  view(Math.min(dtReal, 0.25));
-  renderer.render(scene, camera);
+  loop.lerpView(() => { view(Math.min(dtReal, 0.25)); renderer.render(scene, camera); });
   return n;
 }
 

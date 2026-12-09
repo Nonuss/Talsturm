@@ -1,6 +1,5 @@
-// Fahrradphysik: ein Körper „Rad plus Fahrer“ mit zwei Radkontakten, feste Schrittweite (zwei Teilschritte je 1/120 s),
-// keine Physik-Bibliothek, gleiche Rechnung in Node und im Spiel. Je Teilschritt: Kurve und Schräglage, je Rad Reifen und
-// Federung (implizit gelöst), Reibkreis, Integration, Hindernisse, Sturzregeln. Fahrtrichtung bei heading 0 ist -z, rechts +x.
+// Fahrradphysik: Körper „Rad plus Fahrer“, zwei Radkontakte, zwei Teilschritte je 1/120 s, ohne Bibliothek, auch in Node.
+// Je Teilschritt: Kurve, Reifen und Federung (implizit), Reibkreis, Hindernisse, Sturz. heading 0 ist -z, rechts +x.
 import * as THREE from 'three';
 
 const G = 9.81;
@@ -8,7 +7,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const DEG = Math.PI / 180;
 
-// ---------------------------------------------------------------- Werte (Startwerte zum Abstimmen, keine Messwerte)
+// ---- Werte (Startwerte zum Abstimmen, keine Messwerte)
 export const BIKE = {
   mass: 91,            // Fahrer 75 kg plus Rad 16 kg
   inertia: 17,         // Nickträgheit um den Schwerpunkt (kg m²)
@@ -199,8 +198,11 @@ export class BikePhysics {
     const kb = smooth(2.0, 4.0, sp);                       // 0 = direktes Lenken (Schritttempo), 1 = über Schräglage
     const onGround = this.w[0].contact || this.w[1].contact;
     // Eingabe gibt die Querbeschleunigung vor, gedeckelt durch Radius und Haftung: langsam eng und aufrecht
-    const gu = B.gripUse, aMax = Math.min((sp * sp) / B.rMin, (gu[0] + (gu[1] - gu[0]) * smooth(4, 10, sp)) * mu * G);
-    this.leanT = onGround ? clamp(Math.atan((steer * aMax) / G), -B.leanMax, B.leanMax) * kb : this.lean * 0.98;
+    // Anlieger: Querneigung zur Kurve hin trägt mit (Schräglage gilt dann zum Boden)
+    const bIn = onGround ? clamp(Math.asin(clamp(this.normal.x * FR.x + this.normal.z * FR.z, -1, 1)) * Math.sign(steer), -0.17, 0.52) : 0;
+    const gu = B.gripUse, aMax = Math.min((sp * sp) / B.rMin, G * Math.tan(Math.atan((gu[0] + (gu[1] - gu[0]) * smooth(4, 10, sp)) * mu) + bIn));
+    const lm = B.leanMax + Math.max(0, bIn);
+    this.leanT = onGround ? clamp(Math.atan((steer * aMax) / G), -lm, lm) * kb : this.lean * 0.98;
     this.lean += (this.leanT - this.lean) * (1 - Math.exp(-dt / B.leanTau));
     let yaw = 0;
     if (onGround) {
@@ -301,8 +303,8 @@ export class BikePhysics {
       W.nx = tN.x; W.ny = tN.y; W.nz = tN.z;
       // Achse und Aufstandspunkt (für Darstellung und Moment)
       W.ax = ax + FU.x * s; W.ay = ay + FU.y * s; W.az = az + FU.z * s;
-      // Federkraft entlang Rahmen-Oben an der Achse; im Manual entlang der Bodennormale (sonst bremst das steile Rad)
-      const D = this.manual ? tN : FU;
+      // Federkraft längs entlang Rahmen-Oben, quer entlang der Bodennormale (Anlieger trägt); im Manual ganz entlang der Normale
+      const D = this.manual ? tN : TMP.copy(FU).addScaledVector(FR, tN.x * FR.x + tN.z * FR.z).normalize();
       ACC.addScaledVector(D, F);
       const rx = (W.ax - p.x) * FH.x + (W.az - p.z) * FH.z, ry = W.ay - p.y;
       const fx = F * (D.x * FH.x + D.z * FH.z), fy = F * D.y;
@@ -448,7 +450,7 @@ export class BikePhysics {
       }
     } else this.manualT = 0;
     this.wPrev = wRaw; this.trickPrev = !!inp.trick;
-    // Abfangen am Boden: Nase weit unten oder weit oben, dann drückt der Fahrer das Rad zurück, statt zu stürzen
+    // Abfangen am Boden: Nase weit unten oder oben, der Fahrer drückt zurück statt zu stürzen
     if (grounded) {
       const rel = wrap(this.pitch - this.refSlope()), kc = Math.min(1, 14 * dt);
       if (rel < -CATCH_NOSE) this.pitchV += (Math.max(this.pitchV, Math.min(4, (-CATCH_NOSE - rel) * 9)) - this.pitchV) * kc;

@@ -45,7 +45,7 @@ export class RiderBike {
     this.root = this.debug.root;
     this.ready = false;
     this.crank = new Crank();
-    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, trick: { kind: null, k: 0 } };
+    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, absorb: 0, absorbV: 0, landT: 9, trick: { kind: null, k: 0 } };
     this.rag = null;
     this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
   }
@@ -132,11 +132,14 @@ export class RiderBike {
     this.shockB.quaternion.copy(T.q);
     this.shockS.position.copy(sS);
     this.shockS.quaternion.copy(T.q);
-    // Lenkung aus der Gierrate (kleiner Winkel bei Tempo, größer langsam), Gabel taucht entlang der Achse ein
+    // Lenkung: langsam aus der Gierrate (echter Einschlag in Kehren), bei Tempo sichtbar aus der Eingabe
+    // (rund 15 Grad bei 10 km/h, 7 Grad bei 40 km/h); in der Luft dreht der Lenker beim Whip leicht mit
     const sp = Math.max(p.speed || 0, 1.5);
-    // in der Luft bleibt der Lenker ruhig (Drehungen kommen aus dem ganzen Rad)
-    const want = p.crashed > 0 ? st.steer : !p.grounded ? 0 : Math.max(-0.5, Math.min(0.5, -(p.yawRate || 0) * B.wheelbase / sp));
-    st.steer = smoothTo(st.steer, want, dt, 0.08);
+    const kin = -(p.yawRate || 0) * B.wheelbase / sp, sIn = p.crashed > 0 || !inp ? 0 : inp.steer || 0;
+    const bl = Math.min(1, Math.max(0, (sp - 2) / 3)), gain = 0.27 - 0.15 * Math.min(1, Math.max(0, (sp - 3) / 8));
+    const want = p.crashed > 0 ? st.steer : !p.grounded ? (inp && inp.trick ? 0 : -sIn * 0.12)
+      : Math.max(-0.55, Math.min(0.55, kin * (1 - bl) + (kin * 0.3 - sIn * gain) * bl));
+    st.steer = smoothTo(st.steer, want, dt, 0.06);
     this.steer.quaternion.setFromAxisAngle(this.axis, st.steer);
     this.slide.position.copy(this.axis).multiplyScalar(s0 / Math.max(0.3, this.axis.y));
     this.wheelF.rotation.x = -p.w[0].angle;
@@ -163,6 +166,15 @@ export class RiderBike {
     if (p.poseKind) st.trick.kind = p.poseKind;
     st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);
     st.lean = smoothTo(st.lean, p.lean || 0, dt, 0.1);
+    // Landung abfangen: Arme und Beine geben nach und strecken sich wieder (gedämpfte Feder, rund 2,5 Hz)
+    const lt = p.landT ?? 9;
+    if (lt < st.landT && p.lastLand) st.absorbV += Math.min(2.2, 0.25 + 0.32 * Math.max(0, p.lastLand.impact || 0));
+    st.landT = lt;
+    for (let t = dt; t > 1e-6; t -= 1 / 120) {   // in kleinen Schritten, sonst schwingt die Feder auf
+      const h = Math.min(t, 1 / 120);
+      st.absorbV += (-245 * st.absorb - 22 * st.absorbV) * h;
+      st.absorb = Math.max(-0.15, Math.min(1, st.absorb + st.absorbV * h));
+    }
     st.man = smoothTo(st.man, p.manual || 0, dt, 0.12);   // Manual-Haltung
     const bike = this.bikeNow();
     this.sol = solveRide(this.rest, this.bikeRest, bike, bodyPose(st));

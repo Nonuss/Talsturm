@@ -70,3 +70,20 @@ test('Dreimal an derselben Stelle gestürzt: Neustart hinter dem Hindernis', () 
   }
   assert.ok(W.loop.s > f.s1, `nach dem dritten Sturz bei ${W.loop.s.toFixed(1)}, Hindernis endet bei ${f.s1.toFixed(1)}`);
 });
+
+test('Bild zwischen zwei Schritten: Lage gemischt, danach unverändert', () => {
+  const { loop, phys: P } = world(3);
+  loop.place(40, true);
+  const inp = { steer: 0, weight: 0, pedal: 1, brakeF: 0, brakeR: 0, hop: false };
+  for (let i = 0; i < 60; i++) loop.frame(1 / 60, inp);
+  loop.frame(1.5 / 120, inp);   // ein Schritt plus halber Rest
+  const cur = P.pos.clone(), prev = loop.prev.pos.clone();
+  let seen = null;
+  loop.lerpView(() => { seen = P.pos.clone(); });
+  const mid = prev.clone().lerp(cur, loop.acc * 120);
+  assert.ok(seen.distanceTo(mid) < 1e-9 && cur.distanceTo(prev) > 0.01);
+  assert.ok(P.pos.equals(cur));
+  loop.place(80);
+  loop.lerpView(() => { seen = P.pos.clone(); });
+  assert.ok(seen.equals(P.pos));   // nach dem Versetzen nicht gemischt
+});
