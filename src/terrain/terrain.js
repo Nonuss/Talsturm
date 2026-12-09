@@ -25,7 +25,8 @@ const ROCK_N = { wald: 4, kehren: 6, drop: 8, platten: 14, holz: 3, flow: 2, spr
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
  *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */
 export function hillRelief(line, p, x, z) {
-  return 1.5 * line.reliefAt(p.s) * (fbm(x / 45 + 100, z / 45) * 2 - 1) + valleyRise(x, z);
+  const o = line.valleyOff || 0;
+  return 1.5 * line.reliefAt(p.s) * (fbm(x / 45 + 100, (z + o) / 45) * 2 - 1) + valleyRise(x, z, o);
 }
 
 export function makeTerrain(line) {

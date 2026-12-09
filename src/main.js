@@ -28,7 +28,7 @@ import { makeLine } from './trail/make.js';
 import { GRATHANG } from './trail/courses/grathang.js';
 import { Race, offCourse } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
-import { buildRaceProps } from './render/raceprops.js';
+import { buildRaceProps, buildStartProps } from './render/raceprops.js';
 import { Menu } from './ui/menu.js';
 import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
@@ -75,6 +75,8 @@ loop.onZone = (z) => hud.zone(z);
 
 // Rennen: Uhr in den festen Schritten der Schleife, Zurücksetzen ab 3 m außerhalb des Absperrbands (Uhr läuft weiter)
 let race = null, rhud = null;
+// Endlos: Starttor mit Starthaus kurz vor dem Fahrer (er startet bei 5 m)
+if (!RACE) document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildStartProps(line, terrain, Q, 6.5)));
 if (RACE) {
   race = new Race(RACE);
   rhud = new RaceHud();

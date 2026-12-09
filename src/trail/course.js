@@ -16,6 +16,7 @@ export class CourseLine extends TrailLine {
     super(plan.seed);
     this.plan = plan;
     this.desc = { course: plan.id };
+    this.worldSeed = 0; this.valleyOff = 0;   // Rennstrecke: immer dieselbe Kulisse
     this.end = plan.finish;
     let s = 0;
     const n = plan.zones.length;

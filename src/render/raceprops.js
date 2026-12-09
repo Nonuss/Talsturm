@@ -193,3 +193,30 @@ export function buildRaceProps(line, plan, terrain, Q) {
   root.traverse((o) => { if (o.isMesh && o.receiveShadow === false) o.receiveShadow = shadows && o.geometry.type === 'BoxGeometry'; });
   return root;
 }
+
+/** Endlos: Starttor mit Starthaus und zwei Fahnen am Beginn des Trails (ohne Band und Zeitnahme). */
+export function startLayout(line, terrain, s) {
+  line.ensure(s + 20);
+  const half = line.at(s).width / 2 + 0.6;
+  const start = { ...at(line, terrain, s, 0), kind: 'start', i: -1, half };
+  const flags = [-1, 1].map((side) => ({ ...at(line, terrain, s + 1.5, side * (half + 1.2)), side }));
+  return { start, flags };
+}
+
+export function buildStartProps(line, terrain, Q, s) {
+  const L = startLayout(line, terrain, s), root = new THREE.Group(), shadows = Q.shadow > 0;
+  root.name = 'starthaus';
+  const M = { wood: new THREE.MeshLambertMaterial({ color: COL.wood }), dark: new THREE.MeshLambertMaterial({ color: COL.dark }) };
+  root.add(arch(L.start, 'START', M, shadows), startHouse(L.start, M, shadows));
+  const flagMat = new THREE.MeshBasicMaterial({ map: textTex('TALSTURM', 96, 512, '#17211b', '#c6d64a', true), side: THREE.DoubleSide });
+  for (const f of L.flags) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.6, 5), M.dark);
+    pole.position.set(f.x, f.y + 1.8, f.z);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.6), flagMat);
+    cloth.position.set(f.x - f.side * Math.cos(f.heading) * 0.32, f.y + 2.2, f.z - f.side * Math.sin(f.heading) * 0.32);
+    const nx = -Math.sin(f.heading) - f.side * Math.cos(f.heading), nz = Math.cos(f.heading) - f.side * Math.sin(f.heading);
+    cloth.rotation.y = Math.atan2(nx, nz);
+    root.add(pole, cloth);
+  }
+  return root;
+}

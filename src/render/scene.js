@@ -47,7 +47,7 @@ export class GreyWorld {
     scene.add(this.root);
 
     // Himmel, Sonne, Dunst und Fernberge
-    this.skyBox = new Sky(scene, Q);
+    this.skyBox = new Sky(scene, Q, line.worldSeed || 0);
     this.sun = this.skyBox.sun;
     // Talflanken links und rechts, bis 2.000 m voraus
     this.flanks = new Flanks(scene, line, Q, AHEAD);

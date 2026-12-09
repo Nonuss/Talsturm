@@ -37,7 +37,7 @@ export function zoneSequence(seed, count) {
   for (let i = 0; i < count; i++) {
     const prev = out[i - 1];
     let kind, diff;
-    if (i === 0) { kind = 'flow'; diff = 'blau'; }
+    if (i === 0) { kind = mulberry32(seed * 31 + 7)() < 0.6 ? 'flow' : 'alm'; diff = 'blau'; }   // ruhiger Start, nicht immer gleich
     else for (;;) {
       kind = drawKind();
       diff = pick(DIFFS[kind]);

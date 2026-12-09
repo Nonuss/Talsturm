@@ -11,13 +11,16 @@ test('Präfix bleibt gleich, wenn mehr Abschnitte erzeugt werden', () => {
   assert.deepEqual(zoneSequence(7, 30), zoneSequence(7, 40).slice(0, 30));
 });
 
-test('Start ist blauer Flow', () => {
+test('Start ist ruhig (blauer Flow oder Alm), aber nicht immer gleich', () => {
+  const kinds = new Set();
   for (let seed = 1; seed <= 20; seed++) {
     const z = zoneSequence(seed, 1)[0];
-    assert.equal(z.kind, 'flow');
+    kinds.add(z.kind);
+    assert.ok(z.kind === 'flow' || z.kind === 'alm');
     assert.equal(z.diff, 'blau');
     assert.equal(z.s0, 0);
   }
+  assert.equal(kinds.size, 2);
 });
 
 test('Längen, Schwierigkeiten und Wechselregeln', () => {

@@ -6,8 +6,9 @@ import { clamp, smoothstep, vnoise, fbm } from '../mathutil.js';
 export const VALLEY = { inner: 140, foot: 260, top: 2200 };
 const GRADE = 0.13;   // mittleres Gefälle jenseits der erzeugten Linie
 
-/** Höhe über dem Hang (m) an x, z; 0 in der Talsohle. */
-export function valleyRise(x, z) {
+/** Höhe über dem Hang (m) an x, z; 0 in der Talsohle. off verschiebt das Relief entlang des Tals (je Welt anders). */
+export function valleyRise(x, z, off = 0) {
+  z += off;
   const ax = Math.abs(x);
   if (ax <= VALLEY.inner) return 0;
   const side = x < 0 ? -1 : 1;

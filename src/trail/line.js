@@ -25,6 +25,9 @@ export class TrailLine {
   constructor(seed) {
     this.seed = seed;
     this.desc = { seed };   // Beschreibung für den Hintergrund-Thread (makeLine)
+    // Endlos: jede Welt mit eigenen Talflanken und Fernbergen (die Rennstrecke setzt 0)
+    this.worldSeed = seed;
+    this.valleyOff = 5000 + (seed % 1009) * 997;
     this.zones = [];
     this.zp = [];           // Werte je Abschnitt: grade, width
     this.X = [0]; this.Z = [0]; this.Y = [0]; this.H = [0]; this.K = [0]; this.XS = []; this.BK = [];

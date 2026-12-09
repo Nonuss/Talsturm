@@ -61,3 +61,12 @@ test('Hanghöhe jenseits der erzeugten Linie ohne Nachladen', () => {
   assert.equal(L.fin, fin);
   assert.ok(Math.abs(y - (L.at(L.fin - 1).y - 0.13 * 1000)) < 1);
 });
+
+test('Endlos: jede Welt hat andere Talflanken, die Rennstrecke immer dieselben', async () => {
+  const { hillRelief } = await import('../src/terrain/terrain.js');
+  const { makeLine } = await import('../src/trail/make.js');
+  const far = (L) => { L.ensure(300); const p = L.at(200); return hillRelief(L, p, 900, p.z); };
+  const a = far(new TrailLine(11)), b = far(new TrailLine(4242));
+  assert.ok(Math.abs(a - b) > 5, `Flanken gleich: ${a} ${b}`);
+  assert.equal(makeLine({ course: 'grathang' }).valleyOff, 0);
+});

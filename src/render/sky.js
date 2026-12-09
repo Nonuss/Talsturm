@@ -12,8 +12,8 @@ export const HAZE = new THREE.Color().setRGB(0.6, 0.69, 0.79);
 export function fogFor(view) { return { near: 220, far: Math.max(3000, view * 3.5) }; }
 
 export class Sky {
-  constructor(scene, q) {
-    this.scene = scene; this.q = q;
+  constructor(scene, q, seed = 0) {
+    this.scene = scene; this.q = q; this.wseed = seed;
     const f = fogFor(q.view);
     scene.fog = new THREE.Fog(HAZE, f.near, f.far);
     this.hemi = new THREE.HemisphereLight(new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
@@ -214,14 +214,15 @@ export class Sky {
       m.frustumCulled = false;
       this.peaks.add(m);
     };
-    const R = mulberry32(99);
+    const R = mulberry32(99 + this.wseed * 13), J = mulberry32(this.wseed * 7 + 3);
     const defs = [
       [-1500, 600, 1300, 2100], [1700, 300, 1500, 2400], [0, 1700, 1700, 2300],
       [-1900, -900, 1400, 2000], [1500, -1100, 1200, 1700], [-1700, -2400, 1500, 2200], [2000, -2600, 1600, 2500],
       [-1200, -4200, 1500, 1900], [900, -4700, 1700, 2300], [2600, -4300, 1500, 2000], [-2900, -3900, 1700, 2500],
       [0, -6200, 2200, 2700], [-3300, -1600, 1700, 2400], [3300, -1200, 1700, 2300], [3600, -5600, 2000, 2600], [-3400, -6000, 2000, 2500],
     ];
-    for (const [x, z, Rr, H] of defs) {
+    for (let [x, z, Rr, H] of defs) {
+      if (this.wseed) { x += (J() - 0.5) * 900; z += (J() - 0.5) * 700; H *= 0.8 + 0.4 * J(); }   // Endlos: Fernberge je Welt anders
       const dist = Math.hypot(x, z + 1200);
       peak(x, z, -900, Rr, H, R() * 50, clamp(0.04 + dist / 15000, 0.04, 0.5));
     }
