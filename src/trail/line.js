@@ -10,15 +10,17 @@ import { planBranch, branchFeatures } from './branch.js';
 
 const DEG = Math.PI / 180;
 // Gefälle (Anteil), Breite (m), kleinster Radius (m), Zielrichtungen (Grad) und wie lange sie gelten (m)
+// Seit 9.12. (Noah: schneller, keine langen Geraden): steiler, öfter Richtungswechsel; gerade nur die steile
+// Sprunglinie mit großen Tables. undul: Wellen im Gefälle (Steilstufen und flachere Bänke), Anteil am Gefälle.
 export const KIND_SPEC = {
-  flow:    { grade: [0.09, 0.14], width: [2.0, 2.6], radius: 12,  head: [20, 50], seg: [25, 45], berm: true },
-  sprung:  { grade: [0.11, 0.14], width: [2.5, 3.0], radius: 25,  head: [0, 15],  seg: [50, 80], berm: true },
-  wald:    { grade: [0.14, 0.20], width: [1.2, 1.6], radius: 7,   head: [15, 45], seg: [12, 25] },
-  drop:    { grade: [0.15, 0.20], width: [1.5, 2.0], radius: 15,  head: [5, 30],  seg: [35, 55] },
-  holz:    { grade: [0.08, 0.12], width: [1.0, 1.4], radius: 15,  head: [5, 25],  seg: [35, 55] },
-  kehren:  { grade: [0.13, 0.17], width: [2.0, 2.6], radius: 7,   head: [52, 52], seg: [20, 28], berm: true, zigzag: true },   // weiter und flacher seit 8.12.
-  platten: { grade: [0.15, 0.22], width: [2.0, 3.0], radius: 15,  head: [10, 35], seg: [25, 45] },
-  alm:     { grade: [0.06, 0.09], width: [3.0, 4.0], radius: 30,  head: [5, 25],  seg: [40, 80] },
+  flow:    { grade: [0.14, 0.19], width: [2.2, 2.8], radius: 13,  head: [25, 55], seg: [16, 30], berm: true, undul: 0.2 },
+  sprung:  { grade: [0.17, 0.21], width: [2.6, 3.0], radius: 25,  head: [0, 12],  seg: [50, 80], berm: true },
+  wald:    { grade: [0.15, 0.2], width: [1.2, 1.6], radius: 7,   head: [20, 50], seg: [10, 20], undul: 0.25 },
+  drop:    { grade: [0.18, 0.23], width: [1.5, 2.0], radius: 15,  head: [10, 30], seg: [30, 45] },
+  holz:    { grade: [0.11, 0.15], width: [1.0, 1.4], radius: 15,  head: [10, 30], seg: [25, 40] },
+  kehren:  { grade: [0.14, 0.17], width: [2.0, 2.6], radius: 7,   head: [52, 52], seg: [20, 28], berm: true, zigzag: true },
+  platten: { grade: [0.17, 0.22], width: [2.0, 3.0], radius: 15,  head: [15, 40], seg: [16, 30], undul: 0.25 },
+  alm:     { grade: [0.13, 0.17], width: [3.0, 4.0], radius: 20,  head: [25, 50], seg: [22, 38], berm: true, undul: 0.4 },
 };
 const LAG = 12;       // so weit hinter der Erzeugung gelten Werte als fest (Glättung von Anliegern)
 
@@ -48,7 +50,7 @@ export class TrailLine {
     this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
     for (let i = this.zp.length; i < this.zones.length; i++) {
       const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
-      this.zp.push({ grade: (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1 });
+      this.zp.push({ grade: (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1, undul: K.undul || 0 });
     }
   }
   _zoneIdx(s) {
@@ -67,6 +69,13 @@ export class TrailLine {
     return v;
   }
   gradeAt(s) { return this._blend(s, 'grade', 10); }
+  /** Gefälle mit Wellen (Steilstufen und Bänke, rund 70 und 37 m lang); daraus entsteht die Höhe der Linie. */
+  slopeAt(s) {
+    const a = this._blend(s, 'undul', 20);
+    if (!a) return this.gradeAt(s);
+    const ph = (this.seed % 997) * 0.37;
+    return this.gradeAt(s) * (1 + a * (0.65 * Math.sin(s * 0.0898 + ph) + 0.35 * Math.sin(s * 0.17 + ph * 2.3)));
+  }
   widthAt(s) { return this._blend(s, 'width', 5); }
   /** Stärke des Geländereliefs neben dem Trail (in steilen Kehren schwächer), weich über ±20 m. */
   reliefAt(s) { return this._blend(s, 'relief', 20); }
@@ -97,7 +106,7 @@ export class TrailLine {
       const hm = (h0 + h1) / 2;
       this.X.push(this.X[s] + Math.sin(hm));
       this.Z.push(this.Z[s] - Math.cos(hm));
-      this.Y.push(this.Y[s] - this.gradeAt(s + 0.5));
+      this.Y.push(this.Y[s] - this.slopeAt(s + 0.5));
       this.H.push(h1);
       this.raw = s + 1;
     }

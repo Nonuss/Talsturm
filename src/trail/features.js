@@ -176,8 +176,11 @@ export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
   // kv: Abhebetempo im Verhältnis zum Kantentempo (feste Strecke: am Bot gemessen); Spanne LO bis HI wandert mit
   const tol = opts.tol ?? 1, k = LAUNCH, kv0 = opts.kv ?? k.kv, sc = (e) => [kv0 + (e[0] - k.kv) * tol, k.ka + (e[1] - k.ka) * tol];
   const same = tol === 1 && opts.kv === undefined, LO = same ? k.lo : sc(k.lo), HI = same ? k.hi : sc(k.hi);
-  let h = opts.h !== undefined ? opts.h : type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3;
-  if (big && opts.h === undefined) h = 1.4 + rnd() * 0.4;   // große Table: höher, damit die Landung lang genug für die Tempospanne wird
+  // bei mehr Tempo höher, sonst reicht die Landung nicht für die Tempospanne
+  let h = opts.h !== undefined ? opts.h : (type === 'table' && diff === 'blau' ? 0.5 + rnd() * 0.2 : diff === 'schwarz' && type === 'table' ? 1.0 + rnd() * 0.4 : 0.8 + rnd() * 0.3) + clamp((vE - 9) * 0.45, 0, 1);
+  if (type !== 'table' && opts.h === undefined) h = Math.min(h, 1.7);   // Lücken nie höher: auch ohne Eingabe landbar
+  // große Table: höher, damit die Landung lang genug für die Tempospanne wird; auf steilen Sprunglinien bis 2,4 m
+  if (big && opts.h === undefined) h = 1.4 + rnd() * 0.4 + clamp((vE - 10) * 0.3, 0, 0.6);
   // Sprunglinie (Stufe 3): steilere Kante und mehr Tempo, rund eine Sekunde Luft für Flips und Drehungen
   // Tempo, das man mit Treten auf diesem Gefälle sicher erreicht (gemessen: 7,5 m/s bei 4 %, 9,7 m/s bei 12 %), mit Rand;
   // Zweig-Sprunglinie: kurzer Anlauf, deshalb weniger (ped) und nach dem Gefälle der 40 m davor (gRun)
@@ -191,7 +194,7 @@ export function designJump(type, sLip, g, rnd, diff, big = false, opts = {}) {
     if (!fixed && big && v < (opts.vBig ?? 8)) { if (opts.onlyBig && h > 1.2) continue; return opts.onlyBig ? null : designJump(type, sLip, g, rnd, diff); }
     const hl = type !== 'stepdown' ? h : opts.hl !== undefined ? Math.min(opts.hl, h - 0.2) : Math.max(0.4, h - 0.3 - rnd() * 0.2);
     // Stepdown: tiefere Landung, deshalb flacher (0,35), damit sie lang genug für langsame und schnelle Bahn wird
-    const D = opts.D ?? (type === 'stepdown' ? 0.35 : 0.5), Lk = 1, Lt = Math.min(opts.lt ?? (big ? 10 : 4.5), (2.2 * hl) / D);
+    const D = opts.D ?? (type === 'stepdown' ? 0.35 : 0.5), Lk = 1, Lt = Math.min(opts.lt ?? (big ? 10 : 4.5 + clamp((vE - 9) * 1.8, 0, 5.5)), (2.2 * hl) / D);
     const fl = faceLength({ Lk, hk: hl, D, Lt });
     let best = null;
     const lip = (f) => (jumpProfile(f, 0) - jumpProfile(f, -0.15)) / 0.15 - g;
@@ -230,7 +233,8 @@ export function designDrop(type, sLip, g, h, v = vEq(g)) {
   const len = ramp + h / rate;
   return {
     type, s0: sLip - 3, s1: sLip + len, sLip, sLand0: sLip + Math.max(0.3, (xs[0] ?? 0.5) - 0.5),
-    sLand1: sLip + (xs[2] ?? len) + 2.5, vDesign: v, height: h, p: f.p,
+    // hinter einer Stufe ist der ganze Abfall landbar (Hang läuft gleich weiter)
+    sLand1: sLip + (type === 'step' ? Math.max(xs[2] ?? 0, len) : xs[2] ?? len) + 2.5, vDesign: v, height: h, p: f.p,
   };
 }
 

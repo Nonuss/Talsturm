@@ -25,7 +25,7 @@ export class CourseLine extends TrailLine {
       s += z.len;
       return o;
     });
-    this.zp = plan.zones.map((z) => ({ grade: z.grade, width: z.width, relief: z.relief ?? 1 }));
+    this.zp = plan.zones.map((z) => ({ grade: z.grade, width: z.width, relief: z.relief ?? 1, undul: 0 }));
     this.ctl = { zone: -1, k: 0, left: 0 };
     this.featZone = Infinity;   // keine Zufallshindernisse
     this.ensure(plan.finish + 300);

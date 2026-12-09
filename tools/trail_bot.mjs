@@ -16,7 +16,7 @@ const SEEDS = Number(process.argv[2]) || 20, KM = Number(process.argv[3]) || 3;
 const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
 const LA0 = Number(process.env.LA0 ?? 2), LA1 = Number(process.env.LA1 ?? 0.4), GAIN = Number(process.env.GAIN ?? 4), DAMP = Number(process.env.DAMP ?? 0.35);
 const AIR_K = Number(process.env.AIR_K ?? 3);   // Gewicht je Radiant Nickfehler in der Luft (harter Stil)
-const CRUISE = { flow: 7, sprung: 8, wald: 5, drop: 5.5, holz: 5, kehren: 3.5, platten: 5, alm: 8, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
+const CRUISE = { flow: 9, sprung: 10, wald: 5, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
 // COURSE=grathang: feste Rennstrecke einmal je Stil bis zur Ziellinie, mit Tabelle je Sprung und Zielzeit
 const COURSE = process.env.COURSE ? COURSES[process.env.COURSE] : null;
 

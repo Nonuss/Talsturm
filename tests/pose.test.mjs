@@ -62,6 +62,7 @@ test('Haltungen in allen Lagen erreichbar (Gewicht, Hocke, Luft, Hop, Kurve, Len
   const cases = [];
   for (const weight of [-1, 0, 1]) for (const crouch of [0, 1]) for (const air of [0, 1]) for (const lean of [-0.7, 0.7])
     cases.push({ weight, crouch, air, lean, hop: air ? 0 : crouch, pump: crouch * 0.04 });
+  for (const weight of [-1, 1]) for (const pumpD of [-0.3, 0.3]) for (const lean of [-0.7, 0.7]) cases.push({ weight, crouch: 0.5, lean, hop: 0.2, pumpD });   // Pumpen
   let n = 0;
   for (const st of cases) for (const crank of [0, 1.3, Math.PI / 2, 2.4, Math.PI, 4.2, 5.6]) for (const steer of [-0.45, 0, 0.45]) {
     const bike = bikeAt(crank, steer);

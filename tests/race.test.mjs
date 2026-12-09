@@ -118,11 +118,11 @@ test('Zeit und Medaille', () => {
   assert.equal(medal(105, PLAN), 'silber');
   assert.equal(medal(120, PLAN), 'bronze');
   assert.equal(medal(121, PLAN), null);
-  // Grenzen aus der harten Bot-Zeit 4:19,96 (8.12.2026, nach den leichteren Kehren): mal 1,03, 1,10 und 1,20
-  assert.deepEqual(GRATHANG.medals, { gold: 267.76, silber: 285.96, bronze: 311.95 });
-  assert.equal(medal(260.26, GRATHANG), 'gold');
-  assert.equal(medal(300, GRATHANG), 'bronze');
-  assert.equal(medal(320, GRATHANG), null);
+  // Grenzen aus der harten Bot-Zeit 4:02,03 (9.12.2026, schnelleres Grundtempo): mal 1,03, 1,10 und 1,20
+  assert.deepEqual(GRATHANG.medals, { gold: 249.29, silber: 266.23, bronze: 290.44 });
+  assert.equal(medal(249, GRATHANG), 'gold');
+  assert.equal(medal(285, GRATHANG), 'bronze');
+  assert.equal(medal(292, GRATHANG), null);
   assert.equal(medal(50, { medals: { gold: 0 } }), null);   // ohne Grenzen keine Medaille
 });
 

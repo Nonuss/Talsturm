@@ -471,10 +471,12 @@ export class BikePhysics {
 
     // ---- Pumpen (Shift am Boden): Rückseite einer Welle schiebt an, vorn bremst es
     this.pumpHold = grounded && !!inp.pump && !this.manual && sp > 2;
+    this.pumpD = 0;
     if (this.pumpHold) {
       const h = (u) => T.ground(p.x + FH.x * u, p.z + FH.z * u, 1e9);
       const d = clamp((h(-1) - h(1)) / 2 - (h(-6) - h(6)) / 12, -0.3, 0.3);
       v.addScaledVector(FH, G * PUMP * d * dt);
+      this.pumpD = d;   // für den Fahrer: > 0 Rückseite (drücken), < 0 Vorderseite (einfedern)
     }
     // ---- Bunny Hop: Leertaste spannt vor, Loslassen springt
     if (inp.hop && (grounded || this.airTime < 0.12)) this.preload = Math.min(1, this.preload + dt / 0.35);
@@ -711,7 +713,7 @@ export class BikePhysics {
     if (p.y <= g + 0.05) {
       if (p.y < g) { p.y = g; if (v.y < 0) v.y = 0; }
       const sp = Math.hypot(v.x, v.z);
-      if (sp > 1e-3) { const k = Math.max(0, sp - (5.5 + 0.3 * sp) * dt) / sp; v.x *= k; v.z *= k; }
+      if (sp > 1e-3) { const k = Math.max(0, sp - (7 + 0.3 * sp) * dt) / sp; v.x *= k; v.z *= k; }
       this.grounded = true;
     }
     this.crashPose = Math.min(1, this.crashPose + dt * 2.5);

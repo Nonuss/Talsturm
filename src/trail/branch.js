@@ -176,11 +176,13 @@ function shape(line, a, b, side, D, w, grade) {
     const r = Math.min(15, i, m - 1 - i);
     let s = 0;
     for (let j = i - r; j <= i + r; j++) s += yh[j];
-    const n = line.nearest(X[i], Z[i]), k = smoothstep(u0, u0 + 8, Math.abs(n.u)), y = line.at(n.s).y;
+    // Fläche der Hauptlinie samt Querneigung (Anlieger) an einem Punkt
+    const surf = (q) => { const a = line.at(q.s); return a.y + a.xs * clamp(q.u, -a.width / 2, a.width / 2); };
+    const n = line.nearest(X[i], Z[i]), k = smoothstep(u0, u0 + 8, Math.abs(n.u)), y = surf(n);
     Y.push(y * (1 - k) + k * s / (2 * r + 1));
     // Querneigung wie die Fläche der Hauptlinie (der Zweig läuft schräg zu ihr), außerhalb eben
     const c = line.nearest(X[i] + Math.cos(H[i]), Z[i] + Math.sin(H[i]));
-    XS.push((line.at(c.s).y - y) * (1 - k));
+    XS.push((surf(c) - y) * (1 - k));
   }
   return { X, Z, Y, H, K, XS };
 }

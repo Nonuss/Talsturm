@@ -29,9 +29,10 @@ test('Gefälle, Breite und Radius liegen im Band der Art', () => {
     for (let s = 2; s <= 2998; s++) {
       const e = edgeDist(L, s), z = L.zoneAt(s), K = KIND_SPEC[z.kind];
       const a = L.at(s - 1), b = L.at(s + 1);
-      if (e > 12) {
-        const g = (a.y - b.y) / 2, gk = GRADE_K[z.biome] || 1;   // Nebelwald steiler (biome.js)
-        assert.ok(g >= K.grade[0] * gk - 1e-6 && g <= K.grade[1] * gk + 1e-6, `Gefälle ${g} ${z.kind} s=${s}`);
+      if (e > 22) {   // Wellen gleiten über ±20 m
+        const g = (a.y - b.y) / 2, gk = GRADE_K[z.biome] || 1, u = K.undul || 0;   // Nebelwald steiler, Wellen im Gefälle
+        assert.ok(g >= K.grade[0] * gk * (1 - u) - 1e-6 && g <= K.grade[1] * gk * (1 + u) + 1e-6, `Gefälle ${g} ${z.kind} s=${s}`);
+        assert.ok(g > 0.04, `Trail steigt nie an: ${g} s=${s}`);
       }
       if (e > 6) {
         const w = L.at(s).width;

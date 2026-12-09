@@ -45,7 +45,7 @@ export class RiderBike {
     this.root = this.debug.root;
     this.ready = false;
     this.crank = new Crank();
-    this.st = { weight: 0, crouch: 0, pump: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, absorb: 0, absorbV: 0, landT: 9, trick: { kind: null, k: 0 } };
+    this.st = { weight: 0, crouch: 0, pump: 0, pumpD: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, absorb: 0, absorbV: 0, landT: 9, trick: { kind: null, k: 0 } };
     this.rag = null;
     this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
   }
@@ -161,7 +161,8 @@ export class RiderBike {
     const svA = ((p.w[0].sv || 0) + (p.w[1].sv || 0)) / 2;
     st.pump = smoothTo(st.pump, Math.max(-0.04, Math.min(0.05, svA * 0.035)), dt, 0.06);
     st.air = smoothTo(st.air, air, dt, 0.18);
-    st.hop = smoothTo(st.hop, Math.max(p.preload || 0, p.pumpHold ? 0.7 : 0), dt, 0.07);   // Vorspannen, Pumpen
+    st.hop = smoothTo(st.hop, Math.max(p.preload || 0, p.pumpHold ? 0.2 : 0), dt, 0.07);   // Vorspannen, Pumpbereitschaft
+    st.pumpD = smoothTo(st.pumpD, p.pumpD || 0, dt, 0.06);   // Pumpen: vorn einfedern, hinten drücken
     // Trick-Pose aus der Physik (die Physik hält sie schon weich, hier nur gegen Sprünge geglättet)
     if (p.poseKind) st.trick.kind = p.poseKind;
     st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);

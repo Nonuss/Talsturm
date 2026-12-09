@@ -12,7 +12,7 @@ export const GRATHANG = {
   start: 3,
   splits: [480, 1160, 1600],
   finish: 1915,
-  medals: { gold: 267.76, silber: 285.96, bronze: 311.95 },   // harter Bot 4:19,96 (tools/trail_bot.mjs, 8.12.2026) mal 1,03, 1,10, 1,20
+  medals: { gold: 249.29, silber: 266.23, bronze: 290.44 },   // harter Bot 4:02,03 (tools/trail_bot.mjs, 9.12.2026, schnelleres Grundtempo) mal 1,03, 1,10, 1,20
   zones: [
     { kind: 'grat', diff: 'rot', name: 'Starthaus', len: 40, grade: 0.34, width: 2.4, radius: 30, path: [[1e9, 0]] },
     { kind: 'grat', diff: 'rot', name: 'Gratweg', len: 130, grade: 0.17, width: 2.4, radius: 18, path: [[30, 15], [40, -20], [1e9, 5]] },

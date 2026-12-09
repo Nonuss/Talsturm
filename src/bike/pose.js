@@ -179,20 +179,24 @@ export function solveRide(rest, bikeRest, bike, body) {
       }
       case 'Neck': case 'Head': {
         const d = qrot(B[name].q, Y);
-        return add(h, qrot(qaxis([1, 0, 0], body.head), d));
+        return add(h, qrot(qaxis([0, 0, 1], -(body.look || 0) * 0.45), qrot(qaxis([1, 0, 0], body.head), d)));
       }
       case 'UpperArmL': case 'UpperArmR':
         return ik2(h, wristT[s], Lg.upper, Lg.fore, [s === 'L' ? -1 : 1, 0.35, 0.45]);
       case 'ForeArmL': case 'ForeArmR': return wristT[s];
       case 'HandL': case 'HandR': return handT[s];
       case 'ThighL': case 'ThighR':
-        return ik2(h, ankleT[s], Lg.thigh, Lg.shin, [s === 'L' ? -0.15 : 0.15, 0.2, -1]);
+        { const sg = s === 'L' ? -1 : 1; return ik2(h, ankleT[s], Lg.thigh, Lg.shin, [sg * (0.15 + 1.2 * Math.max(0, sg * (body.knee || 0))), 0.2, -1]); }
       case 'ShinL': case 'ShinR': return ankleT[s];
       case 'FootL': case 'FootR': return toeT[s];
       default: return null;
     }
   };
-  return solveFK(rest, rootPos, hipsQ, tgt);
+  const sol = solveFK(rest, rootPos, hipsQ, tgt);
+  // Blick in die Kurve: Kopf dreht um die Hochachse zur Innenseite
+  const yaw = -Math.max(-0.6, Math.min(0.6, (body.look || 0) * 0.9));
+  if (Math.abs(yaw) > 1e-3 && sol.q.Head) sol.q.Head = qmul(qaxis([0, 1, 0], yaw), sol.q.Head);
+  return sol;
 }
 
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -217,13 +221,17 @@ export function bodyPose(st) {
   // man > 0 Manual: Hüfte weit hinten und tief, Arme gestreckt; man < 0 Nose Manual: Körper über den Lenker
   const mb = Math.max(0, st.man || 0), mf = Math.max(0, -(st.man || 0));
   const ab = st.absorb || 0, ln = st.lean || 0;   // Landung abfangen, Schräglage
-  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0) + mb * 0.16 - mf * 0.03 + ab * 0.13;
+  // Pumpen: an der Vorderseite einer Welle einfedern, an der Rückseite das Rad mit gestreckten Beinen wegdrücken
+  const pd = Math.max(-0.3, Math.min(0.3, st.pumpD || 0));
+  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0) + mb * 0.16 - mf * 0.03 + ab * 0.13 - pd * 0.26;
   const tr = st.trick, T = tr && TRICK[tr.kind], k = T ? tr.k : 0, th = (T && T.hip) || [0, 0, 0];
   return {
     // Kurve: das Rad liegt schräger als der Körper, Hüfte leicht nach außen (wie auf losem Boden gefahren)
-    hip: [th[0] * k - ln * 0.05, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k + mb * 0.17 - mf * 0.12 + ab * 0.03],
-    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k + mb * 0.05 + mf * 0.2 + ab * 0.2,
-    roll: ln * 0.25 + ((T && T.roll) || 0) * k,
+    hip: [th[0] * k - ln * 0.07, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k + mb * 0.17 - mf * 0.12 + ab * 0.03 - pd * 0.06],
+    pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k + mb * 0.05 + mf * 0.2 + ab * 0.2 + pd * 0.3,
+    roll: ln * 0.34 + ((T && T.roll) || 0) * k,
+    // Kurve: Kopf bleibt waagrecht und schaut hinein, inneres Knie nach außen
+    look: ln, knee: ln * (1 - k),
     head: -(w * 0.16 + cr * 0.1 + air * 0.12 + ab * 0.2) * 0.8 + ((T && T.head) || 0) * k + mb * 0.25 - mf * 0.1,
     trick: tr,
   };
