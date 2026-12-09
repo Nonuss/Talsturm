@@ -1,6 +1,7 @@
 // Abschnitte des endlosen Trails (Entwurf 5.2): Art, Schwierigkeit, Länge und Name.
 // Regeln: nie zweimal dieselbe Art, nie zwei schwarze hintereinander, nach höchstens drei anspruchsvollen eine Ruhezone.
 import { mulberry32 } from '../mathutil.js';
+import { BIOME_IDS, KIND_WEIGHT, NAMES as BNAMES } from './biome.js';
 
 export const KINDS = ['flow', 'sprung', 'wald', 'drop', 'holz', 'kehren', 'platten', 'alm'];
 export const DIFFS = {
@@ -26,17 +27,24 @@ export const isRest = (z) => z.kind === 'alm' || (z.kind === 'flow' && z.diff ==
 export function zoneSequence(seed, count) {
   const rnd = mulberry32(seed * 7919 + 13);
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
-  const total = KINDS.reduce((a, k) => a + WEIGHT[k], 0);
+  // Welten: eigener Zufall, damit die Abfolge der Arten innerhalb einer Welt ruhig bleibt
+  const br = mulberry32(seed * 97 + 5);
+  let biome = BIOME_IDS[Math.floor(br() * BIOME_IDS.length)], runLeft = 4 + Math.floor(br() * 4);
   const drawKind = () => {
+    const W = KIND_WEIGHT[biome], total = KINDS.reduce((a, k) => a + (W[k] || 0), 0);
     let r = rnd() * total;
-    for (const k of KINDS) { r -= WEIGHT[k]; if (r < 0) return k; }
-    return KINDS[KINDS.length - 1];
+    for (const k of KINDS) { r -= W[k] || 0; if (r < 0) return k; }
+    return 'flow';
   };
   const out = [];
   let s = 0, run = 0;
   for (let i = 0; i < count; i++) {
     const prev = out[i - 1];
     let kind, diff;
+    if (i > 0 && --runLeft <= 0) {
+      const others = BIOME_IDS.filter((b) => b !== biome);
+      biome = others[Math.floor(br() * others.length)]; runLeft = 4 + Math.floor(br() * 4);
+    }
     if (i === 0) { kind = mulberry32(seed * 31 + 7)() < 0.6 ? 'flow' : 'alm'; diff = 'blau'; }   // ruhiger Start, nicht immer gleich
     else for (;;) {
       kind = drawKind();
@@ -47,7 +55,8 @@ export function zoneSequence(seed, count) {
       break;
     }
     const len = 150 + Math.floor(rnd() * 251);
-    const z = { i, kind, diff, len, s0: s, s1: s + len, name: pick(NAMES[kind]) };
+    const nm = pick(NAMES[kind]), bn = BNAMES[biome] && BNAMES[biome][kind];
+    const z = { i, kind, diff, len, s0: s, s1: s + len, name: bn ? bn[Math.floor(rnd() * bn.length)] : nm, biome };
     out.push(z);
     s = z.s1;
     run = isRest(z) ? 0 : run + 1;

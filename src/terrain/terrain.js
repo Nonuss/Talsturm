@@ -8,6 +8,7 @@ import { featureDy, bypassAt, nearFeature } from '../trail/features.js';
 import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 import { branchesAt } from '../trail/branch.js';
+import { paletteAt } from '../trail/biome.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -92,7 +93,8 @@ export function makeTerrain(line) {
     if (cells.has(c)) return;
     cells.add(c);
     const rnd = mulberry32(line.seed * 4099 + c * 2654435 + 11);
-    const s0 = c * CELL, kind = line.zoneAt(s0 + CELL / 2).kind, n = Math.round(CELL * TREES[kind] * (0.6 + rnd() * 0.8));
+    const s0 = c * CELL, kind = line.zoneAt(s0 + CELL / 2).kind, pal = paletteAt(line, s0 + CELL / 2);
+    const n = Math.round(CELL * TREES[kind] * pal.trees * (0.6 + rnd() * 0.8));
     for (let k = 0; k < n; k++) {
       const s = s0 + rnd() * CELL, p = line.at(s);
       const u = (rnd() < 0.5 ? -1 : 1) * (p.width / 2 + CLEAR + Math.pow(rnd(), 1.3) * 35);
@@ -100,14 +102,14 @@ export function makeTerrain(line) {
       // Abstand zum ganzen Fahrbereich (auch zu anderen Kehrenschenkeln und Umfahrungen), Waldrand licht
       const out = where(x, z).out;
       if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out)) continue;
-      const t = { x, z, r: 0.18 + rnd() * 0.22, h: 14 + rnd() * 16 };
+      const t = { x, z, r: 0.18 + rnd() * 0.22, h: (14 + rnd() * 16) * pal.treeH };
       trees.push(t);
       const key = Math.floor(z / BUCKET);
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(t);
     }
     // Steine: ganzer Umriss mindestens 0,3 m neben dem Fahrbereich (auch neben anderen Kehrenschenkeln), Kollision wie Fels
-    const rr = mulberry32(line.seed * 6151 + c * 7919 + 5), nR = (ROCK_N[kind] ?? 2) * CELL / 64;
+    const rr = mulberry32(line.seed * 6151 + c * 7919 + 5), nR = (ROCK_N[kind] ?? 2) * pal.rocks * CELL / 64;
     const cnt = Math.floor(nR) + (rr() < nR % 1 ? 1 : 0);
     for (let k = 0; k < cnt; k++) {
       const v = Math.floor(rr() * 6), sc = 0.35 + rr() * 0.75, R = ROCK_R[v] * sc;
@@ -174,6 +176,8 @@ export function makeTerrain(line) {
     trailDist,
     placeOk,
     zoneKindAt: (z) => line.zoneAt(line.sAtZ(z)).kind,
+    palAt: (z) => paletteAt(line, line.sAtZ(z)),
+    palAtS: (s) => paletteAt(line, s),
     /** Bäume, Eimer und Zellen hinter zBehind (größeres z = bergauf) freigeben. */
     prune(zBehind) {
       let n = 0;

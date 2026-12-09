@@ -10,7 +10,7 @@ const GAPS = new Set(['double', 'stepdown', 'drop']);
 
 function world(seed) {
   const line = new TrailLine(seed), terrain = makeTerrain(line), phys = new BikePhysics(terrain);
-  line.ensure(1600);
+  line.ensure(3000);
   return { line, terrain, phys, loop: new GameLoop(phys, line, terrain) };
 }
 

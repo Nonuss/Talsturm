@@ -1,5 +1,6 @@
 // Streuen von Bäumen, Steinen und Pflanzen: nie im Fahrbereich, deterministisch, Grafikstufe dünnt aus, Speicher begrenzt.
 import { test } from 'node:test';
+import { biomeAt } from '../src/trail/biome.js';
 import assert from 'node:assert/strict';
 import { TrailLine } from '../src/trail/line.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
@@ -48,12 +49,12 @@ test('Sparsam streut weniger', () => {
 });
 
 test('Buchen in Flow-, Sprung- und Alm-Abschnitten, Fichten im Wald', () => {
-  const L = new TrailLine(11), T = makeTerrain(L);
   const count = { beech: 0, fir: 0, beechWald: 0, firWald: 0 };
-  for (let s0 = 0; s0 < 3000; s0 += 64) {
+  for (const seed of [11, 2, 5, 1, 3]) for (let s0 = 0, L = new TrailLine(seed), T = makeTerrain(L); s0 < 4000; s0 += 64) {
     for (const it of scatter(T, L, s0, s0 + 64, FULL).trees) {
-      const kind = L.zoneAt(L.sAtZ(it.z)).kind, beech = it.m.startsWith('Beech');
+      const sT = L.sAtZ(it.z), kind = L.zoneAt(sT).kind, beech = it.m.startsWith('Beech');
       if (kind === 'wald') beech ? count.beechWald++ : count.firWald++;
+      else if (biomeAt(L, sT) !== 'sommer') continue;   // Buchenanteil nur im Sommerwald gemessen
       else if (['flow', 'sprung', 'alm'].includes(kind)) beech ? count.beech++ : count.fir++;
     }
   }
@@ -89,7 +90,7 @@ test('Kronen ragen kaum in den Fahrbereich (Kamera bleibt frei)', () => {
 });
 
 test('Jeder Stamm nahe am Trail ist sichtbar, auch auf schwachen Stufen (keine unsichtbaren Hindernisse)', () => {
-  const L = new TrailLine(3), T = makeTerrain(L);
+  const L = new TrailLine(1), T = makeTerrain(L);   // Seed 1 beginnt im Wald (Rotfels hat kaum Bäume)
   L.ensure(1350);
   const shown = new Set();
   for (let s0 = 0; s0 < 1280; s0 += 64) for (const t of scatter(T, L, s0, s0 + 64, { trees: 0.35, plants: 0 }).trees) shown.add(t.x + ',' + t.z);

@@ -36,8 +36,8 @@ test('Doubles und Stepdowns: mit 80 bis 100 Prozent Kantentempo kein Sturz', () 
   let n = 0;
   for (const seed of [3, 8, 11, 21, 34]) {
     const line = new TrailLine(seed), P = new BikePhysics(makeTerrain(line));
-    line.ensure(3000);
-    for (const f of line.features.filter((q) => (q.type === 'double' || q.type === 'stepdown') && q.sLip < 2900)) {
+    line.ensure(5000);
+    for (const f of line.features.filter((q) => (q.type === 'double' || q.type === 'stepdown') && q.sLip < 4900)) {
       const climb = Math.max(0, f.p.h - line.gradeAt(f.sLip) * f.p.Lr);
       for (const luft of [false, true]) for (const k of [0.8, 0.9, 1]) {
         // Starttempo nachstellen, bis die Kante mit k·vD erreicht wird

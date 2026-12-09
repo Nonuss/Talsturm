@@ -8,34 +8,35 @@ import { hillRelief } from '../terrain/terrain.js';
 import { VALLEY } from '../terrain/valley.js';
 import { computeNormals } from './meshjobs.js';
 import { HAZE, SUN_DIR } from './sky.js';
+import { paletteAt } from '../trail/biome.js';
 
 export const STRIP = 256;
 const INNER = 160, SETTLE = 190, TOP_STEP = 40;
 const BACK = 300, AHEAD = 2000;
 
 // Farben linear wie die Fernberge in sky.js: Wald unten, Almen auf flachen Stellen, Fels mit Schichtung, Geröll oben
-const WOOD = [0.045, 0.09, 0.05], MEADOW = [0.2, 0.28, 0.08], DRY = [0.34, 0.33, 0.14], SCREE = [0.4, 0.37, 0.3];
 const H = [HAZE.r, HAZE.g, HAZE.b];
-const GRASS = [0.36, 0.45, 0.3];   // sRGB, wie COL.Gras in terrainmesh.js
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-function flankColor(x, z, rise, ny, lit, d) {
-  const y = clamp(rise / 1000, 0, 1);
+// P: Farben der Welt (biome.js); karge Welten haben kaum Waldgürtel und mehr Fels
+function flankColor(x, z, rise, ny, lit, d, P) {
+  const y = clamp(rise / 1000, 0, 1), wood = Math.min(1, P.trees), bare = 1 - wood;
   const nz = vnoise(x / 60, z / 60), n2 = fbm(x / 140, z / 140 + y * 5), n3 = vnoise(x / 22 + 7, z / 22);
   let c;
-  if (y < 0.25 + nz * 0.12 && ny > 0.45) c = WOOD.map((v) => v * (0.85 + 0.3 * n3));
-  else if (ny < 0.72 + nz * 0.1) {
-    const strata = 0.5 + 0.5 * Math.sin(y * 85 + n2 * 9 + n3 * 2);
-    const k = (0.62 + 0.34 * strata) * (0.85 + 0.3 * n3) * (0.7 + 0.5 * lit);
-    c = [(0.3 + 0.12 * n2) * k, (0.27 + 0.1 * n2) * k, (0.23 + 0.06 * n2) * k];
+  if (y < 0.25 + nz * 0.12 && ny > 0.45) c = mix(P.flankDry, P.flankWood, wood * (0.85 + 0.3 * n3));   // karg: kaum Wald
+  else if (ny < 0.72 + nz * 0.1 + bare * 0.12) {
+    const strata = 0.5 + 0.5 * Math.sin(y * (85 + bare * 60) + n2 * 9 + n3 * 2);
+    const k = (0.62 + 0.34 * strata) * (0.85 + 0.3 * n3) * (0.7 + 0.5 * lit) * (1 + 0.4 * n2);
+    c = P.flankRock.map((v) => v * k);
     const ledge = clamp((ny - 0.5 + (n2 - 0.5) * 0.5) * 3, 0, 1) * (y < 0.75 ? 1 : 0.3);
-    c = mix(c, MEADOW, ledge * 0.7);
+    c = mix(c, P.flankMeadow, ledge * 0.7);
   } else {
-    c = mix(MEADOW, DRY, clamp(n2 * 1.4 - 0.2, 0, 1));
-    if (y > 0.8 + nz * 0.08) c = mix(c, SCREE, 0.5);
-    else if (y < 0.4) c = mix(c, WOOD, clamp((0.4 - y) * 4 * (n3 - 0.3), 0, 0.6));   // Waldinseln auf den Almen
+    c = mix(P.flankMeadow, P.flankDry, clamp(n2 * 1.4 - 0.2, 0, 1));
+    if (y > 0.8 + nz * 0.08) c = mix(c, P.flankScree, 0.5);
+    else if (y < 0.4) c = mix(c, P.flankWood, clamp((0.4 - y) * 4 * (n3 - 0.3), 0, 0.6) * wood);   // Waldinseln auf den Almen
   }
-  return mix(c, H, 0.3 * smoothstep(400, 2200, d));
+  const hz = P.haze.map((v) => v * v);   // Dunst linear
+  return mix(c, mix(H, hz, bare + (1 - P.fog)), 0.3 * smoothstep(400, 2200, d));
 }
 
 /** Flanke einer Seite zwischen z0 und z1 (Reihenfolge egal). far: bis an den Trail, dort 3 m unter dem Hang. */
@@ -81,12 +82,13 @@ export function buildFlankStrip(line, z0, z1, side, q, far = false) {
     const nx = N[o * 3], ny = N[o * 3 + 1], nz = N[o * 3 + 2];
     const lit = Math.max(0, nx * SUN_DIR.x + ny * SUN_DIR.y + nz * SUN_DIR.z);
     const x = P[o * 3], z = P[o * 3 + 2];
-    let c = flankColor(x, z, rise[o], ny, lit, dist[o]);
+    const pal = paletteAt(line, line.sAtZ(z));
+    let c = flankColor(x, z, rise[o], ny, lit, dist[o], pal);
     // am Fuß in das Gras der Gelände-Stücke überblenden (gleiche Farbe und Fleckung wie terrainmesh.js, linear)
     const t = smoothstep(INNER, INNER + 160, dist[o]);
     if (t < 1) {
       const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
-      c = mix(GRASS.map((v) => Math.min(1, v * n) ** 2.2), c, t);
+      c = mix(pal.grass.map((v) => Math.min(1, v * n) ** 2.2), c, t);
     }
     colors[o * 3] = c[0]; colors[o * 3 + 1] = c[1]; colors[o * 3 + 2] = c[2];
   }

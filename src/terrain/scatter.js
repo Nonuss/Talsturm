@@ -26,20 +26,21 @@ export function scatter(terrain, line, s0, s1, q) {
     const d = terrain.trailDist(t.x, t.z);
     if (d > 6 && hash(t.x, t.z) >= q.trees + 1e-9) continue;
     const kind = line.zoneAt(line.sAtZ(t.z)).kind, h2 = hash(t.z, t.x);
-    const beech = h2 < (BEECH_SHARE[kind] || 0);
+    const pal = terrain.palAt ? terrain.palAt(t.z) : null;
+    const beech = h2 < (BEECH_SHARE[kind] || 0) * (pal ? pal.beech : 1);
     const v = Math.floor(hash(t.x * 1.7, t.z * 0.3) * (beech ? 2 : 3));
     const m = beech ? BEECHES[v] : FIRS[v], H = beech ? BEECH_H[v] : FIR_H[v];
     // Größe aus der Baumhöhe, nah am Trail begrenzt: Fichten ragen höchstens 0,3 m in den Fahrbereich (die Kamera fährt
     // sonst durch die unteren Äste), Buchenkronen hoch oben höchstens 2 m. Ganz nahe Bäume bleiben klein (0,3).
     const R = beech ? BEECH_R[v] : FIR_R[v];
     const scale = Math.min(beech ? 0.7 + 0.4 * (t.h - 14) / 16 : t.h / H / 1.6, (d + (beech ? 2 : 0.3)) / R);
-    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.3, scale) });
+    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.3, scale), tint: pal && pal.crown });
   }
   trees.sort((a, b) => b.z - a.z || a.x - b.x);
 
   // Steine aus dem Gelände (sind Hindernisse), alle sichtbar; Pflanzen am Rand des Fahrbereichs, je Abschnittsart
   const rocks = [], plants = [];
-  for (const r of terrain.rocks) if (r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R });
+  for (const r of terrain.rocks) if (r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R, tint: terrain.palAt ? terrain.palAt(r.z).rock : null });
   rocks.sort((a, b) => b.z - a.z || a.x - b.x);
   const rnd = mulberry32(line.seed * 7919 + Math.round(s0) * 31 + 5);
   const put = (list, m, v, u0, spread, min, sc) => {
@@ -48,9 +49,10 @@ export function scatter(terrain, line, s0, s1, q) {
     const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
     const rot = rnd() * Math.PI * 2, scale = sc[0] + rnd() * (sc[1] - sc[0]);
     if (!terrain.placeOk(x, z, min)) return;
-    list.push({ m, v, x, z, y: terrain.height(x, z), rot, scale });
+    list.push({ m, v, x, z, y: terrain.height(x, z), rot, scale, tint: pp && pp.plant });
   };
-  const kind = line.zoneAt((s0 + s1) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (s1 - s0) / 64;
+  const pp = terrain.palAtS ? terrain.palAtS((s0 + s1) / 2) : null;
+  const kind = line.zoneAt((s0 + s1) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (s1 - s0) / 64 * (pp ? pp.plants : 1);
   if (q.plants > 0) {
     for (let i = 0; i < Math.round(nG * k); i++) { const v = rnd() < 0.5 ? 0 : 1; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.35, 3, 0.3, [0.8, 1.6]); }
     for (let i = 0; i < Math.round(nF * k); i++) put(plants, 'Fern', 0, 0.6, 6, 0.3, [0.7, 1.4]);

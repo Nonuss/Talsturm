@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ultraTrees } from './ultratrees.js';
 
 export const LOD_R1 = 110, LOD_R2 = 380;
-const FIRS = ['TreeA', 'TreeB', 'TreeC'];
+const FIRS = ['TreeA', 'TreeB', 'TreeC'], ONE = [1, 1, 1];
 
 export class Forest {
   constructor(models, q) {
@@ -50,7 +50,8 @@ export class Forest {
       o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.scale); o.updateMatrix();
       im.setMatrixAt(i, o.matrix);
       const k = tint ? 0.82 + 0.3 * (((t.x * 0.37 + t.z * 0.71) % 1 + 1) % 1) : 1;
-      im.setColorAt(i, c.setRGB(k * 0.98, k, k * 1.02));
+      const w = t.tint || ONE;   // Tönung der Welt (biome.js)
+      im.setColorAt(i, c.setRGB(k * 0.98 * w[0], k * w[1], k * 1.02 * w[2]));
     });
     im.receiveShadow = true;
     im.computeBoundingSphere();

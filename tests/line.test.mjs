@@ -1,5 +1,6 @@
 // Trail-Linie: Mittellinie mit Abtastwerten je Meter, Gefälle, Breite, Kurvenradien, Suche des nächsten Punkts.
 import { test } from 'node:test';
+import { GRADE_K } from '../src/trail/biome.js';
 import assert from 'node:assert/strict';
 import { TrailLine, KIND_SPEC } from '../src/trail/line.js';
 import { mulberry32 } from '../src/mathutil.js';
@@ -29,8 +30,8 @@ test('Gefälle, Breite und Radius liegen im Band der Art', () => {
       const e = edgeDist(L, s), z = L.zoneAt(s), K = KIND_SPEC[z.kind];
       const a = L.at(s - 1), b = L.at(s + 1);
       if (e > 12) {
-        const g = (a.y - b.y) / 2;
-        assert.ok(g >= K.grade[0] - 1e-6 && g <= K.grade[1] + 1e-6, `Gefälle ${g} ${z.kind} s=${s}`);
+        const g = (a.y - b.y) / 2, gk = GRADE_K[z.biome] || 1;   // Nebelwald steiler (biome.js)
+        assert.ok(g >= K.grade[0] * gk - 1e-6 && g <= K.grade[1] * gk + 1e-6, `Gefälle ${g} ${z.kind} s=${s}`);
       }
       if (e > 6) {
         const w = L.at(s).width;

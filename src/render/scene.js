@@ -5,6 +5,7 @@ import { Q } from '../quality.js';
 import { buildPartArrays, CHUNK, HALF_W } from './meshjobs.js';
 import { ChunkQueue } from './chunkqueue.js';
 import { Sky, SUN_DIR } from './sky.js';
+import { paletteAt } from '../trail/biome.js';
 import { makeGroundMaterial, makePlankMaterial } from './groundmat.js';
 import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
@@ -75,6 +76,7 @@ export class GreyWorld {
     // Bäume weit hinter dem Fahrer aus dem Speicher (Kollision braucht sie nicht mehr)
     if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
+    this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
   }
 
   /** Ergebnis aus dem Hintergrund: nur einsetzen, wenn noch erwartet (Stück nicht verworfen, nicht schon direkt gebaut). */

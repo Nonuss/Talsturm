@@ -1,5 +1,6 @@
 // Netze des Graumodells: Trail-Streifen (fein) und Gelände (grob), ohne Browser berechnet.
 import { test } from 'node:test';
+import { biomeAt } from '../src/trail/biome.js';
 import assert from 'node:assert/strict';
 import { TrailLine } from '../src/trail/line.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
@@ -108,12 +109,12 @@ test('Bodengewichte summieren zu 1', () => {
 });
 
 test('Fahrlinie ist Erde, Böschungsrand ist Gras', () => {
-  const L = new TrailLine(3), T = makeTerrain(L);
+  const L = new TrailLine(5), T = makeTerrain(L);   // Seed 5 beginnt im Sommerwald
   L.ensure(2000);
   let checked = 0;
   for (let s0 = 0; s0 < 1900 && checked < 4; s0 += 64) {
     const kind = L.zoneAt(s0 + 32).kind;
-    if (['wald', 'kehren', 'platten'].includes(kind)) continue;
+    if (['wald', 'kehren', 'platten'].includes(kind) || biomeAt(L, s0 + 32) === 'rotfels' || L.zoneAt(s0).kind !== L.zoneAt(s0 + 64).kind) continue;   // Rotfels: Rand Sand; Zonengrenze überspringen
     if (L.features.some((f) => ['slab', 'roots', 'deck'].includes(f.type) && f.s1 > s0 - 5 && f.s0 < s0 + 69)) continue;
     const m = buildTrailStrip(T, L, s0, s0 + 64), NC = m.positions.length / 3 / 257;
     for (const r of [10, 128, 240]) {

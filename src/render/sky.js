@@ -15,7 +15,8 @@ export class Sky {
   constructor(scene, q, seed = 0) {
     this.scene = scene; this.q = q; this.wseed = seed;
     const f = fogFor(q.view);
-    scene.fog = new THREE.Fog(HAZE, f.near, f.far);
+    scene.fog = new THREE.Fog(HAZE.clone(), f.near, f.far);
+    this.fogFar = f.far;
     this.hemi = new THREE.HemisphereLight(new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
     const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.86, 0.66), 3.0);
     sun.castShadow = q.shadow > 0 && !q.lowq && q.tier !== 'low';
@@ -40,6 +41,15 @@ export class Sky {
   }
 
   /** Je Bild: Himmel an die Kamera, Gipfel mit dem Fahrer, Schattenkamera auf Texel eingerastet (kein Flimmern). */
+  /** Dunst der Welt am Fahrer (biome.js): Farbe und Dichte des Nebels gleiten mit. */
+  biome(P) {
+    const f = this.scene.fog;
+    f.color.setRGB(P.haze[0], P.haze[1], P.haze[2]);
+    f.far = this.fogFar * P.fog; f.near = 220 * Math.max(0.25, P.fog);
+    this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze;
+    this.sky.material.uniforms.uHzK.value = P.skyHaze;
+  }
+
   update(camPos, riderPos, time = 0) {
     this.sky.position.copy(camPos);
     this.sky.material.uniforms.uTime.value = time;
@@ -61,12 +71,12 @@ export class Sky {
 
   _buildSky() {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.09, 0.27, 0.62) }, uMid: { value: new THREE.Color().setRGB(0.3, 0.52, 0.84) },
+      uniforms: { uHz: { value: this.scene.fog.color }, uHzK: { value: 0 }, uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.09, 0.27, 0.62) }, uMid: { value: new THREE.Color().setRGB(0.3, 0.52, 0.84) },
         uHor: { value: new THREE.Color().setRGB(0.7, 0.76, 0.82) }, uHalo: { value: new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: new THREE.Color(1, 1, 1) },
         uCloudK: { value: 1 } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        varying vec3 vDir; uniform vec3 uSun; uniform float uTime; uniform vec3 uZen; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uHalo; uniform vec3 uCloud; uniform float uCloudK;
+        varying vec3 vDir; uniform vec3 uHz; uniform float uHzK; uniform vec3 uSun; uniform float uTime; uniform vec3 uZen; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uHalo; uniform vec3 uCloud; uniform float uCloudK;
         float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
         float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1,0)),f.x), mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),f.x), f.y); }
         float fbm(vec2 p){ float a=0.5, s=0.; for(int i=0;i<5;i++){ s+=a*n2(p); p=p*2.03+7.1; a*=0.5; } return s; }
@@ -102,6 +112,7 @@ export class Sky {
           vec3 ccol = mix(vec3(0.82, 0.88, 0.97), vec3(1.25, 1.18, 1.08), smoothstep(0.55, 0.9, c) * (0.4 + 0.6*pow(s, 3.))) * uCloud;
           col = mix(col, ccol, cl * uCloudK);
 #endif
+          col = mix(col, uHz, uHzK * (1.0 - 0.45 * max(h, 0.0)));   // Dunst der Welt
           gl_FragColor = vec4(col, 1.0);
         }`,
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -118,15 +129,18 @@ export class Sky {
     this.scene.add(this.peaks);
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     this.peakMat = mat;
+    this.peakTint = { value: new THREE.Color(1, 1, 1) }; this.peakHaze = { value: 0 };
     // Ultra: Relief je Bildpunkt (Grate, Rinnen, Felsköpfe) als Höhenfeld in der Beleuchtung, Fels kommt an steilen
     // Stellen unter dem Schnee hervor. Ohne ULTRA wird nichts davon übersetzt: Bild wie bisher.
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSunM = { value: SUN_DIR };
+      sh.uniforms.uTint = this.peakTint;   // Tönung der Welt (biome.js)
+      sh.uniforms.uHaze = { value: this.scene.fog.color }; sh.uniforms.uHazeK = this.peakHaze;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\n#ifdef ULTRA\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n#endif')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef ULTRA\nvCP = transformed;\nvCN = normal;\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n#ifdef ULTRA\nuniform vec3 uSunM;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\n#ifdef ULTRA\nuniform vec3 uSunM;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
         .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef ULTRA
 {
@@ -158,7 +172,8 @@ export class Sky {
   vec3 rockC = vec3(0.36, 0.34, 0.31) * (0.85 - 0.2 * band) * (0.55 + 1.05 * ln) * (0.85 + 0.3 * n3(vCP / 9.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, hz, haze), rockA * 0.8);
 }
-#endif`);
+#endif
+diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
     };
     mat.customProgramCacheKey = () => 'mount' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
     const light = SUN_DIR;

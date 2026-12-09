@@ -2,6 +2,7 @@
 // Je Abschnitt eigene Werte für Gefälle, Breite, Kurvenradius und Richtungswechsel; Anlieger in engen Kurven.
 // Die Linie fällt in z streng (Richtung höchstens 60 Grad von bergab), Kehren entstehen als Zickzack.
 // Erzeugung lazy und deterministisch: mehr erzeugen ändert nie, was schon da ist.
+import { GRADE_K } from './biome.js';
 import { mulberry32, clamp, smoothstep } from '../mathutil.js';
 import { zoneSequence } from './zones.js';
 import { placeFeatures, vEq } from './features.js';
@@ -47,7 +48,7 @@ export class TrailLine {
     this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
     for (let i = this.zp.length; i < this.zones.length; i++) {
       const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
-      this.zp.push({ grade: K.grade[0] + r() * (K.grade[1] - K.grade[0]), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1 });
+      this.zp.push({ grade: (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1 });
     }
   }
   _zoneIdx(s) {
