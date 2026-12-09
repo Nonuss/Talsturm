@@ -24,6 +24,7 @@ import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
 import { Tricks } from './game/tricks.js';
+import { Specials, SPECIAL_KEYS } from './game/specials.js';
 import { makeLine } from './trail/make.js';
 import { GRATHANG } from './trail/courses/grathang.js';
 import { Race, offCourse } from './game/race.js';
@@ -71,6 +72,7 @@ const rearP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
+const specials = new Specials();
 const sound = new BikeSound();
 loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
 loop.onZone = (z) => hud.zone(z);
@@ -92,6 +94,15 @@ if (RACE) {
     if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
   };
 }
+// Spezialtricks: Ablauf in den festen Schritten; fertig gedreht zählt in die Kombi, zu früh gelandet heißt Sturz
+const raceTick = loop.onTick;
+loop.onTick = (s, u) => {
+  specials.step(STEP, phys);
+  const d = specials.take();
+  if (d) tricks.add(d.name, d.pts);
+  if (specials.fail) { specials.fail = false; phys.crash('Spezialtrick nicht zu Ende gedreht'); }
+  if (raceTick) raceTick(s, u);
+};
 let lastTone = null;
 function startRace() {
   loop.place(RACE.start);
@@ -128,10 +139,15 @@ attachKeys(keys, (code) => {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
-  if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); }
+  if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
   else if (code === 'KeyM') sound.toggle();
+  else if (SPECIAL_KEYS[code] && !auto) {   // 1 bis 0: Spezialtrick in der Luft
+    const a = Math.atan2(camera.position.x - phys.pos.x, camera.position.z - phys.pos.z);
+    const msg = specials.start(SPECIAL_KEYS[code], phys, terrain, a);
+    if (msg) tricks.flash = { text: msg, t: 1.4 };
+  }
 });
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
@@ -141,6 +157,7 @@ function input(dt = 1 / 120) {
   if (auto) auto(inp, phys, line, loop.s, loop);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
   else steerAssist(inp, phys, loop.path, loop.ps);   // Lenkhilfe in engen Kurven bei langsamer Fahrt
+  if (specials.cur) { inp.steer = 0; inp.weight = 0; inp.trick = false; inp.hop = false; }   // der Trick dreht selbst
   lastInp = inp;
   return inp;
 }
@@ -155,9 +172,11 @@ addEventListener('resize', resize);
 resize();
 
 function view(dt) {
-  cam.update(dt, phys, loop.path);
+  const sp = specials.pose();
+  tricks.spec = specials.cur ? specials.cur.d.name : '';
+  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null);
   world.update(camera.position, loop.s, phys.pos);
-  bike.update(phys, dt, lastInp);
+  bike.update(phys, dt, lastInp, sp);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
@@ -190,8 +209,11 @@ function frame(dtReal) {
   }
   // Menühintergrund: nach dem Ziel wieder oben am Start
   if (RACE && auto === autopilot && loop.s > RACE.finish + 30) loop.place(RACE.start, true);
-  const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dtReal, input(dtReal));
-  loop.lerpView(() => { view(Math.min(dtReal, 0.25)); renderer.render(scene, camera); });
+  // Zeitlupe beim Spezialtrick: die Welt läuft langsamer, Kamera und Fahrer mit
+  if (!paused) specials.frame(dtReal);
+  const dts = dtReal * specials.scale;
+  const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dts, input(dts));
+  loop.lerpView(() => { view(Math.min(dts, 0.25)); renderer.render(scene, camera); });
   return n;
 }
 
@@ -234,5 +256,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, race, startRace, menu,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, specials, SPECIAL_KEYS, race, startRace, menu,
 };

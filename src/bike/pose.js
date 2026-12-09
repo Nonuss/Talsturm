@@ -163,6 +163,11 @@ export function solveRide(rest, bikeRest, bike, body) {
         ankleT[s] = mix(ankleT[s], a, k);
         toeT[s] = mix(toeT[s], add(a, leg[1]), k);
       }
+      if (T.lift) {   // Hände über den Griffen schweben lassen
+        const g = add(bike['grip' + s], [sg * 0.1, 0.2, 0.04]);
+        wristT[s] = mix(wristT[s], add(g, sub(B['Hand' + s].head, bikeRest['grip' + s])), k);
+        handT[s] = mix(bike['grip' + s], g, k);
+      }
       if (T.arms) {
         const w = add(add(B['UpperArm' + s].head, body.hip), [sg * 0.5, 0.3, 0.1]);
         wristT[s] = mix(wristT[s], w, k);
@@ -210,6 +215,14 @@ export const TRICK = {
   cancan: { leg: (s) => (s === 'R' ? [[-0.5, -0.12, -0.5], [-0.04, -0.02, -0.12]] : null), hip: [0.05, 0.04, 0], roll: -0.12 },
   // Nac-Nac: linkes Bein über das Hinterrad nach rechts hinten
   nacnac: { leg: (s) => (s === 'L' ? [[0.55, 0.12, 0.55], [0.06, -0.02, 0.1]] : null), hip: [-0.05, 0.06, 0.04], roll: 0.15 },
+  // Spezialtricks: Hocke bei Flips (Körper kompakt über dem Rad, Kopf zieht die Drehung)
+  tuck: { hip: [0, -0.13, 0.05], pitch: 0.4, head: -0.25 },
+  // Tailwhip: beide Füße weg von den Pedalen, Beine seitlich gespreizt, das Rad dreht unter dem Körper
+  tailwhip: { leg: (s, sg) => [[sg * 0.42, -0.2, 0.08], [sg * 0.05, -0.03, -0.1]], hip: [0, 0.1, 0.04], pitch: -0.1, head: 0.1 },
+  // Barspin: Hände kurz vom Lenker nach oben, der Lenker dreht frei
+  barspin: { lift: true, hip: [0, 0.05, 0.02], pitch: -0.08, head: -0.3 },
+  // Tabletop: Rad flach zur Seite gedrückt, Körper bleibt oben, Knie zum Rad
+  table: { leg: (s, sg) => [[sg * 0.12 + 0.18, -0.42, -0.06], [0.02, -0.02, -0.12]], hip: [0.12, 0.04, 0], roll: 0.35, head: 0.1 },
 };
 
 /**

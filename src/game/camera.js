@@ -3,7 +3,7 @@
 // beim Manual zusätzlich etwas zur Seite, damit das gehobene Vorderrad im Profil zu sehen ist.
 import * as THREE from 'three';
 
-const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3();
+const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), S = new THREE.Vector3(), L = new THREE.Vector3();
 const FOV = 70;
 
 export class ChaseCam {
@@ -15,9 +15,22 @@ export class ChaseCam {
     this.zoom = 0; this.side = 0;
     this.dir = new THREE.Vector3(0, 0, -1); this.y = 0; this.dip = 0; this.dipV = 0; this.roll = 0; this.landT = 9;
   }
+  /** Lage der Trick-Kamera: orbit fährt halb herum, side von der Seite, hero tief von vorn, bullet ganz herum */
+  special(out, sp, p, F) {
+    const u = sp.u, a0 = sp.a0;
+    const at = (a, r, h) => out.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r);
+    const fa = Math.atan2(F.x, F.z);   // Winkel der Flugrichtung
+    switch (sp.mode) {
+      case 'orbit': return at(a0 + u * Math.PI * 1.1, 4.4, 1.1 - 0.5 * u);
+      case 'side': return at(fa + Math.PI / 2 + (u - 0.5) * 0.5, 5.2, 0.5);
+      case 'hero': return at(fa + 0.45 - u * 0.4, 5.0, -0.6 + 0.4 * u);
+      default: return at(a0 + u * Math.PI * 2, 3.8, 0.6 + 0.4 * Math.sin(u * Math.PI));   // bullet
+    }
+  }
   toggle() { this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; }
 
-  update(dt, phys, line) {
+  /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null */
+  update(dt, phys, line, sp = null) {
     const p = phys.pos, cam = this.cam;
     if (this.mode === 'fahrer') {
       cam.position.copy(p).addScaledVector(phys.frameUp, 0.62).addScaledVector(phys.frameFwd, 0.1);
@@ -68,7 +81,14 @@ export class ChaseCam {
     this.look.lerp(W, this.init ? 1 - Math.exp(-dt * 8) : 1);
     this.init = true;
     cam.position.copy(this.pos);
-    cam.lookAt(this.look);
+    if (sp && sp.w > 0.001) {   // Spezialtrick: eigene Kamera um den Fahrer, weich eingeblendet
+      this.special(S, sp, p, F);
+      const g2 = this.T.ground(S.x, S.z, S.y) + 0.5;
+      if (S.y < g2) S.y = g2;
+      cam.position.lerp(S, sp.w);
+      L.copy(this.look).lerp(p, sp.w);
+      cam.lookAt(L);
+    } else cam.lookAt(this.look);
     // leicht mit der Schräglage mitneigen
     const rl = phys.grounded && phys.crashed <= 0 ? (phys.lean || 0) * 0.12 : 0;
     this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 4));
@@ -76,7 +96,7 @@ export class ChaseCam {
     // Tempo: Bild weitet sich ab rund 25 km/h, bei 60 km/h um 14 Grad
     const ks = Math.min(1, Math.max(0, (phys.speed - 7) / 10));
     this.fovS = (this.fovS ?? 0) + (ks - (this.fovS ?? 0)) * (1 - Math.exp(-dt * 2));
-    const fov = FOV - 8 * z + 14 * this.fovS * (1 - z);
+    const fov = FOV - 8 * z + 14 * this.fovS * (1 - z) - (sp ? 6 * sp.w : 0);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }

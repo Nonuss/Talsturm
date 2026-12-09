@@ -13,6 +13,7 @@ const KEYS = [
   ['Pfeil links  rechts', 'wie A und D, in der Luft Whip'],
   ['Shift plus Pfeil', 'Pose in der Luft'],
   ['Shift am Boden', 'Driften'],
+  ['1 bis 0', 'Spezialtrick in der Luft: Tailwhip, Barspin, Tabletop, 360 Superman, Backflip No-Hander, Flatspin, Frontflip Can-Can, Backflip Tailwhip, Cork 720, Doppel-Backflip'],
   ['Leertaste', 'halten federt ein, loslassen springt; hinter einer Kuppe loslassen pumpt'],
   ['R', 'neu aufsetzen'],
   ['C', 'Kamera wechseln'],

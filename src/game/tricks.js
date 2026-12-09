@@ -27,7 +27,7 @@ export function airTricks(e) {
 }
 
 export class Tricks {
-  constructor() { this.total = 0; this.best = 0; this.reset(); this.flash = null; }
+  constructor() { this.total = 0; this.best = 0; this.reset(); this.flash = null; this.spec = ''; }
   reset() { this.combo = []; this.sum = 0; this.chainT = 0; this.manPts = 0; this.manKind = 0; this.lost = 0; }
   get mult() { return Math.min(MAX_MULT, Math.max(1, this.combo.length)); }
   get live() { return Math.round(this.sum * this.mult); }
@@ -73,6 +73,7 @@ export class Tricks {
   /** Name des Tricks, der gerade läuft (für die Anzeige) */
   current(P) {
     if (P.crashed > 0) return '';
+    if (this.spec) return this.spec;   // laufender Spezialtrick
     if (P.manual && P.manualT > 0.4) return P.manual > 0 ? 'Manual' : 'Nose Manual';
     if (P.grounded) return '';
     const parts = [];

@@ -75,7 +75,6 @@ export class RiderBike {
     const mg = new THREE.Group();
     mg.name = 'riderbike';
     // Rahmen fest; Hinterbau, Dämpfer, Lenkung, Gabel, Räder, Kurbel mit eigenen Drehpunkten
-    mg.add(get('Frame'));
     this.swing = pivotGroup(P.Pivot, [get('Swingarm')]);
     this.wheelR = pivotGroup(P.AxleR, [get('WheelR'), get('TireR')]);
     this.shockB = pivotGroup(P.ShockF, [get('ShockBody')]);
@@ -87,7 +86,9 @@ export class RiderBike {
     this.crankG = pivotGroup(P.BB, [get('Crank')]);
     this.pedL = get('PedalL'); this.pedR = get('PedalR');
     this.pedL0 = this.pedL.position.clone(); this.pedR0 = this.pedR.position.clone();
-    mg.add(this.swing, this.wheelR, this.shockB, this.shockS, this.steer, this.crankG, this.pedL, this.pedR);
+    // ganzes Rad in einer Gruppe um das Steuerrohr (Tailwhip: der Rahmen dreht, der Lenker bleibt in den Händen)
+    this.bikeG = pivotGroup(P.HeadTop, [get('Frame'), this.swing, this.wheelR, this.shockB, this.shockS, this.steer, this.crankG, this.pedL, this.pedR]);
+    mg.add(this.bikeG);
     this.axis = P.HeadTop.clone().sub(P.HeadBot).normalize();
     this.shockDir0 = P.ShockS.clone().sub(P.ShockF).normalize();
     // Fahrer: Knochen und Ruhelage
@@ -107,9 +108,15 @@ export class RiderBike {
     this.ready = true;
   }
 
-  /** Lage aus der Physik, Teile und Haltung; inp (optional) für Hop-Vorspannen */
-  update(p, dt = 1 / 60, inp) {
+  /** Lage aus der Physik, Teile und Haltung; inp (optional) für Hop-Vorspannen; sx: Spezialtrick (specials.js) */
+  update(p, dt = 1 / 60, inp, sx = null) {
     this.debug.update(p);
+    if (sx && p.crashed <= 0) {   // Drehung im Körper um den Schwerpunkt, die Physik behält ihre Lage
+      const r = this.debug.root, T = this.tmp, B = this.B;
+      const hC = B.H - (p.w[0].s + p.w[1].s) / 2 + B.r - 0.02;
+      r.quaternion.multiply(T.q.set(sx.q[0], sx.q[1], sx.q[2], sx.q[3]));
+      r.position.copy(p.pos).add(T.v.set(0, -hC, 0).applyQuaternion(r.quaternion));
+    }
     if (!this.ready) return;
     const B = this.B, st = this.st, P = this.P, T = this.tmp;
     dt = Math.min(Math.max(dt, 0), 0.1);
@@ -140,7 +147,9 @@ export class RiderBike {
     const want = p.crashed > 0 ? st.steer : !p.grounded ? (inp && inp.trick ? 0 : -sIn * 0.12)
       : Math.max(-0.55, Math.min(0.55, kin * (1 - bl) + (kin * 0.3 - sIn * gain) * bl));
     st.steer = smoothTo(st.steer, want, dt, 0.06);
-    this.steer.quaternion.setFromAxisAngle(this.axis, st.steer);
+    const whip = sx ? sx.whip : 0;
+    this.bikeG.quaternion.setFromAxisAngle(this.axis, whip);
+    this.steer.quaternion.setFromAxisAngle(this.axis, st.steer - whip);
     this.slide.position.copy(this.axis).multiplyScalar(s0 / Math.max(0.3, this.axis.y));
     this.wheelF.rotation.x = -p.w[0].angle;
     // Kurbel und Pedale (Pedale bleiben waagrecht)
@@ -164,8 +173,12 @@ export class RiderBike {
     st.hop = smoothTo(st.hop, Math.max(p.preload || 0, p.pumpHold ? 0.2 : 0), dt, 0.07);   // Vorspannen, Pumpbereitschaft
     st.pumpD = smoothTo(st.pumpD, p.pumpD || 0, dt, 0.06);   // Pumpen: vorn einfedern, hinten drücken
     // Trick-Pose aus der Physik (die Physik hält sie schon weich, hier nur gegen Sprünge geglättet)
-    if (p.poseKind) st.trick.kind = p.poseKind;
-    st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);
+    // Flip oder Drehung ohne Pose: Körper geht in die Hocke und zieht die Drehung mit
+    const flipping = air && !p.poseKind && (Math.abs(p.pitchV || 0) > 2.5 || Math.abs(p.yawRate || 0) > 4);
+    if (sx) { st.trick.kind = sx.pose; st.trick.k = sx.k; }
+    else if (p.poseKind && (p.pose || 0) > 0.02) { st.trick.kind = p.poseKind; st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05); }
+    else if (flipping || st.trick.kind === 'tuck') { st.trick.kind = 'tuck'; st.trick.k = smoothTo(st.trick.k, flipping ? 0.8 : 0, dt, 0.12); }
+    else st.trick.k = smoothTo(st.trick.k, 0, dt, 0.05);
     st.lean = smoothTo(st.lean, p.lean || 0, dt, 0.1);
     // Landung abfangen: Arme und Beine geben nach und strecken sich wieder (gedämpfte Feder, rund 2,5 Hz)
     const lt = p.landT ?? 9;
@@ -177,16 +190,19 @@ export class RiderBike {
       st.absorb = Math.max(-0.15, Math.min(1, st.absorb + st.absorbV * h));
     }
     st.man = smoothTo(st.man, p.manual || 0, dt, 0.12);   // Manual-Haltung
-    const bike = this.bikeNow();
+    const bike = this.bikeNow(whip);
     this.sol = solveRide(this.rest, this.bikeRest, bike, bodyPose(st));
     this.apply(this.sol);
+    // Barspin: Lenker dreht erst nach dem Stellen der Hände (die schweben über den Griffen)
+    if (sx && sx.bars) this.steer.quaternion.setFromAxisAngle(this.axis, st.steer - whip + sx.bars);
   }
 
   /** aktuelle Griff- und Pedalpunkte im Modellraum */
-  bikeNow() {
-    const P = this.P, v = new THREE.Vector3();
-    const grip = (g) => v.copy(g).sub(P.HeadTop).applyQuaternion(this.steer.quaternion).add(P.HeadTop).toArray();
-    return { gripL: grip(P.GripL), gripR: grip(P.GripR), pedalL: this.pedL.position.toArray(), pedalR: this.pedR.position.toArray() };
+  bikeNow(whip = 0) {
+    const P = this.P, v = new THREE.Vector3(), q = this.tmp.q.setFromAxisAngle(this.axis, whip);
+    const grip = (g) => v.copy(g).sub(P.HeadTop).applyQuaternion(this.steer.quaternion).applyQuaternion(q).add(P.HeadTop).toArray();
+    const ped = (o) => v.copy(o.position).sub(P.HeadTop).applyQuaternion(q).add(P.HeadTop).toArray();
+    return { gripL: grip(P.GripL), gripR: grip(P.GripR), pedalL: ped(this.pedL), pedalR: ped(this.pedR) };
   }
 
   /** Lösung (Drehung je Knochen im Modellraum) auf die Knochen schreiben */
