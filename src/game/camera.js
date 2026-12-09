@@ -56,7 +56,9 @@ export class ChaseCam {
     want.x += F.z * 1.3 * this.side; want.z -= F.x * 1.3 * this.side;   // nach rechts versetzt
     // Höhe ruhiger als die Lage (Unebenheiten schlagen nicht durch)
     this.y = this.init ? this.y + (p.y + 1.8 - 0.5 * z - this.y) * (1 - Math.exp(-dt * 5)) : p.y + 1.8 - 0.5 * z;
-    want.y = this.y + this.dip;
+    // Rütteln aus der Federung, nur bei Tempo spürbar
+    const sv = phys.grounded && phys.crashed <= 0 ? ((phys.w[0].sv || 0) + (phys.w[1].sv || 0)) / 2 : 0;
+    want.y = this.y + this.dip + Math.max(-0.05, Math.min(0.05, sv * 0.012)) * Math.min(1, phys.speed / 12);
     const k = this.init ? 1 - Math.exp(-dt * 6) : 1;
     this.pos.lerp(want, k);
     this.pos.y = want.y;
@@ -71,7 +73,10 @@ export class ChaseCam {
     const rl = phys.grounded && phys.crashed <= 0 ? (phys.lean || 0) * 0.12 : 0;
     this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 4));
     cam.rotateZ(-this.roll);
-    const fov = FOV - 8 * z;
+    // Tempo: Bild weitet sich ab rund 25 km/h, bei 60 km/h um 14 Grad
+    const ks = Math.min(1, Math.max(0, (phys.speed - 7) / 10));
+    this.fovS = (this.fovS ?? 0) + (ks - (this.fovS ?? 0)) * (1 - Math.exp(-dt * 2));
+    const fov = FOV - 8 * z + 14 * this.fovS * (1 - z);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }
