@@ -27,17 +27,40 @@ export class ChaseCam {
       default: return at(a0 + u * Math.PI * 2, 3.8, 0.6 + 0.4 * Math.sin(u * Math.PI));   // bullet
     }
   }
-  toggle() { this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; }
+  toggle() { this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; this.egoInit = false; }
 
-  /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null */
-  update(dt, phys, line, sp = null) {
+  /** Ego-Sicht: Augen im Helm (eye: Weltpunkt vom Fahrermodell), Blick weich aus Rahmen und Flugrichtung,
+   *  Neigung halb mit der Schräglage, Lenker und Hände im Bild (nahe Schnittebene) */
+  ego(dt, phys, eye) {
+    const cam = this.cam;
+    if (eye) V.copy(eye); else V.copy(phys.pos).addScaledVector(phys.frameUp, 0.62);
+    // Blick: Rahmenrichtung, in der Luft halb zur Flugrichtung; Ruckeln aus Wurzeln geglättet
+    F.copy(phys.frameFwd);
+    const vl = phys.vel.length();
+    if (!phys.grounded && vl > 3) F.lerp(W.copy(phys.vel).divideScalar(vl), 0.35).normalize();
+    if (this.egoInit) this.egoDir.lerp(F, 1 - Math.exp(-dt * 9)).normalize(); else (this.egoDir = this.egoDir || new THREE.Vector3()).copy(F);
+    // Augenhöhe ruhiger als der Kopf (Federung schlägt nicht ganz durch)
+    this.egoY = this.egoInit ? this.egoY + (V.y - this.egoY) * (1 - Math.exp(-dt * 18)) : V.y;
+    V.y = this.egoY;
+    this.egoInit = true;
+    cam.position.copy(V).addScaledVector(this.egoDir, 0.04);
+    cam.lookAt(W.copy(cam.position).add(this.egoDir).addScaledVector(phys.frameUp, -0.36));
+    const rl = phys.crashed <= 0 ? (phys.lean || 0) * 0.5 : 0;
+    this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 6));
+    cam.rotateZ(-this.roll);
+    const ks = Math.min(1, Math.max(0, (phys.speed - 6) / 10));
+    const fov = 88 + 6 * ks;   // weit wie eine Actionkamera
+    if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== 0.05) { cam.fov = fov; cam.near = 0.05; cam.updateProjectionMatrix(); }
+  }
+
+  /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null; eye: Augenpunkt für die Ego-Sicht */
+  update(dt, phys, line, sp = null, eye = null) {
     const p = phys.pos, cam = this.cam;
-    if (this.mode === 'fahrer') {
-      cam.position.copy(p).addScaledVector(phys.frameUp, 0.62).addScaledVector(phys.frameFwd, 0.1);
-      cam.lookAt(V.copy(cam.position).add(phys.frameFwd));
-      if (cam.fov !== FOV) { cam.fov = FOV; cam.updateProjectionMatrix(); }
-      return;
-    }
+    // Ego-Sicht; beim Sturz und bei Spezialtricks übernimmt die Verfolgerkamera
+    this.egoOn = this.mode === 'fahrer' && phys.crashed <= 0 && !(sp && sp.w > 0.05);
+    if (this.egoOn) { this.ego(dt, phys, eye); this.init = false; return; }
+    this.egoInit = false;
+    if (cam.near !== 0.3) { cam.near = 0.3; cam.updateProjectionMatrix(); }
     // Blickrichtung: Fahrtrichtung (bei Tempo) gemischt mit dem Trail voraus
     const n = line.nearest(p.x, p.z), a = line.at(n.s + 8);   // line: Weg des Fahrers (auch Zweig)
     // in der Luft und bei Tempo folgt der Blick der Flugrichtung, nicht dem Rahmen (Drehungen und Whips)

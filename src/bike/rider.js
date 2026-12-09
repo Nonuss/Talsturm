@@ -24,6 +24,7 @@ function riderMaterial() {
 }
 
 const V = (a) => new THREE.Vector3().fromArray(a);
+const EYE = [0, 0.11, 0.13];   // Ego-Sicht: über und hinter dem Kopfgelenk (Modellraum, -z vorn)
 const smoothTo = (cur, tgt, dt, tau) => cur + (tgt - cur) * (1 - Math.exp(-dt / tau));
 
 /** Gruppe mit Drehpunkt: Inhalt in Modellkoordinaten, Gruppe dreht um pivot */
@@ -195,6 +196,20 @@ export class RiderBike {
     this.apply(this.sol);
     // Barspin: Lenker dreht erst nach dem Stellen der Hände (die schweben über den Griffen)
     if (sx && sx.bars) this.steer.quaternion.setFromAxisAngle(this.axis, st.steer - whip + sx.bars);
+  }
+
+  /** Kamerapunkt für die Ego-Sicht (Welt): knapp über und hinter dem Kopfgelenk. Der Kopf liegt fast genau über
+   *  den Händen, so sind Hände, Lenker und Vorderrad unten im Bild, die Schultern bleiben darunter.
+   *  hide blendet Hals und Kopf aus, damit der Helm nie ins Bild ragt. */
+  eye(out, hide) {
+    if (!this.ready) return null;
+    this.bones.Neck.scale.setScalar(hide ? 0.001 : 1);
+    this.headHidden = !!hide;
+    this.mg.updateWorldMatrix(true, true);
+    this.bones.Head.getWorldPosition(out);
+    const q = this.debug.root.quaternion, T = this.tmp;
+    out.add(T.v.set(0, EYE[1], EYE[2]).applyQuaternion(q));
+    return out;
   }
 
   /** aktuelle Griff- und Pedalpunkte im Modellraum */

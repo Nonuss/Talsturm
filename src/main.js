@@ -68,7 +68,7 @@ const dbg = new BikeHud();
 dbg.setVisible(false);
 const hud = new Hud();
 const dust = new Dust(scene, Q);
-const rearP = new THREE.Vector3();
+const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
@@ -174,9 +174,10 @@ resize();
 function view(dt) {
   const sp = specials.pose();
   tricks.spec = specials.cur ? specials.cur.d.name : '';
-  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null);
-  world.update(camera.position, loop.s, phys.pos);
   bike.update(phys, dt, lastInp, sp);
+  const ego = cam.mode === 'fahrer' && phys.crashed <= 0 && specials.camW < 0.05;
+  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, cam.mode === 'fahrer' || bike.headHidden ? bike.eye(eyeP, ego) : null);
+  world.update(camera.position, loop.s, phys.pos);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
