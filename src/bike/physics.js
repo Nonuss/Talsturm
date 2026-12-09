@@ -9,41 +9,41 @@ const DEG = Math.PI / 180;
 
 // ---- Werte (Startwerte zum Abstimmen, keine Messwerte)
 export const BIKE = {
-  mass: 91,            // Fahrer 75 kg plus Rad 16 kg
-  inertia: 17,         // Nickträgheit um den Schwerpunkt (kg m²)
+  mass: 91,  // Fahrer 75 kg plus Rad 16 kg
+  inertia: 17,  // Nickträgheit um den Schwerpunkt (kg m²)
   wheelbase: 1.25,
-  r: 0.37,             // 29 Zoll
-  com: 0.52,           // Schwerpunkt vor der Hinterachse (m), Gewicht neutral
-  shift: 0.2,          // Gewichtsverlagerung plus minus (m)
-  H: 0.67,             // Schwerpunkt über der Achslinie bei ausgefederter Federung
-  travel: [0.17, 0.16],          // Federweg vorn, hinten
-  kSpring: [8750, 10850],        // Federrate (N/m), etwa 25 und 30 Prozent Sag
-  prog: 5,                       // ab 75 Prozent Federweg progressiv
-  cComp: [460, 580], cReb: [1050, 1250],   // Dämpfer Druck- und Zugstufe (N s/m)
-  knee: 0.4,                     // ab hier wird der Dämpfer flacher (m/s)
-  riderTorque: 180,              // Zug oder Druck am Lenker (N m)
-  kTire: 120000,                 // Reifen als steife Feder (N/m)
-  cTire: 1400,                   // Reifendämpfung, nur bei Durchschlag
-  leanMax: 42 * DEG,             // höchste Schräglage (tan 42° = 0,9 < µ Erde fest)
-  rMin: 3.5, gripUse: [0.55, 0.78],   // kleinster Radius, Haftungsanteil bei 4 und 10 m/s
-  leanTau: 0.14,                 // Zeitkonstante der Schräglage (90 Prozent nach rund 0,32 s)
-  steerMax: 34 * DEG,            // Lenkwinkel bei direktem Lenken (Kehren in Schritttempo)
-  slipTau: 0.03,                 // Abbau des Querrutschens (Schräglaufsteifigkeit)
-  brakeMax: [1.2, 0.7],          // Bremskraft voll, in Vielfachen des Gewichts
-  leverTau: 0.1,                 // Zugzeit des Bremshebels (s)
-  muRearK: 0.97,                 // hinten weniger Seitenhalt: Drift statt Sturz
-  slideMu: 0.8,                  // Gleitreibung blockiert / Haftung
-  pDauer: 350, pKurz: 900, sprintJ: 3200,   // Treten: Dauer, kurz, Vorrat (J)
-  driveMax: 520,                 // höchste Antriebskraft am Hinterrad (N)
-  cda: 0.42,                     // Luftwiderstand 0,5 rho cw A (N pro (m/s)²)
-  crr: 0.03,                     // Rollwiderstand Erde fest
-  trailLoss: 0.08,               // Verluste durch Unebenheiten (1/s mal Tempo)
+  r: 0.37,  // 29 Zoll
+  com: 0.52,  // Schwerpunkt vor der Hinterachse (m), Gewicht neutral
+  shift: 0.2,  // Gewichtsverlagerung plus minus (m)
+  H: 0.67,  // Schwerpunkt über der Achslinie bei ausgefederter Federung
+  travel: [0.17, 0.16],  // Federweg vorn, hinten
+  kSpring: [8750, 10850],  // Federrate (N/m), etwa 25 und 30 Prozent Sag
+  prog: 5,  // ab 75 Prozent Federweg progressiv
+  cComp: [460, 580], cReb: [1050, 1250],  // Dämpfer Druck- und Zugstufe (N s/m)
+  knee: 0.4,  // ab hier wird der Dämpfer flacher (m/s)
+  riderTorque: 180,  // Zug oder Druck am Lenker (N m)
+  kTire: 120000,  // Reifen als steife Feder (N/m)
+  cTire: 1400,  // Reifendämpfung, nur bei Durchschlag
+  leanMax: 42 * DEG,  // höchste Schräglage (tan 42° = 0,9 < µ Erde fest)
+  rMin: 3.5, gripUse: [0.55, 0.78],  // kleinster Radius, Haftungsanteil bei 4 und 10 m/s
+  leanTau: 0.14,  // Zeitkonstante der Schräglage (90 Prozent nach rund 0,32 s)
+  steerMax: 34 * DEG,  // Lenkwinkel bei direktem Lenken (Kehren in Schritttempo)
+  slipTau: 0.03,  // Abbau des Querrutschens (Schräglaufsteifigkeit)
+  brakeMax: [1.2, 0.7],  // Bremskraft voll, in Vielfachen des Gewichts
+  leverTau: 0.1,  // Zugzeit des Bremshebels (s)
+  muRearK: 0.97,  // hinten weniger Seitenhalt: Drift statt Sturz
+  slideMu: 0.8,  // Gleitreibung blockiert / Haftung
+  pDauer: 350, pKurz: 900, sprintJ: 3200,  // Treten: Dauer, kurz, Vorrat (J)
+  driveMax: 520,  // höchste Antriebskraft am Hinterrad (N)
+  cda: 0.42,  // Luftwiderstand 0,5 rho cw A (N pro (m/s)²)
+  crr: 0.03,  // Rollwiderstand Erde fest
+  trailLoss: 0.08,  // Verluste durch Unebenheiten (1/s mal Tempo)
 };
 
-// Haftung je Boden (Startwerte)
 // Bremshebel vorn, hinten für S, dazu einzeln
 export const BRAKE_KEYS = { both: [0.27, 0.42], rear: [0, 1], front: [1, 0] };
 
+// Haftung je Boden (Startwerte)
 export const GROUND = {
   erde: { name: 'Erde fest', mu: 0.95, muWet: 0.6, crr: 1 },
   lose: { name: 'Erde lose', mu: 0.65, muWet: 0.5, crr: 1.6 },
@@ -53,7 +53,6 @@ export const GROUND = {
   gras: { name: 'Gras', mu: 0.6, muWet: 0.4, crr: 2.5 },
 };
 
-// ---- Gelände-Schnittstelle
 // Gelände: terrain.js im Spiel, Testböden im Messstand
 
 const tN = new THREE.Vector3(), tT = new THREE.Vector3(), tL = new THREE.Vector3();
@@ -64,8 +63,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SPIN = 9;     // höchste Drehrate in der Luft um die Hochachse (rad/s)
 const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 3, GRIP_K = 1.3;   // Landung: Dämpfung, Anteil Aufprall, davon Vortrieb; Pumpen
 // Grenzen für einen Landesturz in Grad
-const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 2.2;   // Landung: Dämpfung, Anteil Aufprall, davon Vortrieb; Pumpen
 const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
 // Abfangen am Boden ab hier (Grad zur Bodenlinie)
 const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
@@ -128,7 +127,7 @@ export class BikePhysics {
     this.lsT = 0; this.lsV = undefined;
     this.washT = 0; this.endoWhy = '';
     this.frontBrakeT = 0;
-    this.hopCool = 0; this.preload = 0; this.hopPrev = false; this.flipHold = 0;
+    this.hopCool = 0; this.preload = 0; this.hopPrev = false; this.pumpT = 0; this.pumpK = 0; this.flipHold = 0;
     this.airSpin = 0; this.airFlip = 0; this.whip = 0; this.pose = 0; this.poseKind = null; this.poseT = {};
     this.manual = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
     this.lev = [0, 0];
@@ -197,16 +196,17 @@ export class BikePhysics {
     const steer = clamp(inp.steer || 0, -1, 1);
     const kb = smooth(2.0, 4.0, sp);                       // 0 = direktes Lenken (Schritttempo), 1 = über Schräglage
     const onGround = this.w[0].contact || this.w[1].contact;
+    this.drift = onGround && !!inp.drift && sp > 3;
     // Eingabe gibt Querbeschleunigung vor
     // Anlieger: Querneigung zur Kurve hin trägt mit
-    const bIn = onGround ? clamp(Math.asin(clamp(this.normal.x * FR.x + this.normal.z * FR.z, -1, 1)) * Math.sign(steer), -0.17, 0.52) : 0;
-    const gu = B.gripUse, aMax = Math.min((sp * sp) / B.rMin, G * Math.tan(Math.atan((gu[0] + (gu[1] - gu[0]) * smooth(4, 10, sp)) * mu) + bIn));
+    const sl = onGround ? Math.asin(clamp(this.normal.x * FR.x + this.normal.z * FR.z, -1, 1)) : 0;
+    const bIn = clamp(sl * Math.sign(steer), -0.17, 0.52);
+    const gu = B.gripUse, aMax = Math.min((sp * sp) / B.rMin, G * Math.tan(Math.atan((this.drift ? 1.1 : gu[0] + (gu[1] - gu[0]) * smooth(4, 10, sp)) * mu) + bIn));
     const lm = B.leanMax + Math.max(0, bIn);
-    // Schräglage = Lage zum Boden (leanF) plus Querneigung (leanB): am Ausgang einer Steilkurve
-    // richtet sich das Rad mit dem Boden auf
+    // Schräglage = leanF (zum Boden) plus leanB (Querneigung), am Kurvenausgang richtet es sich mit auf
     this.leanF += this.lean - this.leanF - this.leanB;   // Eingriffe von außen (Rutscher, Sturz) übernehmen
     this.leanT = onGround ? clamp(Math.atan((steer * aMax) / G), -lm, lm) * kb : this.lean * 0.98;
-    const bG = onGround ? clamp(Math.asin(clamp(this.normal.x * FR.x + this.normal.z * FR.z, -1, 1)), -0.52, 0.52) : 0;
+    const bG = clamp(sl, -0.52, 0.52);
     const bOld = this.leanB;
     this.leanB += (bG - bOld) * (1 - Math.exp(-dt / (onGround ? 0.05 : 0.4)));
     const fT = this.leanT - this.leanB;
@@ -223,7 +223,8 @@ export class BikePhysics {
       // Vorderrad am Limit untersteuert, Hinterrad driftet
       const uf = this.w[0].utilS, ur = this.w[1].utilS;
       if (uf > 1) yaw /= uf;
-      if (ur > 1 && ur > uf && sp > 4) yaw += Math.sign(yaw || steer) * Math.min(1.2, (ur - 1) * 1.6);
+      // Hinterrad über Haftung dreht ein, mit Shift voll
+      if (ur > 1 && ur > uf && sp > 4) yaw += Math.sign(yaw || steer) * (this.drift ? Math.min(1.2, (ur - 1) * 1.6) : Math.min(0.8, (ur - 1) * 1.2));
       // ab 30 Grad Quer lenkt der Fahrer gegen
       const vlat0 = v.x * FR.x + v.z * FR.z;
       const drift = Math.atan2(vlat0, Math.max(1, sp));
@@ -405,11 +406,13 @@ export class BikePhysics {
       const turn = M * vH * this.yawRate - side;
       const nSum = Math.max(1, this.w[0].N + this.w[1].N);
       const [wf, wr] = this.w;
-      let fr = wr.contact ? clamp(need * wr.N / nSum, -wr.cap, wr.cap) : 0;
-      let ff = wf.contact ? clamp(need - fr, -wf.cap, wf.cap) : 0;
-      if (wr.contact) fr = clamp(need - ff, -wr.cap, wr.cap);
+      // Shift: Hinterrad lässt los, sonst mehr Halt
+      const cf = wf.cap * (this.drift ? 1 : GRIP_K), cr = wr.cap * (this.drift ? 0.45 : GRIP_K);
+      let fr = wr.contact ? clamp(need * wr.N / nSum, -cr, cr) : 0;
+      let ff = wf.contact ? clamp(need - fr, -cf, cf) : 0;
+      if (wr.contact) fr = clamp(need - ff, -cr, cr);
       wf.Fy = ff; wr.Fy = fr;
-      for (const W of this.w) W.util = W.contact ? Math.abs(turn * W.N / nSum) / Math.max(1, W.cap) : 0;
+      for (const [W, c] of [[wf, cf], [wr, cr]]) W.util = W.contact ? Math.abs(turn * W.N / nSum) / Math.max(1, c) : 0;
       fySum = ff + fr;
       ACC.addScaledVector(tL, fySum);
     } else for (const W of this.w) { W.Fy = 0; W.util = 0; }
@@ -469,18 +472,22 @@ export class BikePhysics {
       else if (rel > CATCH_TAIL) this.pitchV += (Math.min(this.pitchV, -Math.min(4, (rel - CATCH_TAIL) * 9)) - this.pitchV) * kc;
     }
 
-    // ---- Pumpen (Shift am Boden): Rückseite einer Welle schiebt an, vorn bremst es
-    this.pumpHold = grounded && !!inp.pump && !this.manual && sp > 2;
+    // ---- Leertaste: halten federt ein, loslassen pumpt (Kuppe, Rückseite) oder springt
+    const hg = (u) => T.ground(p.x + FH.x * u, p.z + FH.z * u, 1e9);
+    const d = grounded ? clamp((hg(-1) - hg(1)) / 2 - (hg(-6) - hg(6)) / 12, -0.3, 0.3) : 0;
+    this.pumpHold = grounded && !!inp.hop && !this.manual;
     this.pumpD = 0;
-    if (this.pumpHold) {
-      const h = (u) => T.ground(p.x + FH.x * u, p.z + FH.z * u, 1e9);
-      const d = clamp((h(-1) - h(1)) / 2 - (h(-6) - h(6)) / 12, -0.3, 0.3);
-      v.addScaledVector(FH, G * PUMP * d * dt);
-      this.pumpD = d;   // für den Fahrer: > 0 Rückseite (drücken), < 0 Vorderseite (einfedern)
+    if (this.pumpT > 0) {
+      this.pumpT -= dt;
+      if (grounded && d > 0) { v.addScaledVector(FH, G * PUMP * this.pumpK * d * dt); this.pumpD = d; }
     }
-    // ---- Bunny Hop: Leertaste spannt vor, Loslassen springt
     if (inp.hop && (grounded || this.airTime < 0.12)) this.preload = Math.min(1, this.preload + dt / 0.35);
-    else if (!inp.hop && this.hopPrev && this.preload > 0.05 && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
+    // voraus steiler als im Mittel, dahinter keine Kante: pumpen
+    else if (!inp.hop && this.hopPrev && this.preload > 0.05 && grounded && !this.manual && d > -0.03
+      && (hg(0) - hg(2)) / 2 - (hg(-6) - hg(6)) / 12 > 0.03 && (hg(0) - hg(-1.5)) / 1.5 + (hg(-6) - hg(6)) / 12 < 0.2) {
+      this.pumpT = 0.35; this.pumpK = 0.4 + 0.6 * this.preload; this.preload = 0;
+      this.events.push({ type: 'pump' });
+    } else if (!inp.hop && this.hopPrev && this.preload > 0.05 && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
       const up = grounded ? tN : UP;
       v.addScaledVector(up, 1.5 + 1.7 * this.preload);
       this.pitchV += 0.3 + 0.6 * this.preload;

@@ -1,6 +1,7 @@
 // Tastatur: gedrückte Tasten als Menge. Belegung seit 8.12. (Noah): W treten, S bremsen, A D lenken,
 // Pfeil runter Gewicht zurück (Manual, Backflip), Pfeil hoch Gewicht vor (Nose Manual, Frontflip),
-// Pfeil links rechts lenken und drehen wie A D, Shift plus Richtung Pose, Shift am Boden pumpen, Leertaste Hop.
+// Pfeil links rechts lenken und drehen wie A D, Shift plus Richtung Pose, Shift am Boden driften,
+// Leertaste halten federt ein, loslassen springt oder pumpt (Rückseite einer Welle).
 // Bei Fokusverlust werden alle Tasten gelöscht, sonst tritt der Fahrer nach einem Fensterwechsel endlos weiter.
 import { BRAKE_KEYS } from '../bike/physics.js';
 
@@ -16,8 +17,8 @@ export function readInput(keys, grounded = true) {
     brakeF: brake[0],
     brakeR: brake[1],
     hop: keys.has('Space'),
-    trick: shift || (grounded && up),   // Pose in der Luft, Nose Manual am Boden
-    pump: shift && grounded && !up,     // Shift am Boden: Pumpen
+    trick: (shift && !grounded) || (grounded && up),   // Pose in der Luft, Nose Manual am Boden
+    drift: shift && grounded,                           // Shift am Boden: Hinterrad driftet
   };
 }
 

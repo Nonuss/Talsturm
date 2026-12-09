@@ -106,6 +106,10 @@ export function planBranch(line, zone) {
     for (let a = Math.max(zone.s0 + 30, prev ? prev.sMerge + 80 : 0); a <= zone.s1 - 20 && a + L <= next.s1 - 40; a += 4) {
       const b = a + L;
       if (!straight(line, a - 4, a + 12) || !straight(line, b - 12, b + 4)) continue;
+      // nach der Zusammenführung keine enge Kurve: vom Zweig kommt man mit Tempo
+      let tight = false;
+      for (let q = Math.floor(b); q < b + 30 && !tight; q++) tight = Math.abs(line.K[q] || 0) > 1 / 14;
+      if (tight) continue;
       for (const side of [side0, -side0]) {
         const o = shape(line, a, b, side, D, w, jumps ? GRADE : GRADE_FLOW);
         if (!o) continue;
