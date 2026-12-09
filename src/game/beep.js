@@ -8,6 +8,9 @@ export function unlockAudio() {
   if (AC) { try { ctx = new AC(); } catch { ctx = null; } }
 }
 
+/** Gemeinsamer Audio-Kontext (null bis zur ersten Eingabe). */
+export const audioCtx = () => ctx;
+
 /** Kurzer Sinuston, weich ein- und ausgeblendet. */
 export function beep(freq, dur = 0.12) {
   if (!ctx) return;

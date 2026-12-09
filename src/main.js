@@ -32,6 +32,7 @@ import { buildRaceProps, buildStartProps } from './render/raceprops.js';
 import { Menu } from './ui/menu.js';
 import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
+import { BikeSound } from './game/sound.js';
 
 const qs = new URLSearchParams(location.search);
 setTier(qs.get('q') || 'high');
@@ -70,7 +71,8 @@ const rearP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
-loop.onEvent = (e) => { dbg.event(e); tricks.event(e); };
+const sound = new BikeSound();
+loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
 loop.onZone = (z) => hud.zone(z);
 
 // Rennen: Uhr in den festen Schritten der Schleife, Zurücksetzen ab 3 m außerhalb des Absperrbands (Uhr läuft weiter)
@@ -129,6 +131,7 @@ attachKeys(keys, (code) => {
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
+  else if (code === 'KeyM') sound.toggle();
 });
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
@@ -162,6 +165,10 @@ function view(dt) {
     const surf = terrain.surface(rearP.x, rearP.z);
     dust.emit(rearP, phys.vel, dustRate(phys.speed, phys.skid, surf && surf.name, Q), dt, phys.skid);
   }
+  // Ton: stumm in Pause, Menü und im Hintergrund
+  sound.mute(paused || menu.visible || document.hidden || !!auto);
+  const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
+  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name);
   dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
   tricks.update(dt, phys);
@@ -197,6 +204,7 @@ renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now;
 
 window.__game = {
   dust,
+  sound,
   seed,
   /** sec Sekunden in festen Schritten rechnen, nur das letzte Bild zeichnen */
   advance(sec, noRender) {

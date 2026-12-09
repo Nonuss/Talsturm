@@ -16,6 +16,7 @@ const KEYS = [
   ['Leertaste', 'halten spannt vor, loslassen springt'],
   ['R', 'neu aufsetzen'],
   ['C', 'Kamera wechseln'],
+  ['M', 'Ton an oder aus'],
   ['Esc', 'Pause'],
 ];
 
