@@ -5,7 +5,7 @@ import { BRAKE_KEYS } from '../bike/physics.js';
 import { steerPath } from '../trail/branch.js';
 
 const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
-const CRUISE = { flow: 9, sprung: 10, wald: 5, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
+const CRUISE = { flow: 9, sprung: 10, wald: 4.6, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, mega: 11, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
 const LA0 = 2, LA1 = 0.4, GAIN = 4, DAMP = 0.35, AIR_K = 3;
 
 function nextLip(line, s, dist) {

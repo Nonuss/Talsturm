@@ -16,7 +16,7 @@ const SEEDS = Number(process.argv[2]) || 20, KM = Number(process.argv[3]) || 3;
 const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
 const LA0 = Number(process.env.LA0 ?? 2), LA1 = Number(process.env.LA1 ?? 0.4), GAIN = Number(process.env.GAIN ?? 4), DAMP = Number(process.env.DAMP ?? 0.35);
 const AIR_K = Number(process.env.AIR_K ?? 3);   // Gewicht je Radiant Nickfehler in der Luft (harter Stil)
-const CRUISE = { flow: 9, sprung: 10, wald: 5, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
+const CRUISE = { flow: 9, sprung: 10, wald: 4.6, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, mega: 11, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
 // COURSE=grathang: feste Rennstrecke einmal je Stil bis zur Ziellinie, mit Tabelle je Sprung und Zielzeit
 const COURSE = process.env.COURSE ? COURSES[process.env.COURSE] : null;
 
@@ -65,7 +65,7 @@ function ride(seed, style) {
   while (loop.s < end && t < end / 1.2) {
     // Weg: an Gabeln fährt der harte Stil die Sprunglinie, der vorsichtige den anderen Weg
     const { path, ps: s } = steerPath(line, loop.path, loop.ps, style === 'hart'), v = P.speed, zone = path.zoneAt(s);
-    for (const b of line.branches || []) if (b.sFork < end && loop.s > b.sFork) forks.add(b);
+    for (const b of line.branches || []) if (b.sFork < end - 30 && loop.s > b.sFork) forks.add(b);   // Gabel kurz vor Schluss zählt nicht
     if (loop.path !== line) seenB.add(loop.path);
     // Lenken: Zielpunkt voraus auf der Trailmitte (vorsichtig: Mitte der Umfahrung), Vorausschau wächst mit dem Tempo
     const sT = s + LA0 + v * LA1, a = path.at(sT);
@@ -125,6 +125,7 @@ function ride(seed, style) {
   r.forks = forks.size; r.onBranch = seenB.size;
   r.forksJ = [...forks].filter((b) => b.jumps).length;
   r.onJ = [...seenB].filter((b) => b.jumps).length; r.onF = r.onBranch - r.onJ;
+  if (process.env.DBG) for (const b of forks) if (b.jumps && !seenB.has(b)) console.log(`  Sprunglinie ausgelassen: Seed ${seed} ${style} Gabel ${Math.round(b.sFork)}`);
   return r;
 }
 

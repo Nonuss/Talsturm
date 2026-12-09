@@ -127,7 +127,7 @@ test('Holzsteg trägt nur von oben', () => {
 test('Respawn nie auf einem Hindernis', () => {
   for (const { L, T } of sets) for (let s = 0; s <= 2900; s += 7) {
     const r = T.respawnAt(s);
-    assert.ok(r.s >= s - 30 && r.s <= s + 40, `s ${r.s} für ${s}`);
+    assert.ok(r.s >= s - 80 && r.s <= s + 40, `s ${r.s} für ${s}`);   // Wellengruppen sind lang
     assert.ok(Math.abs(L.nearest(r.x, r.z).u) < 0.3);
     for (let q = r.s - 4; q <= r.s + 4; q += 0.25) for (const u of [-0.5, 0, 0.5]) {
       const f = featureDy(L, q, u);

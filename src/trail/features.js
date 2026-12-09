@@ -234,7 +234,7 @@ export function designDrop(type, sLip, g, h, v = vEq(g)) {
   return {
     type, s0: sLip - 3, s1: sLip + len, sLip, sLand0: sLip + Math.max(0.3, (xs[0] ?? 0.5) - 0.5),
     // hinter einer Stufe ist der ganze Abfall landbar (Hang läuft gleich weiter)
-    sLand1: sLip + (type === 'step' ? Math.max(xs[2] ?? 0, len) : xs[2] ?? len) + 2.5, vDesign: v, height: h, p: f.p,
+    sLand1: sLip + (type === 'step' ? Math.max((xs[2] ?? 0) * 1.2, len) + 1.5 : xs[2] ?? len) + 2.5, vDesign: v, height: h, p: f.p,
   };
 }
 
@@ -264,13 +264,14 @@ function runInOk(line, f) {
 function pickType(kind, diff, rnd) {
   const r = rnd();
   switch (kind) {
-    case 'flow': return r < 0.65 ? 'roller' : 'table';
-    case 'sprung': return diff === 'schwarz' ? (r < 0.4 ? 'table' : r < 0.75 ? 'double' : 'stepdown') : 'table';
-    case 'wald': return diff === 'schwarz' && r < 0.3 ? 'step' : r < 0.65 ? 'roots' : 'rocks';
-    case 'drop': return 'drop';
+    case 'flow': return diff === 'blau' ? (r < 0.7 ? 'roller' : 'table') : r < 0.5 ? 'roller' : r < 0.8 ? 'table' : r < 0.9 ? 'drop' : 'step';
+    case 'sprung': return diff === 'schwarz' ? (r < 0.4 ? 'table' : r < 0.75 ? 'double' : 'stepdown') : r < 0.8 ? 'table' : 'double';
+    case 'wald': return r < 0.2 ? (diff === 'schwarz' ? 'step' : 'drop') : r < 0.6 ? 'roots' : r < 0.85 ? 'rocks' : 'drop';
+    case 'drop': return r < 0.8 ? 'drop' : 'step';
     case 'holz': return 'deck';
-    case 'platten': return diff === 'schwarz' && r < 0.35 ? 'step' : 'slab';
-    case 'alm': return 'roller';
+    case 'platten': return diff === 'schwarz' && r < 0.3 ? 'step' : r < 0.75 ? 'slab' : 'drop';
+    case 'alm': return r < 0.65 ? 'roller' : 'table';
+    case 'mega': return r < 0.55 ? 'table' : 'double';
     default: return null;
   }
 }
@@ -279,7 +280,8 @@ function pickType(kind, diff, rnd) {
 export function buildFeature(type, s, line, zone, rnd, opts = {}) {
   const g = (line.at(s - 5).y - line.at(s + 5).y) / 10, w = line.widthAt(s), diff = zone.diff;
   switch (type) {
-    case 'table': case 'double': case 'stepdown': return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, (zone.kind === 'sprung' && type === 'table') || !!opts.big, zone.vBig ? { ...opts, vBig: zone.vBig, onlyBig: zone.onlyBig, ped: zone.ped, gRun: (line.at(s - 40).y - line.at(s).y) / 40 } : opts);
+    case 'table': case 'double': case 'stepdown': if (zone.kind === 'mega' && !opts.h) return designJump(type, s + 6, g, rnd, 'schwarz', true, { h: 2.8 + rnd() * 0.7, tMax: 20, lt: 14, lrMax: 9 });
+      return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, (zone.kind === 'sprung' && type === 'table') || !!opts.big, zone.vBig ? { ...opts, vBig: zone.vBig, onlyBig: zone.onlyBig, ped: zone.ped, gRun: (line.at(s - 40).y - line.at(s).y) / 40 } : opts);
     case 'drop': return designDrop('drop', s + 3, g, opts.h ?? (diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5), opts.v);
     case 'step': return designDrop('step', s + 3, g, opts.h ?? 0.3 + rnd() * 0.2, opts.v);
     case 'roller': { const A = 0.25 + rnd() * 0.25, L = 6 + rnd() * 6; return { type, s0: s, s1: s + L, height: A, p: { L } }; }
@@ -314,19 +316,20 @@ export function buildFeature(type, s, line, zone, rnd, opts = {}) {
 export function placeFeatures(line, zone, block = []) {
   const rnd = mulberry32(line.seed * 6151 + zone.i * 92821 + 3);
   const out = [];
-  let cur = zone.s0 + 15 + rnd() * 8, tries = 0;
+  let cur = zone.s0 + 15 + rnd() * 8, tries = 0, rh = 0;
   while (cur < zone.s1 - 25 && tries < 200) {
     tries++;
-    const type = pickType(zone.kind, zone.diff, rnd);
+    let type = rh > 0 ? 'roller' : pickType(zone.kind, zone.diff, rnd);
+    if (zone.branch && zone.kind === 'sprung') type = 'table';   // Sprunglinie eines Zweigs: nur große Tables
     if (!type) break;
     const f = buildFeature(type, cur, line, zone, rnd);
     if (!f || f.s0 < zone.s0 + 15) { cur += 3; continue; }
     // Sprünge und Drops brauchen Anlauf im eigenen Abschnitt (der vorige kann langsamer sein, etwa Kehren)
-    if (f.sLip !== undefined && f.sLip < zone.s0 + 45) { cur += 3; continue; }
+    if (f.sLip !== undefined && f.sLip < zone.s0 + (zone.kind === 'mega' ? 70 : 45)) { cur += 3; continue; }   // Mega: Anlauf auf rund 50 km/h
     if (f.s1 > zone.s1 - 15) break;
     if (block.some(([a, b]) => f.s1 > a && f.s0 < b)) { cur += 3; continue; }   // Gabel oder Zusammenführung
-    // hohe Tables (ab 1,2 m) brauchen 25 m Anlauf nach dem vorigen Hindernis, sonst kommt man nicht auf Tempo
-    if (type === 'table' && f.height >= 1.2 && out.length && f.s0 - out[out.length - 1].s1 < (f.vDesign < 8 && zone.gapBig ? zone.gapBig : 25)) { cur += 3; continue; }
+    // hohe Sprünge (ab 1,2 m) brauchen 25 m Anlauf nach dem vorigen Hindernis, sonst kommt man nicht auf Tempo
+    if (f.p?.T !== undefined && f.height >= 1.2 && out.length && f.s0 - out[out.length - 1].s1 < (f.vDesign < 8 && zone.gapBig ? zone.gapBig : 25)) { cur += 3; continue; }
     const lim = STRAIGHT[type];
     if (lim) {
       let ok = true;
@@ -336,12 +339,18 @@ export function placeFeatures(line, zone, block = []) {
     // nach einer engen Kurve muss der Anlauf fürs Auslegungstempo reichen
     if (!runInOk(line, f)) { cur += 3; continue; }
     const w = line.widthAt(f.sLip ?? f.s0);
-    const hard = (type === 'drop' && f.height > 0.5) || type === 'double' || type === 'stepdown'
+    const hard = (type === 'drop' && f.height > 0.5) || type === 'double' || type === 'stepdown' || (type === 'table' && f.height > 2.6)
       || (type === 'step' && f.height > 0.3) || (type === 'deck' && f.height > 1.0);
     const bw = 1.2;
     f.bypass = hard ? { side: rnd() < 0.5 ? -1 : 1, offset: w / 2 + 1.8 + bw / 2, width: bw, s0: f.s0 - 4, s1: f.s1 + 4 } : null;
     f.surface = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[type] || 'erde';
     out.push(f);
+    // Wellen kommen in Gruppen von vier bis sechs dicht hintereinander (zum Pumpen), dann Pause
+    if (type === 'roller') {
+      if (rh > 0) rh--; else rh = 3 + Math.floor(rnd() * 3);
+      cur = rh > 0 ? f.s1 + 1 + rnd() * 2 : f.s1 + 10 + rnd() * 15;
+      continue;
+    }
     cur = f.s1 + 10 + rnd() * (zone.kind === 'sprung' ? 4 : 15);
   }
   return out;

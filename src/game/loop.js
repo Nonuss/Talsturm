@@ -28,7 +28,7 @@ export class GameLoop {
     // auf dem Zweig nahe der Gabel: auf die Hauptlinie davor
     if (path !== this.line && s < 3) { s = path.sFork + s; path = this.line; }
     let r = this.terrain.respawnAt(Math.max(0, s), ahead, path);
-    const next = (q) => path.features.find((f) => f.sLip !== undefined && f.sLip > q && f.sLip < q + 40);
+    const next = (q) => path.features.find((f) => f.sLip !== undefined && f.sLip > q && f.sLip < q + 80);
     let lip = rolling ? next(r.s) : null;
     // vor die Gabelung zurück, außer beim Setzen hinter ein Hindernis (sonst landet man wieder davor)
     if (!ahead && lip?.bypass && r.s > lip.bypass.s0 - 10) { r = this.terrain.respawnAt(Math.max(0, lip.bypass.s0 - 12), false, path); lip = next(r.s); }

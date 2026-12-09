@@ -117,7 +117,8 @@ export function makeTerrain(line) {
       const u = side * (p.width / 2 + R + 0.5 + Math.pow(rr(), 1.5) * 7), rot = rr() * Math.PI * 2;
       const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
       const W = where(x, z);
-      if (W.out < R + 0.3 || (W.out < R + 2 && nearFeature(W.path, W.s, 2))) continue;
+      // nahe Hindernissen und Umfahrungs-Ausfahrten sowie in Mega-Linien (schnell) 2 m Platz
+      if (W.out < R + 0.3 || (W.out < R + 2 && (kind === 'mega' || nearFeature(W.path, W.s, 8)))) continue;
       let ok = true;
       for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(x + Math.cos(a) * R, z + Math.sin(a) * R).out >= 0.3; }
       if (!ok) continue;
@@ -196,7 +197,7 @@ export function makeTerrain(line) {
       line.ensure((path.mainS ? path.mainS(s) : s) + 60);
       const clear = (q) => !path.features.some((f) => q + 4.5 >= f.s0 && q - 4.5 <= f.s1);
       let back = s;
-      while (!ahead && back > Math.max(0, s - 30) && !clear(back)) back -= 0.5;
+      while (!ahead && back > Math.max(0, s - 80) && !clear(back)) back -= 0.5;   // Wellengruppen sind lang
       let r = back;
       if (!clear(back)) { r = s; while (!clear(r)) r += 0.5; }
       const p = path.at(r);

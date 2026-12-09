@@ -720,7 +720,7 @@ export class BikePhysics {
     if (p.y <= g + 0.05) {
       if (p.y < g) { p.y = g; if (v.y < 0) v.y = 0; }
       const sp = Math.hypot(v.x, v.z);
-      if (sp > 1e-3) { const k = Math.max(0, sp - (7 + 0.3 * sp) * dt) / sp; v.x *= k; v.z *= k; }
+      if (sp > 1e-3) { const k = Math.max(0, sp - (8 + 0.35 * sp) * dt) / sp; v.x *= k; v.z *= k; }
       this.grounded = true;
     }
     this.crashPose = Math.min(1, this.crashPose + dt * 2.5);

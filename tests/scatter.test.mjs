@@ -18,7 +18,7 @@ test('nichts im Fahrbereich', () => {
       for (const it of r.trees) all.push([it, 0.8]);
       for (const it of [...r.rocks, ...r.plants]) all.push([it, 0.3]);
     }
-    assert.ok(all.length > 300, `Seed ${seed}: nur ${all.length} Gegenstände`);
+    assert.ok(all.length > 200, `Seed ${seed}: nur ${all.length} Gegenstände`);   // Mega-Linien sind breit und licht
     for (const [it, min] of all) {
       for (const k of ['x', 'z', 'y', 'rot', 'scale']) assert.ok(Number.isFinite(it[k]), `${k} nicht endlich`);
       const d = T.trailDist(it.x, it.z);

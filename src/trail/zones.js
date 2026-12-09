@@ -3,13 +3,13 @@
 import { mulberry32 } from '../mathutil.js';
 import { BIOME_IDS, KIND_WEIGHT, NAMES as BNAMES } from './biome.js';
 
-export const KINDS = ['flow', 'sprung', 'wald', 'drop', 'holz', 'kehren', 'platten', 'alm'];
+export const KINDS = ['flow', 'sprung', 'wald', 'drop', 'holz', 'kehren', 'platten', 'alm', 'mega'];
 export const DIFFS = {
   flow: ['blau', 'rot'], sprung: ['rot', 'schwarz'], wald: ['rot', 'schwarz'], drop: ['rot', 'schwarz'],
-  holz: ['blau', 'rot', 'schwarz'], kehren: ['rot', 'schwarz'], platten: ['rot', 'schwarz'], alm: ['blau'],
+  holz: ['blau', 'rot', 'schwarz'], kehren: ['rot', 'schwarz'], platten: ['rot', 'schwarz'], alm: ['blau'], mega: ['schwarz'],
 };
 // Gewicht beim Ziehen (Ruhezonen kommen zusätzlich über die Regel)
-const WEIGHT = { flow: 1.2, sprung: 1.3, wald: 1.2, drop: 1, holz: 0.9, kehren: 0.9, platten: 0.9, alm: 0.6 };
+const WEIGHT = { flow: 1.2, sprung: 1.3, wald: 1.2, drop: 1, holz: 0.9, kehren: 0.9, platten: 0.9, alm: 0.6, mega: 0.8 };
 const NAMES = {
   flow: ['Wellenweg', 'Kurvenfluss', 'Anliegerhang', 'Schwungpfad'],
   sprung: ['Sprunglinie', 'Hügelreihe', 'Luftweg', 'Sprunggarten'],
@@ -19,6 +19,7 @@ const NAMES = {
   kehren: ['Kehrenhang', 'Serpentinen', 'Zickzackweg', 'Steile Kehren'],
   platten: ['Felsplatten', 'Steinrücken', 'Plattenhang', 'Schieferweg'],
   alm: ['Almwiese', 'Weidegrund', 'Sonnenalm', 'Heuwiese'],
+  mega: ['Mega-Linie', 'Weitsprunghang', 'Große Linie', 'Gap-Hang'],
 };
 
 export const isRest = (z) => z.kind === 'alm' || (z.kind === 'flow' && z.diff === 'blau');
@@ -54,7 +55,8 @@ export function zoneSequence(seed, count) {
       if (run >= 3 && !isRest({ kind, diff })) continue;
       break;
     }
-    const len = 150 + Math.floor(rnd() * 251);
+    let len = 150 + Math.floor(rnd() * 251);
+    if (kind === 'mega') len = Math.max(len, 260);   // Platz für mindestens zwei große Sprünge mit Auslauf
     const nm = pick(NAMES[kind]), bn = BNAMES[biome] && BNAMES[biome][kind];
     const z = { i, kind, diff, len, s0: s, s1: s + len, name: bn ? bn[Math.floor(rnd() * bn.length)] : nm, biome };
     out.push(z);

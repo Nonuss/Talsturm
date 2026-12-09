@@ -15,13 +15,13 @@ test('Umfahrung an jeder harten Stelle, sonst nur Tables auf der Hauptlinie', ()
   }
 });
 
-test('Hindernisse überlappen nicht, 10 m Abstand, 15 m zu Abschnittsgrenzen', () => {
+test('Hindernisse überlappen nicht, 10 m Abstand (Wellen einer Gruppe 1 m), 15 m zu Abschnittsgrenzen', () => {
   for (const L of lines) {
     const fs = L.features;
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i], z = L.zoneAt((f.s0 + f.s1) / 2);
       assert.ok(f.s0 >= z.s0 + 15 - 1e-6 && f.s1 <= z.s1 - 15 + 1e-6, `${f.type} zu nah an der Grenze`);
-      if (i > 0) assert.ok(f.s0 - fs[i - 1].s1 >= 10 - 1e-6, 'Abstand unter 10 m');
+      if (i > 0) assert.ok(f.s0 - fs[i - 1].s1 >= (f.type === 'roller' && fs[i - 1].type === 'roller' ? 1 : 10) - 1e-6, 'Abstand unter 10 m');
     }
   }
 });

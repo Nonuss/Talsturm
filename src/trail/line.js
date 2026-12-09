@@ -13,14 +13,15 @@ const DEG = Math.PI / 180;
 // Seit 9.12. (Noah: schneller, keine langen Geraden): steiler, öfter Richtungswechsel; gerade nur die steile
 // Sprunglinie mit großen Tables. undul: Wellen im Gefälle (Steilstufen und flachere Bänke), Anteil am Gefälle.
 export const KIND_SPEC = {
-  flow:    { grade: [0.14, 0.19], width: [2.2, 2.8], radius: 13,  head: [25, 55], seg: [16, 30], berm: true, undul: 0.2 },
-  sprung:  { grade: [0.17, 0.21], width: [2.6, 3.0], radius: 25,  head: [0, 12],  seg: [50, 80], berm: true },
+  flow:    { grade: [0.14, 0.19], width: [2.2, 2.8], radius: 13,  head: [25, 55], seg: [16, 30], berm: true, undul: 0.2, straight: 0.3 },
+  sprung:  { grade: [0.17, 0.21], width: [2.6, 3.0], radius: 25,  head: [0, 12],  seg: [50, 80], berm: true, straight: 0.3 },
   wald:    { grade: [0.15, 0.2], width: [1.2, 1.6], radius: 7,   head: [20, 50], seg: [10, 20], undul: 0.25 },
-  drop:    { grade: [0.18, 0.23], width: [1.5, 2.0], radius: 15,  head: [10, 30], seg: [30, 45] },
+  drop:    { grade: [0.18, 0.23], width: [1.5, 2.0], radius: 15,  head: [10, 30], seg: [30, 45], straight: 0.3 },
   holz:    { grade: [0.11, 0.15], width: [1.0, 1.4], radius: 15,  head: [10, 30], seg: [25, 40] },
   kehren:  { grade: [0.14, 0.17], width: [2.0, 2.6], radius: 7,   head: [52, 52], seg: [20, 28], berm: true, zigzag: true },
-  platten: { grade: [0.17, 0.22], width: [2.0, 3.0], radius: 15,  head: [15, 40], seg: [16, 30], undul: 0.25 },
-  alm:     { grade: [0.13, 0.17], width: [3.0, 4.0], radius: 20,  head: [25, 50], seg: [22, 38], berm: true, undul: 0.4 },
+  platten: { grade: [0.17, 0.22], width: [2.0, 3.0], radius: 15,  head: [15, 40], seg: [16, 30], undul: 0.25, straight: 0.25 },
+  alm:     { grade: [0.13, 0.17], width: [3.0, 4.0], radius: 20,  head: [25, 50], seg: [22, 38], berm: true, undul: 0.4, straight: 0.35 },
+  mega:    { grade: [0.24, 0.27], width: [3.2, 4.0], radius: 35,  head: [0, 8],   seg: [60, 100], berm: true, straight: 0.5 },
 };
 const LAG = 12;       // so weit hinter der Erzeugung gelten Werte als fest (Glättung von Anliegern)
 
@@ -50,7 +51,7 @@ export class TrailLine {
     this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
     for (let i = this.zp.length; i < this.zones.length; i++) {
       const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
-      this.zp.push({ grade: (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1, undul: K.undul || 0 });
+      this.zp.push({ grade: Math.min(0.28, (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1)), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1, undul: K.undul || 0 });
     }
   }
   _zoneIdx(s) {
@@ -92,7 +93,7 @@ export class TrailLine {
         c.sign = r() < 0.75 ? -c.sign : c.sign;
         if (x > 60) c.sign = -1; else if (x < -60) c.sign = 1;
       }
-      c.target = c.sign * (K.head[0] + r() * (K.head[1] - K.head[0])) * DEG;
+      c.target = K.straight && r() < K.straight && Math.abs(x) < 40 ? clamp(h, -12 * DEG, 12 * DEG) : c.sign * (K.head[0] + r() * (K.head[1] - K.head[0])) * DEG;
     }
     c.left -= 1;
     const rate = clamp((c.target - h) * 0.5, -1 / K.radius, 1 / K.radius);

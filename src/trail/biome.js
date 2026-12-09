@@ -38,9 +38,9 @@ export const BIOMES = {
 
 // Abschnittsarten je Welt (Gewicht beim Ziehen); fehlt eine Art, kommt sie dort nicht vor
 export const KIND_WEIGHT = {
-  sommer: { flow: 1.2, sprung: 1.3, wald: 1.2, drop: 1, holz: 0.9, kehren: 0.9, platten: 0.9, alm: 0.6 },
-  rotfels: { flow: 0.9, sprung: 1.6, drop: 1.6, platten: 1.5, kehren: 0.7, alm: 0.5 },
-  nebel: { flow: 0.6, sprung: 1.3, wald: 1.8, drop: 1.4, holz: 1.3, kehren: 1.0, platten: 0.4, alm: 0.3 },
+  sommer: { flow: 1.2, sprung: 1.3, wald: 1.2, drop: 1, holz: 0.9, kehren: 0.9, platten: 0.9, alm: 0.6, mega: 1.3 },
+  rotfels: { flow: 0.9, sprung: 1.6, drop: 1.6, platten: 1.5, kehren: 0.7, alm: 0.5, mega: 1.6 },
+  nebel: { flow: 0.6, sprung: 1.3, wald: 1.8, drop: 1.4, holz: 1.3, kehren: 1.0, platten: 0.4, alm: 0.3, mega: 1.0 },
 };
 // Gefälle je Welt (Nebelwald steiler)
 export const GRADE_K = { sommer: 1, rotfels: 1.05, nebel: 1.15 };
