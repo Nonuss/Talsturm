@@ -161,7 +161,7 @@ export class RiderBike {
     const svA = ((p.w[0].sv || 0) + (p.w[1].sv || 0)) / 2;
     st.pump = smoothTo(st.pump, Math.max(-0.04, Math.min(0.05, svA * 0.035)), dt, 0.06);
     st.air = smoothTo(st.air, air, dt, 0.18);
-    st.hop = smoothTo(st.hop, p.preload || 0, dt, 0.07);   // Vorspannen für den Bunny Hop
+    st.hop = smoothTo(st.hop, Math.max(p.preload || 0, p.pumpHold ? 0.7 : 0), dt, 0.07);   // Vorspannen, Pumpen
     // Trick-Pose aus der Physik (die Physik hält sie schon weich, hier nur gegen Sprünge geglättet)
     if (p.poseKind) st.trick.kind = p.poseKind;
     st.trick.k = smoothTo(st.trick.k, p.pose || 0, dt, 0.05);

@@ -12,6 +12,7 @@ const KEYS = [
   ['Pfeil hoch', 'Nose Manual, in der Luft Frontflip'],
   ['Pfeil links  rechts', 'wie A und D, in der Luft Whip'],
   ['Shift plus Pfeil', 'Pose in der Luft'],
+  ['Shift am Boden', 'Pumpen: auf der Rückseite einer Welle drücken'],
   ['Leertaste', 'halten spannt vor, loslassen springt'],
   ['R', 'neu aufsetzen'],
   ['C', 'Kamera wechseln'],

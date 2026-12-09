@@ -1,5 +1,5 @@
-// Fahrradphysik: Körper „Rad plus Fahrer“, zwei Radkontakte, zwei Teilschritte je 1/120 s, ohne Bibliothek, auch in Node.
-// Je Teilschritt: Kurve, Reifen und Federung (implizit), Reibkreis, Hindernisse, Sturz. heading 0 ist -z, rechts +x.
+// Fahrradphysik: Rad plus Fahrer, zwei Radkontakte, zwei Teilschritte je 1/120 s, auch in Node.
+// Je Teilschritt: Kurve, Reifen, Federung, Reibkreis, Hindernisse, Sturz. heading 0 ist -z.
 import * as THREE from 'three';
 
 const G = 9.81;
@@ -65,7 +65,7 @@ const SPIN = 9;     // höchste Drehrate in der Luft um die Hochachse (rad/s)
 const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Grenzen für einen Landesturz in Grad (darunter Wackler statt Sturz)
-const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6;   // Beine fangen ab: Dämpfung, Anteil Aufprall, davon Vortrieb
+const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 1.4;   // Landung: Dämpfung, Anteil Aufprall, davon Vortrieb; Pumpen
 const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
 // Abfangen am Boden ab hier (Nase unten, oben), Grad zur Bodenlinie
 const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
@@ -458,8 +458,14 @@ export class BikePhysics {
       else if (rel > CATCH_TAIL) this.pitchV += (Math.min(this.pitchV, -Math.min(4, (rel - CATCH_TAIL) * 9)) - this.pitchV) * kc;
     }
 
-    // ---- Bunny Hop: Leertaste halten spannt vor (voll nach 0,35 s), Loslassen springt. Kurz nach dem
-    // Abheben (an einer Kante) zählt das Loslassen noch: Absprung von der Kante gibt zusätzliche Höhe.
+    // ---- Pumpen (Shift am Boden): Druck auf der Rückseite einer Welle schiebt an, vorn bremst er
+    this.pumpHold = grounded && !!inp.pump && !this.manual && sp > 2;
+    if (this.pumpHold) {
+      const h = (u) => T.ground(p.x + FH.x * u, p.z + FH.z * u, 1e9);
+      const d = clamp((h(-1) - h(1)) / 2 - (h(-6) - h(6)) / 12, -0.3, 0.3);
+      v.addScaledVector(FH, G * PUMP * d * dt);
+    }
+    // ---- Bunny Hop: Leertaste halten spannt vor, Loslassen springt (auch kurz nach der Kante)
     if (inp.hop && (grounded || this.airTime < 0.12)) this.preload = Math.min(1, this.preload + dt / 0.35);
     else if (!inp.hop && this.hopPrev && this.preload > 0.05 && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
       const up = grounded ? tN : UP;
