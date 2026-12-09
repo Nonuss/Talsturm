@@ -17,7 +17,7 @@ export function steerAssist(inp, P, line, s) {
   e = Math.atan2(Math.sin(e), Math.cos(e));
   const need = Math.max(-1, Math.min(1, e * GAIN - P.yawRate * DAMP));
   const own = inp.steer || 0;
-  if (own * need < 0 && Math.abs(own) > 0.5) return inp;           // bewusst dagegen: eigene Eingabe
+  if (own * need < 0 && Math.abs(own) > 0.3) return inp;           // bewusst dagegen: eigene Eingabe
   // Taste in Kurvenrichtung: das Rad folgt der Linie weich (Tasten kennen nur ganz oder gar nicht)
   const kc = own * need > 0 ? Math.max(k, K_TURN) : k;
   inp.steer = own + (need - own) * kc;

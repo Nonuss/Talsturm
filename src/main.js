@@ -153,10 +153,14 @@ const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
   let inp = readInput(keys, phys.grounded);
-  inp.steer = steerRamp.update(inp.steer, dt, phys.grounded);   // Tastatur lenkt am Boden weich an
   if (auto) auto(inp, phys, line, loop.s, loop);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
-  else steerAssist(inp, phys, loop.path, loop.ps);   // Lenkhilfe in engen Kurven bei langsamer Fahrt
+  else {
+    const gr = phys.grounded || phys.airTime < 0.12;   // kurzer Hüpfer zählt als Boden
+    inp.steer = steerRamp.shape(inp.steer, dt, gr);   // Einschlag wächst mit der Haltedauer
+    steerAssist(inp, phys, loop.path, loop.ps);   // Lenkhilfe in Kurven
+    inp.steer = steerRamp.smooth(inp.steer, dt, gr);   // danach weich wie eine Hand am Lenker
+  }
   if (specials.cur) { inp.steer = 0; inp.weight = 0; inp.trick = false; inp.hop = false; }   // der Trick dreht selbst
   lastInp = inp;
   return inp;

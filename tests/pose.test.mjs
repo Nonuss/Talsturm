@@ -137,3 +137,19 @@ test('Manual: Hüfte deutlich hinter der Gewicht-zurück-Haltung, Nose Manual vo
     checkSolve(solveRide(rest, bikeRest, bike, bodyPose(st)), bike, JSON.stringify(st));
   }
 });
+
+test('Kurbel: Schwung ohne Sprung, danach weich in die Grundstellung mit rechtem Fuß vorn', () => {
+  const c = new Crank(); let prev = 0, wPrev = 0, worst = 0;
+  for (let i = 0; i < 360; i++) {
+    const a = c.update(1 / 120, i < 180, 8), w = (a - prev) * 120;
+    if (i > 0) worst = Math.max(worst, Math.abs(w - wPrev));
+    prev = a; wPrev = w;
+  }
+  assert.ok(worst < 1.2, `Drehzahl springt um ${worst.toFixed(2)} rad/s je Schritt`);
+  const r = ((c.angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  assert.ok(Math.min(r, 2 * Math.PI - r) < 0.05 && Math.abs(c.w) < 0.2, `Stellung ${r.toFixed(2)}, Drehzahl ${c.w.toFixed(2)}`);
+  // Wiegen nur beim Treten, höchstens rund 5 Grad
+  const d = new Crank(); let top = 0;
+  for (let i = 0; i < 240; i++) { d.update(1 / 120, true, 3); top = Math.max(top, Math.abs(d.rock(3))); }
+  assert.ok(top > 0.03 && top < 0.1, `Wiegen ${top.toFixed(3)}`);
+});

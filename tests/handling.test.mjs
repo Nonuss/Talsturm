@@ -69,21 +69,25 @@ test('Lenkwechsel links rechts bei Tempo ohne Sturz', () => {
   }
 });
 
-test('Tastatur: am Boden weicher Anstieg, Loslassen schneller, in der Luft direkt', () => {
+test('Tastatur: Einschlag wächst mit der Haltedauer, weich ohne Knick, in der Luft direkt', () => {
   const r = new SteerRamp();
   let v = 0;
-  for (let i = 0; i < 6; i++) v = r.update(1, 1 / 60, true);   // 0,1 s antippen
-  assert.ok(v > 0.25 && v < 0.6, `nach 0,1 s ${v.toFixed(2)}`);
-  for (let i = 0; i < 12; i++) v = r.update(1, 1 / 60, true);
-  assert.ok(v > 0.99, `nach 0,3 s ${v.toFixed(2)}`);
-  for (let i = 0; i < 6; i++) v = r.update(0, 1 / 60, true);
-  assert.ok(v < 0.05, `0,1 s nach Loslassen ${v.toFixed(2)}`);
+  for (let i = 0; i < 12; i++) v = r.update(1, 1 / 60, true);   // 0,2 s antippen: sanft
+  assert.ok(v > 0.2 && v < 0.5, `nach 0,2 s ${v.toFixed(2)}`);
+  for (let i = 0; i < 48; i++) v = r.update(1, 1 / 60, true);   // 1 s gehalten: voll
+  assert.ok(v > 0.95, `nach 1 s ${v.toFixed(2)}`);
+  for (let i = 0; i < 12; i++) v = r.update(0, 1 / 60, true);
+  assert.ok(v < 0.1, `0,2 s nach Loslassen ${v.toFixed(2)}`);
   assert.equal(new SteerRamp().update(-1, 1 / 60, false), -1);
   // Richtungswechsel geht über null, ohne Sprung
   const q = new SteerRamp();
-  for (let i = 0; i < 30; i++) q.update(1, 1 / 60, true);
+  for (let i = 0; i < 60; i++) q.update(1, 1 / 60, true);
   const w = q.update(-1, 1 / 60, true);
-  assert.ok(w > 0.7, `direkt nach Wechsel ${w.toFixed(2)}`);
+  assert.ok(w > 0.8, `direkt nach Wechsel ${w.toFixed(2)}`);
+  // weich: Änderung je Schritt ändert sich nur wenig, kein Überschwingen
+  const k = new SteerRamp(); let p0 = 0, d0 = 0, worst = 0, top = 0;
+  for (let i = 0; i < 200; i++) { const x = k.update(i < 120 ? 1 : 0, 1 / 120, true), d = x - p0; if (i > 0) worst = Math.max(worst, Math.abs(d - d0)); d0 = d; p0 = x; top = Math.max(top, x); }
+  assert.ok(worst < 0.03 && top <= 1, `Knick ${worst.toFixed(3)}, höchster Wert ${top.toFixed(3)}`);
 });
 
 test('Antippen bei Tempo ändert die Richtung nur leicht', () => {

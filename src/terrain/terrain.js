@@ -51,7 +51,8 @@ export function makeTerrain(line) {
       if (m.s <= 0 || m.s >= br.end) continue;
       const B = whereOn(br, m);
       // außerhalb: der nähere Weg; auf beiden (Gabel): der, dessen Mitte näher ist (wie locate in branch.js)
-      if (B.out < W.out || (B.out === 0 && W.out === 0 && Math.abs(B.u) < Math.abs(W.u))) W = B;
+      if (B.out < W.out || (B.out === 0 && W.out === 0 && Math.abs(B.u) < Math.abs(W.u))) { B.alt = W; W = B; }
+      else if (!W.alt) W.alt = B;
     }
     return W;
   };
@@ -67,7 +68,15 @@ export function makeTerrain(line) {
     if (W.out <= 0) return P;
     return P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
   };
-  const height = (x, z) => { const W = where(x, z); return heightAt(x, z, W, featureDy(W.path, W.s, W.u)); };
+  // an der Gabel springt die Wahl des Wegs: dort beide Höhen weich mischen, sonst bleibt eine kleine Kante
+  const height = (x, z) => {
+    const W = where(x, z), h = heightAt(x, z, W, featureDy(W.path, W.s, W.u)), A = W.alt;
+    if (!A || (W.out === 0) !== (A.out === 0)) return h;   // auf dem gewählten Weg bleibt seine Höhe
+    const on = W.out === 0, gap = on ? Math.abs(A.u) - Math.abs(W.u) : A.out - W.out;
+    if (gap >= 0.6) return h;
+    const k = 0.5 * (1 - smoothstep(0, 0.6, gap)) * (on ? 1 : smoothstep(0, 0.3, W.out));
+    return h + (heightAt(x, z, A, featureDy(A.path, A.s, A.u)) - h) * k;
+  };
   const ground = (x, z, y) => {
     const W = where(x, z);
     if (W.out <= 0) {

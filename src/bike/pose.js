@@ -87,19 +87,36 @@ export function ik2(a, t, l1, l2, pole) {
 }
 
 /** Kurbel: dreht beim Treten mit der Trittfrequenz aus dem Tempo, sonst stellt sie sich waagrecht (Grundstellung) */
+/** Kurbel mit Schwung (10.12.): Trittfrequenz baut sich in rund 0,15 s auf, beim Aufhören laufen die Beine
+ *  kurz nach und die Kurbel pendelt weich in die Grundstellung, rechter Fuß vorn. eff ist die Tretkraft 0 bis 1. */
 export class Crank {
-  constructor() { this.angle = 0; }
+  constructor() { this.angle = 0; this.w = 0; this.eff = 0; }
   update(dt, pedalling, speed) {
+    this.eff += ((pedalling ? 1 : 0) - this.eff) * (1 - Math.exp(-dt / (pedalling ? 0.12 : 0.25)));
     if (pedalling) {
       const cad = Math.min(14, Math.max(4, speed / 0.37 / 2.6));    // rad/s an der Kurbel (Übersetzung rund 2,6)
-      this.angle += cad * dt;
+      this.w += (cad - this.w) * (1 - Math.exp(-dt / 0.15));
     } else {
-      // nächste waagrechte Stellung (0 oder pi) ansteuern, rechter Fuß bleibt vorn oder hinten
-      const tgt = Math.round(this.angle / Math.PI) * Math.PI;
-      this.angle += (tgt - this.angle) * Math.min(1, dt * 4);
+      // gedämpfte Feder zur nächsten Grundstellung, die der Schwung erreicht
+      const tgt = Math.round((this.angle + this.w * 0.25) / (2 * Math.PI)) * 2 * Math.PI, wn = 6;
+      for (let t = dt; t > 1e-6; t -= 1 / 120) {
+        const h = Math.min(t, 1 / 120);
+        this.w += (wn * wn * (tgt - this.angle) - 2 * wn * this.w) * h;
+        this.angle += this.w * h;
+      }
+      return this.wrap();
     }
+    this.angle += this.w * dt;
+    return this.wrap();
+  }
+  wrap() {
     if (this.angle > 1e4) this.angle -= 2 * Math.PI * Math.floor(this.angle / (2 * Math.PI));
     return this.angle;
+  }
+  /** Wiegen des Rads im Tritt (rad, + kippt nach links): weg vom drückenden Bein, langsam und im Wiegetritt stärker */
+  rock(speed) {
+    const A = 0.045 + 0.045 * (1 - Math.min(1, Math.max(0, (speed - 4) / 6)));
+    return A * this.eff * Math.sin(this.angle + Math.PI / 4);
   }
 }
 
@@ -236,13 +253,14 @@ export function bodyPose(st) {
   const ab = st.absorb || 0, ln = st.lean || 0;   // Landung abfangen, Schräglage
   // Pumpen: an der Vorderseite einer Welle einfedern, an der Rückseite das Rad mit gestreckten Beinen wegdrücken
   const pd = Math.max(-0.3, Math.min(0.3, st.pumpD || 0));
-  const down = 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0) + mb * 0.16 - mf * 0.03 + ab * 0.13 - pd * 0.26;
+  const rk = st.rock || 0, bob = (st.pedE || 0) * 0.012 * (1 - Math.cos(2 * (st.crank || 0) + Math.PI / 2));   // Tritt
+  const down = bob + 0.02 + cr * 0.07 + air * 0.06 + hop * 0.1 + (st.pump || 0) + mb * 0.16 - mf * 0.03 + ab * 0.13 - pd * 0.26;
   const tr = st.trick, T = tr && TRICK[tr.kind], k = T ? tr.k : 0, th = (T && T.hip) || [0, 0, 0];
   return {
     // Kurve: das Rad liegt schräger als der Körper, Hüfte leicht nach außen (wie auf losem Boden gefahren)
-    hip: [th[0] * k - ln * 0.07, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k + mb * 0.17 - mf * 0.12 + ab * 0.03 - pd * 0.06],
+    hip: [th[0] * k - ln * 0.07 + rk * 0.35, -down + th[1] * k, -w * 0.15 + air * 0.03 + th[2] * k + mb * 0.17 - mf * 0.12 + ab * 0.03 - pd * 0.06],
     pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k + mb * 0.05 + mf * 0.2 + ab * 0.2 + pd * 0.3,
-    roll: ln * 0.34 + ((T && T.roll) || 0) * k,
+    roll: ln * 0.34 - rk * 0.6 + ((T && T.roll) || 0) * k,
     // Kurve: Kopf bleibt waagrecht und schaut hinein, inneres Knie nach außen
     look: ln, knee: ln * (1 - k),
     head: -(w * 0.16 + cr * 0.1 + air * 0.12 + ab * 0.2) * 0.8 + ((T && T.head) || 0) * k + mb * 0.25 - mf * 0.1,

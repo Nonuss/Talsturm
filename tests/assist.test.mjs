@@ -29,9 +29,10 @@ function kehrenRide(seed, assist) {
     const a = line.at(loop.s + 5);
     let e = Math.atan2(a.x - P.pos.x, -(a.z - P.pos.z)) - P.heading;
     e = Math.atan2(Math.sin(e), Math.cos(e));
-    const inp = { steer: ramp.update(Math.abs(e) > 0.35 ? Math.sign(e) : 0, 1 / 120, P.grounded), weight: 0,
+    const inp = { steer: ramp.shape(Math.abs(e) > 0.35 ? Math.sign(e) : 0, 1 / 120, P.grounded), weight: 0,
       pedal: P.speed < 5 ? 1 : 0, brakeF: P.speed > 5.6 ? BRAKE_KEYS.both[0] : 0, brakeR: P.speed > 5.6 ? BRAKE_KEYS.both[1] : 0, hop: false, trick: false };
     if (assist) steerAssist(inp, P, line, loop.s);
+    inp.steer = ramp.smooth(inp.steer, 1 / 120, P.grounded);   // wie im Spiel: Haltedauer, Lenkhilfe, weich
     loop.tick(inp);
     const n = line.nearest(P.pos.x, P.pos.z);
     if (Math.abs(n.u) > line.widthAt(n.s) / 2 + 0.3) off += 1 / 120;
@@ -50,5 +51,6 @@ test('Lenkhilfe: ein Mensch mit Tastatur bleibt in den Kehren auf dem Trail', ()
     assert.equal(b.crashes, 0, `Seed ${seed}: ${b.crashes} Stürze`);
     console.log(`Seed ${seed}: ohne Hilfe ${a.off.toFixed(1)} s daneben (${a.crashes} Stürze), mit ${b.off.toFixed(1)} s`);
   }
-  assert.ok(offB < 2 && offB < offA * 0.5, `neben dem Trail ohne Hilfe ${offA.toFixed(1)} s, mit ${offB.toFixed(1)} s`);
+  // seit den Übergangsbögen (10.12.) bleibt man auch ohne Hilfe meist drin; die Hilfe darf nie schaden
+  assert.ok(offB < 2 && offB <= offA + 0.2, `neben dem Trail ohne Hilfe ${offA.toFixed(1)} s, mit ${offB.toFixed(1)} s`);
 });

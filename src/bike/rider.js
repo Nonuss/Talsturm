@@ -89,7 +89,11 @@ export class RiderBike {
     this.pedL0 = this.pedL.position.clone(); this.pedR0 = this.pedR.position.clone();
     // ganzes Rad in einer Gruppe um das Steuerrohr (Tailwhip: der Rahmen dreht, der Lenker bleibt in den Händen)
     this.bikeG = pivotGroup(P.HeadTop, [get('Frame'), this.swing, this.wheelR, this.shockB, this.shockS, this.steer, this.crankG, this.pedL, this.pedR]);
-    mg.add(this.bikeG);
+    // Wiegen im Tritt: das ganze Rad kippt um die Aufstandslinie, der Fahrer folgt über die Griffe und Pedale
+    this.G0 = new THREE.Vector3(0, P.AxleR.y - this.B.r, (P.AxleR.z + P.AxleF.z) / 2);
+    this.rockG = pivotGroup(this.G0, [this.bikeG]);
+    this.rockQ = new THREE.Quaternion();
+    mg.add(this.rockG);
     this.axis = P.HeadTop.clone().sub(P.HeadBot).normalize();
     this.shockDir0 = P.ShockS.clone().sub(P.ShockF).normalize();
     // Fahrer: Knochen und Ruhelage
@@ -145,8 +149,12 @@ export class RiderBike {
     const sp = Math.max(p.speed || 0, 1.5);
     const kin = -(p.yawRate || 0) * B.wheelbase / sp, sIn = p.crashed > 0 || !inp ? 0 : inp.steer || 0;
     const bl = Math.min(1, Math.max(0, (sp - 2) / 3)), gain = 0.27 - 0.15 * Math.min(1, Math.max(0, (sp - 3) / 8));
+    // Gegenlenken: zum Einlenken zuckt der Lenker kurz gegen die Kurve, wie beim echten Rad
+    const lr = (p.lean - (st.leanP ?? p.lean)) / Math.max(dt, 1e-3); st.leanP = p.lean;
+    st.leanR = smoothTo(st.leanR || 0, lr, dt, 0.05);
+    const cs = Math.max(-0.08, Math.min(0.08, st.leanR * 0.05)) * bl;
     const want = p.crashed > 0 ? st.steer : !p.grounded ? (inp && inp.trick ? 0 : -sIn * 0.12)
-      : Math.max(-0.55, Math.min(0.55, kin * (1 - bl) + (kin * 0.3 - sIn * gain) * bl));
+      : Math.max(-0.55, Math.min(0.55, kin * (1 - bl) + (kin * 0.3 - sIn * gain) * bl + cs));
     st.steer = smoothTo(st.steer, want, dt, 0.06);
     const whip = sx ? sx.whip : 0;
     this.bikeG.quaternion.setFromAxisAngle(this.axis, whip);
@@ -155,7 +163,11 @@ export class RiderBike {
     this.wheelF.rotation.x = -p.w[0].angle;
     // Kurbel und Pedale (Pedale bleiben waagrecht)
     const pedalling = p.crashed <= 0 && inp && inp.pedal > 0;
-    const ca = this.crank.update(dt, pedalling, p.speed || 0);
+    const ca = this.crank.update(dt, pedalling && p.grounded, p.speed || 0);
+    st.crank = ca; st.pedE = this.crank.eff;
+    st.rock = p.crashed > 0 || sx ? 0 : this.crank.rock(p.speed || 0);
+    this.rockG.quaternion.setFromAxisAngle(T.v.set(0, 0, 1), st.rock);
+    this.rockQ.copy(this.rockG.quaternion);
     this.crankG.rotation.x = -ca;
     const qc = T.q.setFromAxisAngle(T.v.set(1, 0, 0), -ca);
     this.pedR.position.set(0, 0, -0.17).applyQuaternion(qc).add(P.BB);
@@ -215,8 +227,8 @@ export class RiderBike {
   /** aktuelle Griff- und Pedalpunkte im Modellraum */
   bikeNow(whip = 0) {
     const P = this.P, v = new THREE.Vector3(), q = this.tmp.q.setFromAxisAngle(this.axis, whip);
-    const grip = (g) => v.copy(g).sub(P.HeadTop).applyQuaternion(this.steer.quaternion).applyQuaternion(q).add(P.HeadTop).toArray();
-    const ped = (o) => v.copy(o.position).sub(P.HeadTop).applyQuaternion(q).add(P.HeadTop).toArray();
+    const grip = (g) => v.copy(g).sub(P.HeadTop).applyQuaternion(this.steer.quaternion).applyQuaternion(q).add(P.HeadTop).sub(this.G0).applyQuaternion(this.rockQ).add(this.G0).toArray();
+    const ped = (o) => v.copy(o.position).sub(P.HeadTop).applyQuaternion(q).add(P.HeadTop).sub(this.G0).applyQuaternion(this.rockQ).add(this.G0).toArray();
     return { gripL: grip(P.GripL), gripR: grip(P.GripR), pedalL: ped(this.pedL), pedalR: ped(this.pedR) };
   }
 

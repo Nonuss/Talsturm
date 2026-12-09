@@ -12,6 +12,17 @@ const DEG = Math.PI / 180;
 // Gefälle (Anteil), Breite (m), kleinster Radius (m), Zielrichtungen (Grad) und wie lange sie gelten (m)
 // Seit 9.12. (Noah: schneller, keine langen Geraden): steiler, öfter Richtungswechsel; gerade nur die steile
 // Sprunglinie mit großen Tables. undul: Wellen im Gefälle (Steilstufen und flachere Bänke), Anteil am Gefälle.
+/** Übergangsbogen wie auf echten Wegen (10.12.): die Krümmung wächst und fällt höchstens um 1/(R·EASE) je Meter,
+ *  statt von gerade sofort auf vollen Radius zu springen; die Richtung kommt ohne Überschwingen an. c.kk hält die Krümmung. */
+export const EASE = 6;
+export function easeTurn(c, e, R) {
+  const dk = 1 / (R * EASE), a = Math.abs(e), lim = 1 / R;
+  if (Math.abs(c.kk || 0) > lim) c.kk = Math.sign(c.kk) * Math.max(lim, Math.abs(c.kk) - 4 * dk);   // aus engerem Abschnitt: rasch auf den neuen Radius
+  const w = Math.sign(e) * Math.min(1 / R, Math.sqrt(2 * dk * a) * 0.95, a * 0.5);
+  c.kk = (c.kk || 0) + clamp(w - (c.kk || 0), -dk, dk);
+  return c.kk;
+}
+
 export const KIND_SPEC = {
   flow:    { grade: [0.14, 0.19], width: [2.2, 2.8], radius: 13,  head: [25, 55], seg: [16, 30], berm: true, undul: 0.2, straight: 0.3 },
   sprung:  { grade: [0.17, 0.21], width: [2.6, 3.0], radius: 25,  head: [0, 12],  seg: [50, 80], berm: true, straight: 0.3 },
@@ -81,7 +92,7 @@ export class TrailLine {
   /** Stärke des Geländereliefs neben dem Trail (in steilen Kehren schwächer), weich über ±20 m. */
   reliefAt(s) { return this._blend(s, 'relief', 20); }
 
-  /** Richtungsregler: neue Zielrichtung je Teilstück, Drehrate höchstens 1/Radius. */
+  /** Richtungsregler: neue Zielrichtung je Teilstück, Drehrate höchstens 1/Radius, mit Übergangsbogen. */
   _stepHeading(s, h, x) {
     const zi = this._zoneIdx(s), z = this.zones[zi], K = KIND_SPEC[z.kind], c = this.ctl;
     if (c.zone !== zi) { c.zone = zi; c.rnd = mulberry32(this.seed * 3301 + zi * 104729 + 7); c.left = 0; }
@@ -96,8 +107,7 @@ export class TrailLine {
       c.target = K.straight && r() < K.straight && Math.abs(x) < 40 ? clamp(h, -12 * DEG, 12 * DEG) : c.sign * (K.head[0] + r() * (K.head[1] - K.head[0])) * DEG;
     }
     c.left -= 1;
-    const rate = clamp((c.target - h) * 0.5, -1 / K.radius, 1 / K.radius);
-    return h + rate;
+    return h + easeTurn(c, c.target - h, K.radius);
   }
 
   _generate(n) {

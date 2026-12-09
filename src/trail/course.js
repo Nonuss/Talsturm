@@ -1,6 +1,6 @@
 // Feste Rennstrecke: gleiche Schnittstelle wie TrailLine, aber Abschnitte, Richtungsverlauf, Anlieger und Hindernisse
 // kommen aus einem Plan (src/trail/courses/*.js) statt aus dem Zufall. Gelände, Grafik und Physik bleiben gleich.
-import { TrailLine } from './line.js';
+import { TrailLine, easeTurn } from './line.js';
 import { buildFeature } from './features.js';
 import { mulberry32, clamp, smoothstep } from '../mathutil.js';
 
@@ -43,7 +43,7 @@ export class CourseLine extends TrailLine {
     while (c.left <= 0 && c.k < P.length - 1) c.left += P[++c.k][0];
     c.left -= 1;
     const R = z.spec.radius || 20;
-    return h + clamp((P[c.k][1] * DEG - h) * 0.5, -1 / R, 1 / R);
+    return h + easeTurn(c, P[c.k][1] * DEG - h, R);
   }
 
   _bankRaw(s) {

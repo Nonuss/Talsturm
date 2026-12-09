@@ -22,17 +22,34 @@ export function readInput(keys, grounded = true) {
   };
 }
 
-/** Tastatur-Lenkung: am Boden weich an (rund 0,25 s bis voll), Loslassen und Gegenlenken schneller (0,1 s),
- *  in der Luft direkt, damit Drehungen und Whips sofort kommen. Joystick und Bots lenken ohne Rampe. */
+/** Tastatur-Lenkung wie eine Hand am Lenker (10.12.): Tasten kennen nur ganz oder gar nicht, deshalb wächst der
+ *  Einschlag mit der Haltedauer: kurz tippen lenkt sanft (rund ein Drittel), gehalten wird die Kurve in 0,7 s
+ *  voll eng. Dahinter eine kritisch gedämpfte Feder: ohne Knick und ohne Überschwingen, Loslassen schneller.
+ *  Läuft nach der Lenkhilfe, damit auch deren Korrekturen weich ankommen. In der Luft direkt (Drehungen, Whips). */
+export const TAP = 0.35, HOLD = 0.7;
 export class SteerRamp {
-  constructor() { this.v = 0; }
-  update(raw, dt, grounded) {
-    if (!grounded) return (this.v = raw);
-    const back = raw === 0 || raw * this.v < 0 || Math.abs(raw) < Math.abs(this.v);
-    const rate = back ? 10 : 4, d = raw - this.v, m = rate * dt;
-    this.v += Math.abs(d) <= m ? d : Math.sign(d) * m;
-    return this.v;
+  constructor() { this.v = 0; this.r = 0; this.held = 0; this.dir = 0; }
+  /** Taste (-1, 0, 1) zu Einschlag nach Haltedauer */
+  shape(raw, dt, grounded) {
+    const d = Math.sign(raw);
+    this.held = grounded && d !== 0 && d === this.dir ? this.held + dt : 0;
+    this.dir = d;
+    if (!grounded) return raw;
+    const x = Math.min(1, this.held / HOLD);
+    return raw * (TAP + (1 - TAP) * x * x * (3 - 2 * x));
   }
+  /** weiche Hand: Feder zum Ziel */
+  smooth(tgt, dt, grounded) {
+    if (!grounded) { this.r = 0; return (this.v = tgt); }
+    const w = tgt * this.v < 0 || Math.abs(tgt) < Math.abs(this.v) - 0.02 ? 22 : 14;
+    for (let t = dt; t > 1e-9; t -= 1 / 240) {
+      const h = Math.min(t, 1 / 240);
+      this.r += (w * w * (tgt - this.v) - 2 * w * this.r) * h;
+      this.v += this.r * h;
+    }
+    return (this.v = Math.max(-1, Math.min(1, this.v)));
+  }
+  update(raw, dt, grounded) { return this.smooth(this.shape(raw, dt, grounded), dt, grounded); }
 }
 
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
