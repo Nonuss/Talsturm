@@ -60,7 +60,7 @@ const FH = new THREE.Vector3(), FR = new THREE.Vector3(), FF = new THREE.Vector3
 const ACC = new THREE.Vector3(), TMP = new THREE.Vector3();
 const RIDER_DAMP = 4;   // Dämpfung des Nickens durch den Körper in der Luft (1/s)
 const UP = new THREE.Vector3(0, 1, 0);
-const SPIN = 9;     // höchste Drehrate in der Luft um die Hochachse (rad/s)
+const SPIN = 7.5;   // Drehrate Luft um die Hochachse (rad/s), ruhiger seit 10.12.
 const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 3, GRIP_K = 1.3;   // Landung: Dämpfung, Anteil Aufprall, davon Vortrieb; Pumpen
@@ -242,7 +242,7 @@ export class BikePhysics {
       // kurzer Hüpfer: Kurve läuft weiter, ab 0,1 s Luft dreht A/D
       const ka = smooth(0.1, 0.25, this.airTime);
       const want = this.yawRate * (1 - ka) + (Math.abs(st) > 0.1 ? st * SPIN : clamp(dif * 3.5, -5, 5)) * ka;
-      yaw = this.yawRate + (want - this.yawRate) * Math.min(1, (Math.abs(st) > 0.1 ? 6 : 8) * dt);
+      yaw = this.yawRate + (want - this.yawRate) * Math.min(1, (Math.abs(st) > 0.1 ? 5 : 8) * dt);
       if (Math.abs(this.airSpin) < Math.PI) this.whip = Math.max(this.whip, Math.abs(dif));
       this.airSpin += yaw * dt;
     }

@@ -38,7 +38,7 @@ test('ohne Eingabe: sauber gelandet, keine Tricks', () => {
 
 test('A oder D halten gibt eine 360, sauber gelandet', () => {
   for (const dir of [1, -1]) {
-    const r = jump((air, P) => ({ steer: air && P.airTime < 0.65 ? dir : 0 }));
+    const r = jump((air, P) => ({ steer: air && P.airTime < 0.9 ? dir : 0 }));
     assert.ok(!r.crash, r.crash && r.crash.why);
     assert.equal(Math.abs(turns(r.land.spin)), 1);
     assert.deepEqual(airTricks(r.land).map((x) => x.name), ['360']);
