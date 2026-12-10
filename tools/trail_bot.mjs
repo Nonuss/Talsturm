@@ -66,7 +66,7 @@ function ride(seed, style) {
     // Weg: an Gabeln fährt der harte Stil die Sprunglinie, der vorsichtige den anderen Weg
     const { path, ps: s } = steerPath(line, loop.path, loop.ps, style === 'hart'), v = P.speed, zone = path.zoneAt(s);
     for (const b of line.branches || []) if (b.sFork < end - 30 && loop.s > b.sFork) forks.add(b);   // Gabel kurz vor Schluss zählt nicht
-    if (loop.path !== line) seenB.add(loop.path);
+    if (loop.path !== line && loop.path.sFork < end - 30) seenB.add(loop.path);   // wie oben: Gabel kurz vor Schluss zählt nicht
     // Lenken: Zielpunkt voraus auf der Trailmitte (vorsichtig: Mitte der Umfahrung), Vorausschau wächst mit dem Tempo
     const sT = s + LA0 + v * LA1, a = path.at(sT);
     let u = 0;

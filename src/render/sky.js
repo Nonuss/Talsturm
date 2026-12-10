@@ -46,7 +46,7 @@ export class Sky {
     const f = this.scene.fog;
     f.color.setRGB(P.haze[0], P.haze[1], P.haze[2]);
     f.far = this.fogFar * P.fog; f.near = 220 * Math.max(0.25, P.fog);
-    this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze;
+    this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze; this.peakSand.value = P.sand;
     this.sky.material.uniforms.uHzK.value = P.skyHaze;
   }
 
@@ -129,18 +129,18 @@ export class Sky {
     this.scene.add(this.peaks);
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     this.peakMat = mat;
-    this.peakTint = { value: new THREE.Color(1, 1, 1) }; this.peakHaze = { value: 0 };
+    this.peakTint = { value: new THREE.Color(1, 1, 1) }; this.peakHaze = { value: 0 }; this.peakSand = { value: 0 };
     // Ultra: Relief je Bildpunkt (Grate, Rinnen, Felsköpfe) als Höhenfeld in der Beleuchtung, Fels kommt an steilen
     // Stellen unter dem Schnee hervor. Ohne ULTRA wird nichts davon übersetzt: Bild wie bisher.
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSunM = { value: SUN_DIR };
       sh.uniforms.uTint = this.peakTint;   // Tönung der Welt (biome.js)
-      sh.uniforms.uHaze = { value: this.scene.fog.color }; sh.uniforms.uHazeK = this.peakHaze;
+      sh.uniforms.uHaze = { value: this.scene.fog.color }; sh.uniforms.uHazeK = this.peakHaze; sh.uniforms.uSand = this.peakSand;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\n#ifdef ULTRA\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n#endif')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef ULTRA\nvCP = transformed;\nvCN = normal;\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSP;\n#ifdef ULTRA\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n#endif')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = transformed;\n#ifdef ULTRA\nvCP = transformed;\nvCN = normal;\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\n#ifdef ULTRA\nuniform vec3 uSunM;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\nuniform float uSand;\nvarying vec3 vSP;\n#ifdef ULTRA\nuniform vec3 uSunM;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
         .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef ULTRA
 {
@@ -173,9 +173,18 @@ export class Sky {
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, hz, haze), rockA * 0.8);
 }
 #endif
+// Rotfels: waagrechte Sandsteinschichten in Creme, Orange und Rot, leicht gewellt (alle Stufen)
+if (uSand > 0.01) {
+  float sy = vSP.y + sin(vSP.x * 0.011) * 18.0 + sin(vSP.z * 0.007 + vSP.x * 0.003) * 26.0;
+  sy += sin(sy * 0.011) * 35.0;   // ungleich dicke Schichten
+  float b1 = 0.5 + 0.5 * sin(sy * 0.024), b2 = 0.5 + 0.5 * sin(sy * 0.067 + 1.3);
+  vec3 sc = mix(vec3(1.05, 0.62, 0.42), vec3(0.74, 0.34, 0.23), smoothstep(0.3, 0.8, b1));
+  sc = mix(sc, vec3(1.12, 0.9, 0.72), smoothstep(0.86, 0.97, b2) * 0.55 * (1.0 - b1));
+  diffuseColor.rgb *= mix(vec3(1.0), sc, uSand);
+}
 diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
     };
-    mat.customProgramCacheKey = () => 'mount' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
+    mat.customProgramCacheKey = () => 'mount2' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
     const light = SUN_DIR;
     const peak = (x, z, baseY, R, H, seed, haze) => {
       const g = new THREE.PlaneGeometry(2 * R, 2 * R, 90, 90);

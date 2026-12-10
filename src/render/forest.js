@@ -34,7 +34,7 @@ export class Forest {
     }
     for (const [name, list] of by) {
       const im = this._instances(this.models[name], list, /^(Tree|Beech)/.test(name));
-      const plant = /^(GrassTuft|GrassTuftF|Fern|Stump)$/.test(name);
+      const plant = /^(GrassTuft|GrassTuftF|Fern|Stump|Shrub)$/.test(name);
       im.castShadow = !/^(GrassTuft|GrassTuftF|Fern)$/.test(name);
       grp.add(im);
       if (plant) { im.userData.plant = true; this.plants.add(im); im.addEventListener('dispose', () => this.plants.delete(im)); }

@@ -9,6 +9,7 @@ import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 import { branchesAt } from '../trail/branch.js';
 import { paletteAt } from '../trail/biome.js';
+import { FORMS, FORM_NAMES } from './forms.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -126,8 +127,9 @@ export function makeTerrain(line) {
       const u = side * (p.width / 2 + R + 0.5 + Math.pow(rr(), 1.5) * 7), rot = rr() * Math.PI * 2;
       const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
       const W = where(x, z);
-      // nahe Hindernissen und Umfahrungs-Ausfahrten sowie in Mega-Linien (schnell) 2 m Platz
-      if (W.out < R + 0.3 || (W.out < R + 2 && (kind === 'mega' || nearFeature(W.path, W.s, 8)))) continue;
+      // nahe Hindernissen und Umfahrungs-Ausfahrten sowie in und 30 m nach Mega-Linien (schnell) 2 m Platz
+      const fast = kind === 'mega' || line.zoneAt(s).kind === 'mega' || line.zoneAt(Math.max(0, s - 30)).kind === 'mega';
+      if (W.out < R + 0.3 || (W.out < R + 2 && (fast || nearFeature(W.path, W.s, 8)))) continue;
       let ok = true;
       for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(x + Math.cos(a) * R, z + Math.sin(a) * R).out >= 0.3; }
       if (!ok) continue;
@@ -137,6 +139,30 @@ export function makeTerrain(line) {
       const key = Math.floor(z / BUCKET);
       if (!rBuckets.has(key)) rBuckets.set(key, []);
       rBuckets.get(key).push(r);
+    }
+    // Rotfels: Sandsteintürme und Tafelblöcke abseits des Trails (eigener Zufall, Steine bleiben gleich), Hindernis wie Fels
+    if (pal.sand > 0.3) {
+      const rf = mulberry32(line.seed * 3301 + c * 104729 + 9), nF = 4.5 * pal.sand * CELL / 64;
+      const cntF = Math.floor(nF) + (rf() < nF % 1 ? 1 : 0);
+      for (let k = 0; k < cntF; k++) {
+        const v = Math.floor(rf() * FORM_NAMES.length), m = FORM_NAMES[v], F = FORMS[m], sc = 0.8 + rf() * 0.9, R = F.R * sc;
+        const s = s0 + rf() * CELL, p = line.at(s), side = rf() < 0.5 ? -1 : 1, rot = rf() * Math.PI * 2;
+        const u = side * (p.width / 2 + R + 6 + Math.pow(rf(), 1.4) * 50);
+        const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
+        if (where(x, z).out < R + 5) continue;
+        let ok = true, y = height(x, z);
+        for (let j = 0; j < 8 && ok; j++) {
+          const a = j * Math.PI / 4, qx = x + Math.cos(a) * R * 1.5, qz = z + Math.sin(a) * R * 1.5;
+          ok = where(qx, qz).out >= 3;
+          if (j % 2 === 0) y = Math.min(y, height(x + Math.cos(a) * R, z + Math.sin(a) * R));
+        }
+        if (!ok) continue;
+        const r = { m, v, x, z, y, rot, scale: sc, R, cr: Math.min(4.5, R * 0.9), top: y + F.H * sc };
+        rocks.push(r);
+        const key = Math.floor(z / BUCKET);
+        if (!rBuckets.has(key)) rBuckets.set(key, []);
+        rBuckets.get(key).push(r);
+      }
     }
   }
   const treesNear = (z) => {

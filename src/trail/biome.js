@@ -22,8 +22,8 @@ export const BIOMES = {
     flankWood: [0.06, 0.07, 0.035], flankMeadow: [0.5, 0.25, 0.1], flankDry: [0.62, 0.36, 0.17], flankScree: [0.7, 0.45, 0.28],
     flankRock: [0.58, 0.26, 0.12],
     rock: [1.35, 0.82, 0.6], crown: [1.05, 1.1, 0.75], plant: [1.5, 1.05, 0.55],
-    trees: 0.14, treeH: 0.55, rocks: 2.2, plants: 0.3, beech: 0, sand: 0.85,
-    haze: [0.86, 0.72, 0.6], fog: 1, peak: [1.55, 0.9, 0.6], peakHaze: 0.1, skyHaze: 0.2,
+    trees: 0.14, treeH: 0.55, rocks: 2.2, plants: 0.75, beech: 0, sand: 0.85,
+    haze: [0.86, 0.72, 0.6], fog: 1.5, peak: [1.55, 0.9, 0.6], peakHaze: 0.1, skyHaze: 0.2,
   },
   nebel: {
     name: 'Nebelwald',

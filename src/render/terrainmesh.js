@@ -5,6 +5,8 @@ import { clamp, smoothstep, vnoise } from '../mathutil.js';
 import { bypassAt } from '../trail/features.js';
 import { BIOMES } from '../trail/biome.js';
 
+const SANDL = [0.88, 0.68, 0.48];   // heller Sand (sRGB wie die Bodenfarben)
+
 const NC = 57;          // Spalten quer über den Streifen
 const SIDE = 2.5;       // Böschung je Seite (wie terrain.js)
 const COL = {
@@ -135,7 +137,10 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
     mix[i * 4] = gras * P.sand; mix[i * 4 + 1] = wald; mix[i * 4 + 2] = gras * (1 - P.sand); mix[i * 4 + 3] = fels;
     const x = positions[o], z = positions[o + 2];
     const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
-    for (let j = 0; j < 3; j++) colors[o + j] = clamp((P.grass[j] * gras + P.wald[j] * wald + P.fels[j] * fels) * n, 0, 1);
+    // Rotfels: helle Sandflecken und dunkle Rinnen statt einer gleichmäßig roten Fläche
+    const sp = P.sand ? P.sand * gras * smoothstep(0.5, 0.72, vnoise(x * 0.03 + 31, z * 0.03 - 7)) : 0;
+    const dk = P.sand ? 1 - 0.22 * P.sand * smoothstep(0.62, 0.8, vnoise(x * 0.06 - 13, z * 0.018)) : 1;
+    for (let j = 0; j < 3; j++) colors[o + j] = clamp(((P.grass[j] * gras + P.wald[j] * wald + P.fels[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7) * n * dk, 0, 1);
   }
   return { positions, colors, mix, index: grid(nz, nx) };
 }

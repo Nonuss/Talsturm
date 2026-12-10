@@ -9,6 +9,7 @@ import { paletteAt } from '../trail/biome.js';
 import { makeGroundMaterial, makePlankMaterial } from './groundmat.js';
 import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
+import { rockForms } from './rockforms.js';
 import { scatter } from '../terrain/scatter.js';
 
 export { SUN_DIR };
@@ -123,7 +124,7 @@ export class GreyWorld {
   }
 
   setModels(models) {
-    this.forest.models = models;
+    this.forest.models = models && { ...models, ...(this.forms || (this.forms = rockForms())) };   // Rotfels-Formen aus Code
     for (const [k, g] of this.chunks) {
       const fg = g.children.find((o) => o.userData.part === 'forest');
       if (fg) { g.remove(fg); this._dispose(fg); }

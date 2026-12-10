@@ -330,7 +330,8 @@ export function placeFeatures(line, zone, block = []) {
     if (block.some(([a, b]) => f.s1 > a && f.s0 < b)) { cur += 3; continue; }   // Gabel oder Zusammenführung
     // hohe Sprünge (ab 1,2 m) brauchen 25 m Anlauf nach dem vorigen Hindernis, sonst kommt man nicht auf Tempo
     if (f.p?.T !== undefined && f.height >= 1.2 && out.length && f.s0 - out[out.length - 1].s1 < (f.vDesign < 8 && zone.gapBig ? zone.gapBig : 25)) { cur += 3; continue; }
-    const lim = STRAIGHT[type];
+    // lange Flüge (Mega-Linien): unter der Flugbahn zieht der Trail höchstens rund 1 m seitlich weg
+    const fl = f.sLip !== undefined ? f.s1 - f.sLip : 0, lim = STRAIGHT[type] && (fl > 14 ? Math.min(STRAIGHT[type], 2 / (fl * fl)) : STRAIGHT[type]);
     if (lim) {
       let ok = true;
       for (let s = Math.floor(f.s0 - 8); s <= f.s1 + 2 && ok; s++) if (Math.abs(line.K[s]) > lim) ok = false;
