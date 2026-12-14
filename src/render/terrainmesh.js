@@ -6,6 +6,7 @@ import { bypassAt } from '../trail/features.js';
 import { BIOMES } from '../trail/biome.js';
 
 const SANDL = [0.88, 0.68, 0.48];   // heller Sand (sRGB wie die Bodenfarben)
+const MOSS = [0.25, 0.37, 0.13];   // Moospolster auf Waldboden und Fels
 // Flussufer: Kies, in Sandstein-Welten rötlich; Flussbett dunkel (durchs Wasser gesehen)
 const KIES = [0.58, 0.56, 0.52], KIES_R = [0.62, 0.52, 0.44], BETT = [0.26, 0.25, 0.21];
 // Sandsteinschichten an steilen Wänden in Rotfels: Creme, Orange, Rotbraun nach der Höhe
@@ -152,7 +153,13 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
       const a = t < 0.5 ? STRATA[2] : STRATA[1], b = t < 0.5 ? STRATA[1] : STRATA[0], f = t < 0.5 ? t * 2 : t * 2 - 1;
       fc = [0, 1, 2].map((j) => P.fels[j] + ((a[j] + (b[j] - a[j]) * f) - P.fels[j]) * P.sand);
     }
-    for (let j = 0; j < 3; j++) colors[o + j] = clamp(((P.grass[j] * gras + P.wald[j] * wald + fc[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7) * n * dk, 0, 1);
+    // Moos in Polstern auf Waldboden, im Nebelwald auch auf Fels (Grastextur statt Nadeln)
+    const mk = P.moss ? P.moss * (wald + 0.5 * fels * P.moss) * smoothstep(0.42, 0.64, vnoise(x * 0.09 + 5, z * 0.09 - 3) * 0.75 + vnoise(x * 0.4, z * 0.4) * 0.25) : 0;
+    if (mk) { const t = Math.min(wald, mk * 0.7); mix[i * 4 + 1] -= t; mix[i * 4 + 2] += t; }
+    for (let j = 0; j < 3; j++) {
+      const c = (P.grass[j] * gras + P.wald[j] * wald + fc[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7;
+      colors[o + j] = clamp((c + (MOSS[j] - c) * mk * 0.85) * n * dk, 0, 1);
+    }
     if (wet[i]) {
       // Kiesufer und Bett: Erdtextur mit Kieseln, eigene Farbe
       mix[i * 4] = 0.7; mix[i * 4 + 1] = 0; mix[i * 4 + 2] = 0; mix[i * 4 + 3] = 0.3;

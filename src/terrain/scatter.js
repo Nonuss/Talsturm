@@ -11,6 +11,9 @@ const MIX = {
   holz: [3, 22, 16, 3], flow: [2, 44, 4, 1], sprung: [2, 40, 2, 1], alm: [3, 70, 0, 0],
   grat: [12, 40, 0, 0], schneise: [2, 40, 4, 2], forstweg: [3, 30, 10, 2], ziel: [2, 70, 0, 0],
 };
+// je 64 m zusätzlich: Wiese in einem breiten Band (Gras, ein Drittel mit Blüten) und Farn im Unterholz
+const MEADOW = { alm: [560, 0], flow: [380, 10], sprung: [340, 6], schneise: [240, 6], forstweg: [200, 20], ziel: [300, 0],
+  wald: [60, 40], kehren: [80, 30], holz: [80, 34], drop: [160, 14], platten: [120, 6], grat: [200, 0] };
 const hash = (x, z) => ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 + 1) % 1;
 
 export function scatter(terrain, line, s0, s1, q) {
@@ -59,6 +62,9 @@ export function scatter(terrain, line, s0, s1, q) {
     for (let i = 0; i < Math.round(nF * k * (1 - sand)); i++) put(plants, 'Fern', 0, 0.6, 6, 0.3, [0.7, 1.4]);
     for (let i = 0; i < Math.round(16 * sand * (s1 - s0) / 64); i++) put(plants, 'Shrub', 0, 2, 16, 2, [0.6, 1.5]);
     for (let i = 0; i < Math.round(nS * k); i++) put(plants, 'Stump', 0, 1.5, 10, 0.3, [0.8, 1.3]);
+    const [nM, nU] = MEADOW[kind] || MEADOW.flow, km = (s1 - s0) / 64 * (pp ? pp.meadow : 1) * Math.min(1.3, q.plants / 45), moss = pp ? pp.moss : 0;
+    for (let i = 0; i < Math.round(nM * km); i++) { const v = rnd() < 0.34 ? 1 : 0; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.8, 14, 2, [0.9, 1.9]); }
+    for (let i = 0; i < Math.round(nU * km * (1 + moss) * (1 - sand)); i++) put(plants, 'Fern', 0, 2, 18, 2, [0.8, 1.7]);
   }
   // Flüsse: grüner Saum aus Gras und Büschen am Ufer, Steine im Wasser (nur Bild, keine Kollision)
   if (terrain.rivers) for (const rb of terrain.rivers.ribbons(s0, s1)) {

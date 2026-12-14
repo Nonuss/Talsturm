@@ -49,6 +49,8 @@ export class Sky {
     this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze; this.peakSand.value = P.sand;
     this.sky.material.uniforms.uHzK.value = P.skyHaze;
     this.peaks.scale.y = 1 + (P.flankH - 1) * 0.5;   // Rotfels: Fernberge höher (Noah, 10.12.)
+    // Nebelwald: gedämpfte Sonne, mehr Himmelslicht (bedeckt)
+    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun));
   }
 
   update(camPos, riderPos, time = 0) {
@@ -89,7 +91,7 @@ export class Sky {
           vec3 col = mix(hor, mid, smoothstep(0.0, 0.28, t));
           col = mix(col, zen, smoothstep(0.2, 0.95, t));
           float s = max(dot(d, uSun), 0.);
-          col += uHalo * (pow(s, 1400.) * 40. + pow(s, 90.) * 0.55 + pow(s, 9.) * 0.16);
+          col += uHalo * (pow(s, 1400.) * 40. + pow(s, 90.) * 0.55 + pow(s, 9.) * 0.16) * (1.0 - smoothstep(0.5, 0.95, uHzK));   // im dichten Nebel keine Sonnenscheibe
 #ifdef ULTRA
           // Ultra: Haufenwolken aus zwei Ebenen, Eigenschatten aus der Dichte Richtung Sonne, helle Ränder im Gegenlicht,
           // feine Schleier hoch oben und Dunst über dem Horizont
@@ -113,7 +115,8 @@ export class Sky {
           vec3 ccol = mix(vec3(0.82, 0.88, 0.97), vec3(1.25, 1.18, 1.08), smoothstep(0.55, 0.9, c) * (0.4 + 0.6*pow(s, 3.))) * uCloud;
           col = mix(col, ccol, cl * uCloudK);
 #endif
-          col = mix(col, uHz, uHzK * (1.0 - 0.45 * max(h, 0.0)));   // Dunst der Welt
+          col = mix(col, uHz, uHzK * (1.0 - 0.45 * max(h, 0.0) * (1.0 - uHzK)));   // Dunst der Welt, dicht: ganz bedeckt
+          col += uHalo * (pow(s, 24.) * 0.35 + pow(s, 4.) * 0.08) * uHzK * uHzK;   // Sonne als matter Schein im Nebel
           gl_FragColor = vec4(col, 1.0);
         }`,
       side: THREE.BackSide, depthWrite: false, fog: false,

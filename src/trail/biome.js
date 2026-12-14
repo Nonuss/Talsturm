@@ -5,6 +5,7 @@
 export const BIOME_IDS = ['sommer', 'rotfels', 'nebel'];
 export const BLEND = 300;   // Länge des Übergangs (m), halb vor, halb nach der Grenze
 
+// mist: Nebelschwaden, moss: Moos auf dem Waldboden, meadow: Dichte der Wiese, sun: Stärke der Sonne
 // Farben: trail/grass/wald/fels sRGB wie terrainmesh.js; flank* linear wie flanks.js; erde = Tönung des Trailbodens
 export const BIOMES = {
   sommer: {
@@ -15,6 +16,7 @@ export const BIOMES = {
     rock: [1, 1, 1], crown: [1, 1, 1], plant: [1, 1, 1],
     trees: 1, treeH: 1, rocks: 1, plants: 1, beech: 1, sand: 0, flankH: 1,
     haze: [0.6, 0.69, 0.79], fog: 1, peak: [1, 1, 1], peakHaze: 0, skyHaze: 0,
+    mist: 0, moss: 0.6, meadow: 1, sun: 1,
   },
   rotfels: {
     name: 'Rotfels',
@@ -24,6 +26,7 @@ export const BIOMES = {
     rock: [1.35, 0.82, 0.6], crown: [1.05, 1.1, 0.75], plant: [1.5, 1.05, 0.55],
     trees: 0.14, treeH: 0.55, rocks: 2.2, plants: 0.75, beech: 0, sand: 0.85, flankH: 1.8,
     haze: [0.86, 0.72, 0.6], fog: 1.5, peak: [1.55, 0.9, 0.6], peakHaze: 0.1, skyHaze: 0.2,
+    mist: 0, moss: 0, meadow: 0.15, sun: 1.05,
   },
   nebel: {
     name: 'Nebelwald',
@@ -32,7 +35,8 @@ export const BIOMES = {
     flankRock: [0.17, 0.17, 0.16],
     rock: [0.82, 0.88, 0.85], crown: [0.82, 0.92, 0.86], plant: [0.85, 1, 0.85],
     trees: 1.6, treeH: 1.12, rocks: 1, plants: 1.3, beech: 0.3, sand: 0, flankH: 1,
-    haze: [0.56, 0.61, 0.63], fog: 0.16, peak: [0.7, 0.8, 0.8], peakHaze: 0.5, skyHaze: 0.8,
+    haze: [0.56, 0.61, 0.63], fog: 0.16, peak: [0.5, 0.58, 0.58], peakHaze: 0.82, skyHaze: 0.92,
+    mist: 1, moss: 1, meadow: 0.6, sun: 0.6,
   },
 };
 

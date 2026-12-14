@@ -12,6 +12,7 @@ import { Forest } from './forest.js';
 import { rockForms } from './rockforms.js';
 import { scatter } from '../terrain/scatter.js';
 import { makeWaterMaterial, waterRibbon } from './water.js';
+import { Mist } from './mist.js';
 
 export { SUN_DIR };
 
@@ -51,6 +52,7 @@ export class GreyWorld {
 
     // Himmel, Sonne, Dunst und Fernberge
     this.skyBox = new Sky(scene, Q, line.worldSeed || 0);
+    this.mist = new Mist(scene, Q, SUN_DIR);
     this.sun = this.skyBox.sun;
     // Talflanken links und rechts, bis 2.000 m voraus
     this.flanks = new Flanks(scene, line, Q, AHEAD);
@@ -80,6 +82,7 @@ export class GreyWorld {
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
     if (this.mWater) this.mWater.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
+    this.mist.update(d, this.line, this.terrain, (s) => paletteAt(this.line, s).mist, this.scene.fog.color, performance.now() / 1000);
   }
 
   /** Ergebnis aus dem Hintergrund: nur einsetzen, wenn noch erwartet (Stück nicht verworfen, nicht schon direkt gebaut). */
@@ -293,6 +296,7 @@ export class GreyWorld {
     this.flanks.dispose();
     for (const x of [this.mStrip, this.mLand, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gBox]) x.dispose();
     if (this.mWater) this.mWater.dispose();
+    this.mist.dispose();
     this.forest.dispose();
   }
 }
