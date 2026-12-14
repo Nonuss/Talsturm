@@ -107,7 +107,10 @@ export function featureDy(line, s, u) {
   if (!f) return { dy: 0, surface: 'erde', deck: null };
   const w = line.widthAt(s), inMain = Math.abs(u) <= w / 2 + 0.3, x = s - (f.sLip ?? f.s0);
   switch (f.type) {
-    case 'table': case 'double': case 'stepdown': return { dy: jumpProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
+    case 'table': case 'double': case 'stepdown': {
+      const dy = jumpProfile(f, x) * mainShare(f, u, w);
+      return f.gap && x > 0 && x < f.p.T ? gapDy(line, f, x, u, w, dy) : { dy, surface: 'erde', deck: null };
+    }
     case 'drop': case 'step': return { dy: dropProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
     case 'roller': return { dy: rollerDy(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
     case 'slab': return { dy: slabProfile(f, x) * mainShare(f, u, w), surface: inMain ? 'fels' : 'erde', deck: null };
@@ -122,16 +125,28 @@ export function featureDy(line, s, u) {
   return { dy: 0, surface: 'erde', deck: null };
 }
 
+/** Lücke über Schlucht oder Fluss: cut 0 bis 1 zieht den Boden auf die ebene Sohle fy (absolute Höhe);
+ *  auf der Umfahrung trägt eine Brücke (Holz) in Höhe des Trails. */
+function gapDy(line, f, x, u, w, dy) {
+  const G = f.gap, T = f.p.T, b = f.bypass;
+  if (G.fy === undefined) G.fy = line.at(f.sLip + T).y - G.depth;
+  // erst knapp hinter der Kante: die Physik misst beim Absprung bis 0,6 m voraus (Sturzregel)
+  const cut = smoothstep(0.8, 1.3, x) * (1 - smoothstep(T - 1.3, T - 0.8, x)) * (1 - smoothstep(G.half, G.half + G.fade, Math.abs(u)));
+  const on = b && b.side * u >= G.b0 && b.side * u <= G.b1;   // Brücke vom Trailrand bis über die Umfahrung
+  return { dy, surface: on ? 'holz' : 'erde', deck: on ? line.at(f.sLip + x).xs * clamp(u, -w / 2, w / 2) : null, cut, fy: G.fy };
+}
+
 /** Aktive Umfahrungen bei s (weich ein- und ausgefädelt über 8 m). Liefert die Ausdehnung des Fahrbereichs
  *  nach links und rechts (m, ab Trailmitte) und je Umfahrung Seite, Mitte und Breite; null, wenn keine aktiv ist. */
 export function bypassAt(line, s) {
-  line.ensure(s + 12);
+  // Brücken über Lücken beginnen 12 m vor dem Hindernis, Rampe 8 m davor: 20 m Fenster
+  line.ensure(s + 20);
   const F = line.features;
   let lo = 0, hi = F.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].s1 + 12 < s) lo = m + 1; else hi = m; }
   let left = 0, right = 0;
   const items = [];
-  for (let i = lo; i < F.length && F[i].s0 - 12 <= s; i++) {
+  for (let i = lo; i < F.length && F[i].s0 - 20 <= s; i++) {
     const b = F[i].bypass;
     if (!b) continue;
     const k = smoothstep(b.s0 - 8, b.s0, s) * (1 - smoothstep(b.s1, b.s1 + 8, s));
@@ -261,8 +276,11 @@ function runInOk(line, f) {
   return true;
 }
 
-function pickType(kind, diff, rnd) {
+function pickType(kind, diff, rnd, biome) {
   const r = rnd();
+  // Rotfels: mehr Doubles, denn dort springen sie über Schlucht oder Fluss
+  if (biome === 'rotfels' && kind === 'sprung') return r < (diff === 'schwarz' ? 0.3 : 0.45) ? 'table' : r < 0.88 || diff !== 'schwarz' ? 'double' : 'stepdown';
+  if (biome === 'rotfels' && (kind === 'flow' || kind === 'alm') && r > 0.8) return 'double';   // Bach queren
   switch (kind) {
     case 'flow': return diff === 'blau' ? (r < 0.7 ? 'roller' : 'table') : r < 0.5 ? 'roller' : r < 0.8 ? 'table' : r < 0.9 ? 'drop' : 'step';
     case 'sprung': return diff === 'schwarz' ? (r < 0.4 ? 'table' : r < 0.75 ? 'double' : 'stepdown') : r < 0.8 ? 'table' : 'double';
@@ -281,7 +299,7 @@ export function buildFeature(type, s, line, zone, rnd, opts = {}) {
   const g = (line.at(s - 5).y - line.at(s + 5).y) / 10, w = line.widthAt(s), diff = zone.diff;
   switch (type) {
     case 'table': case 'double': case 'stepdown': if (zone.kind === 'mega' && !opts.h) return designJump(type, s + 6, g, rnd, 'schwarz', true, { h: 2.8 + rnd() * 0.7, tMax: 20, lt: 14, lrMax: 9 });
-      return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, (zone.kind === 'sprung' && type === 'table') || !!opts.big, zone.vBig ? { ...opts, vBig: zone.vBig, onlyBig: zone.onlyBig, ped: zone.ped, gRun: (line.at(s - 40).y - line.at(s).y) / 40 } : opts);
+      return designJump(type, s + 6, g, rnd, zone.kind === 'flow' && diff === 'blau' ? 'blau' : diff, (zone.kind === 'sprung' && (type === 'table' || (type === 'double' && zone.biome === 'rotfels'))) || !!opts.big, zone.vBig ? { ...opts, vBig: zone.vBig, onlyBig: zone.onlyBig, ped: zone.ped, gRun: (line.at(s - 40).y - line.at(s).y) / 40 } : opts);
     case 'drop': return designDrop('drop', s + 3, g, opts.h ?? (diff === 'schwarz' ? 1 + rnd() : 0.5 + rnd() * 0.5), opts.v);
     case 'step': return designDrop('step', s + 3, g, opts.h ?? 0.3 + rnd() * 0.2, opts.v);
     case 'roller': { const A = 0.25 + rnd() * 0.25, L = 6 + rnd() * 6; return { type, s0: s, s1: s + L, height: A, p: { L } }; }
@@ -316,14 +334,17 @@ export function buildFeature(type, s, line, zone, rnd, opts = {}) {
 export function placeFeatures(line, zone, block = []) {
   const rnd = mulberry32(line.seed * 6151 + zone.i * 92821 + 3);
   const out = [];
-  let cur = zone.s0 + 15 + rnd() * 8, tries = 0, rh = 0;
+  let cur = zone.s0 + 15 + rnd() * 8, tries = 0, rh = 0, want = null, stick = 0;
+  // Rotfels: ein Double, das hier nicht passt, wird ein paar Meter weiter noch einmal versucht (Lücken über Schlucht und Fluss)
+  const miss = (type) => { want = type === 'double' && zone.biome === 'rotfels' && zone.kind !== 'mega' && stick++ < 10 ? 'double' : null; if (!want) stick = 0; cur += 3; };
   while (cur < zone.s1 - 25 && tries < 200) {
     tries++;
-    let type = rh > 0 ? 'roller' : pickType(zone.kind, zone.diff, rnd);
+    let type = rh > 0 ? 'roller' : want || pickType(zone.kind, zone.diff, rnd, zone.biome);
+    want = null;
     if (zone.branch && zone.kind === 'sprung') type = 'table';   // Sprunglinie eines Zweigs: nur große Tables
     if (!type) break;
     const f = buildFeature(type, cur, line, zone, rnd);
-    if (!f || f.s0 < zone.s0 + 15) { cur += 3; continue; }
+    if (!f || f.s0 < zone.s0 + 15) { miss(type); continue; }
     // Sprünge und Drops brauchen Anlauf im eigenen Abschnitt (der vorige kann langsamer sein, etwa Kehren)
     if (f.sLip !== undefined && f.sLip < zone.s0 + (zone.kind === 'mega' ? 70 : 45)) { cur += 3; continue; }   // Mega: Anlauf auf rund 50 km/h
     if (f.s1 > zone.s1 - 15) break;
@@ -335,17 +356,25 @@ export function placeFeatures(line, zone, block = []) {
     if (lim) {
       let ok = true;
       for (let s = Math.floor(f.s0 - 8); s <= f.s1 + 2 && ok; s++) if (Math.abs(line.K[s]) > lim) ok = false;
-      if (!ok) { cur += 3; continue; }
+      if (!ok) { miss(type); continue; }
     }
     // nach einer engen Kurve muss der Anlauf fürs Auslegungstempo reichen
-    if (!runInOk(line, f)) { cur += 3; continue; }
+    if (!runInOk(line, f)) { miss(type); continue; }
     const w = line.widthAt(f.sLip ?? f.s0);
     const hard = (type === 'drop' && f.height > 0.5) || type === 'double' || type === 'stepdown' || (type === 'table' && f.height > 2.6)
       || (type === 'step' && f.height > 0.3) || (type === 'deck' && f.height > 1.0);
     const bw = 1.2;
     f.bypass = hard ? { side: rnd() < 0.5 ? -1 : 1, offset: w / 2 + 1.8 + bw / 2, width: bw, s0: f.s0 - 4, s1: f.s1 + 4 } : null;
+    // Rotfels (Noah, 10.12.): Doubles springen über eine Schlucht (immer auf Mega-Linien) oder einen Fluss,
+    // die Umfahrung wird zur Brücke; eigener Zufall, damit die Reihenfolge der übrigen Ziehungen gleich bleibt
+    if (type === 'double' && zone.biome === 'rotfels' && f.bypass && f.p.T >= 3.2) {
+      const hz = mulberry32(line.seed * 5003 + Math.round(f.sLip * 10) + 17)(), chasm = zone.kind === 'mega' || hz < 0.35;
+      f.gap = { chasm, depth: chasm ? 9 + hz * 6 : 2.4, half: chasm ? 20 : 22, fade: 10 };
+      f.bypass.width = 2; f.bypass.offset = w / 2 + 2.2 + 1; f.bypass.s0 = f.s0 - 12;   // früher einfädeln
+      f.gap.b0 = w / 2 + 0.6; f.gap.b1 = f.bypass.offset + 1.8;
+    }
     f.surface = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[type] || 'erde';
-    out.push(f);
+    out.push(f); stick = 0;
     // Wellen kommen in Gruppen von vier bis sechs dicht hintereinander (zum Pumpen), dann Pause
     if (type === 'roller') {
       if (rh > 0) rh--; else rh = 3 + Math.floor(rnd() * 3);

@@ -48,6 +48,7 @@ export class Sky {
     f.far = this.fogFar * P.fog; f.near = 220 * Math.max(0.25, P.fog);
     this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze; this.peakSand.value = P.sand;
     this.sky.material.uniforms.uHzK.value = P.skyHaze;
+    this.peaks.scale.y = 1 + (P.flankH - 1) * 0.5;   // Rotfels: Fernberge höher (Noah, 10.12.)
   }
 
   update(camPos, riderPos, time = 0) {

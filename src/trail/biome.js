@@ -13,7 +13,7 @@ export const BIOMES = {
     flankWood: [0.045, 0.09, 0.05], flankMeadow: [0.2, 0.28, 0.08], flankDry: [0.34, 0.33, 0.14], flankScree: [0.4, 0.37, 0.3],
     flankRock: [0.3, 0.27, 0.23],
     rock: [1, 1, 1], crown: [1, 1, 1], plant: [1, 1, 1],
-    trees: 1, treeH: 1, rocks: 1, plants: 1, beech: 1, sand: 0,
+    trees: 1, treeH: 1, rocks: 1, plants: 1, beech: 1, sand: 0, flankH: 1,
     haze: [0.6, 0.69, 0.79], fog: 1, peak: [1, 1, 1], peakHaze: 0, skyHaze: 0,
   },
   rotfels: {
@@ -22,7 +22,7 @@ export const BIOMES = {
     flankWood: [0.06, 0.07, 0.035], flankMeadow: [0.5, 0.25, 0.1], flankDry: [0.62, 0.36, 0.17], flankScree: [0.7, 0.45, 0.28],
     flankRock: [0.58, 0.26, 0.12],
     rock: [1.35, 0.82, 0.6], crown: [1.05, 1.1, 0.75], plant: [1.5, 1.05, 0.55],
-    trees: 0.14, treeH: 0.55, rocks: 2.2, plants: 0.75, beech: 0, sand: 0.85,
+    trees: 0.14, treeH: 0.55, rocks: 2.2, plants: 0.75, beech: 0, sand: 0.85, flankH: 1.8,
     haze: [0.86, 0.72, 0.6], fog: 1.5, peak: [1.55, 0.9, 0.6], peakHaze: 0.1, skyHaze: 0.2,
   },
   nebel: {
@@ -31,7 +31,7 @@ export const BIOMES = {
     flankWood: [0.02, 0.05, 0.03], flankMeadow: [0.08, 0.15, 0.06], flankDry: [0.14, 0.18, 0.09], flankScree: [0.2, 0.2, 0.19],
     flankRock: [0.17, 0.17, 0.16],
     rock: [0.82, 0.88, 0.85], crown: [0.82, 0.92, 0.86], plant: [0.85, 1, 0.85],
-    trees: 1.6, treeH: 1.12, rocks: 1, plants: 1.3, beech: 0.3, sand: 0,
+    trees: 1.6, treeH: 1.12, rocks: 1, plants: 1.3, beech: 0.3, sand: 0, flankH: 1,
     haze: [0.56, 0.61, 0.63], fog: 0.16, peak: [0.7, 0.8, 0.8], peakHaze: 0.5, skyHaze: 0.8,
   },
 };

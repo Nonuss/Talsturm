@@ -7,6 +7,7 @@ import { featureDy } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
 import { GROUND } from '../src/bike/physics.js';
 import { mulberry32 } from '../src/mathutil.js';
+import { canyonAt } from '../src/terrain/canyon.js';
 
 const sets = [1, 2, 3, 4, 5].map((seed) => { const L = new TrailLine(seed); L.ensure(3000); return { L, T: makeTerrain(L) }; });
 const pt = (L, s, u) => { const p = L.at(s); return [p.x + Math.cos(p.heading) * u, p.z + Math.sin(p.heading) * u]; };
@@ -22,8 +23,9 @@ test('GROUND kennt alle Bodenarten', () => {
 
 test('auf der Mittellinie gilt Trailhöhe plus Hindernis', () => {
   for (const { L, T } of sets) for (let s = 3; s < 2990; s += 2.7) {
-    const p = L.at(s), f = featureDy(L, s, 0);
-    assert.ok(Math.abs(T.height(p.x, p.z) - (p.y + f.dy)) < 0.01, `s=${s}`);
+    const p = L.at(s), f = featureDy(L, s, 0), h = p.y + f.dy;
+    const want = f.cut ? h - f.cut * Math.max(0, h - f.fy) : h;   // Schlucht oder Fluss unter einer Lücke
+    assert.ok(Math.abs(T.height(p.x, p.z) - want) < 0.01, `s=${s}`);
   }
 });
 
@@ -64,6 +66,8 @@ test('neben dem Trail: höchstens 45 Grad, keine tiefen Löcher (dichtes Raster)
     const [x, z] = pt(L, s, u);
     const d = T.trailDist(x, z);
     if (d <= 3 || d > 25) continue;
+    // Canyonwände und Schluchten unter Lücken sind gewollt steil (Rotfels)
+    if (canyonAt(L, L.sAtZ(z)) || L.features.some((f) => f.gap && s >= f.s0 - 2 && s <= f.s1 + 2)) continue;
     assert.ok(grad(T, x, z) <= 1, `Steigung ${grad(T, x, z).toFixed(2)} s=${s.toFixed(1)} u=${u.toFixed(1)}`);
     const h = T.height(x, z), m = (T.height(x + 2, z) + T.height(x - 2, z) + T.height(x, z + 2) + T.height(x, z - 2)) / 4;
     assert.ok(h >= m - 1.5, 'Loch');

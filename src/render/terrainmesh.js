@@ -6,6 +6,8 @@ import { bypassAt } from '../trail/features.js';
 import { BIOMES } from '../trail/biome.js';
 
 const SANDL = [0.88, 0.68, 0.48];   // heller Sand (sRGB wie die Bodenfarben)
+// Sandsteinschichten an steilen Wänden in Rotfels: Creme, Orange, Rotbraun nach der Höhe
+const STRATA = [[0.9, 0.7, 0.52], [0.8, 0.45, 0.26], [0.56, 0.25, 0.15]];
 
 const NC = 57;          // Spalten quer über den Streifen
 const SIDE = 2.5;       // Böschung je Seite (wie terrain.js)
@@ -140,7 +142,15 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
     // Rotfels: helle Sandflecken und dunkle Rinnen statt einer gleichmäßig roten Fläche
     const sp = P.sand ? P.sand * gras * smoothstep(0.5, 0.72, vnoise(x * 0.03 + 31, z * 0.03 - 7)) : 0;
     const dk = P.sand ? 1 - 0.22 * P.sand * smoothstep(0.62, 0.8, vnoise(x * 0.06 - 13, z * 0.018)) : 1;
-    for (let j = 0; j < 3; j++) colors[o + j] = clamp(((P.grass[j] * gras + P.wald[j] * wald + P.fels[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7) * n * dk, 0, 1);
+    // Schichten nach der Weltlage y, leicht gewellt; nur an Fels in Sandstein-Welten
+    let fc = P.fels;
+    if (P.sand && fels > 0.01) {
+      const yy = positions[o + 1] + 2.2 * Math.sin(x * 0.021 + z * 0.013) + 1.2 * vnoise(x * 0.05, z * 0.05);
+      const b1 = Math.sin(yy * 0.55), b2 = Math.sin(yy * 1.7 + 1.3), t = 0.5 + 0.35 * b1 + 0.15 * b2;
+      const a = t < 0.5 ? STRATA[2] : STRATA[1], b = t < 0.5 ? STRATA[1] : STRATA[0], f = t < 0.5 ? t * 2 : t * 2 - 1;
+      fc = [0, 1, 2].map((j) => P.fels[j] + ((a[j] + (b[j] - a[j]) * f) - P.fels[j]) * P.sand);
+    }
+    for (let j = 0; j < 3; j++) colors[o + j] = clamp(((P.grass[j] * gras + P.wald[j] * wald + fc[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7) * n * dk, 0, 1);
   }
   return { positions, colors, mix, index: grid(nz, nx) };
 }

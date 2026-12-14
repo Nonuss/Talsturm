@@ -10,6 +10,7 @@ import { valleyRise } from './valley.js';
 import { branchesAt } from '../trail/branch.js';
 import { paletteAt } from '../trail/biome.js';
 import { FORMS, FORM_NAMES } from './forms.js';
+import { canyonRise } from './canyon.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -27,9 +28,13 @@ const ROCK_N = { wald: 4, kehren: 6, drop: 8, platten: 14, holz: 3, flow: 2, spr
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
  *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */
 export function hillRelief(line, p, x, z) {
-  const o = line.valleyOff || 0;
-  return 1.5 * line.reliefAt(p.s) * (fbm(x / 45 + 100, (z + o) / 45) * 2 - 1) + valleyRise(x, z, o);
+  const o = line.valleyOff || 0, pal = paletteAt(line, p.s);
+  let v = valleyRise(x, z, o) * pal.flankH;
+  // Rotfels (Noah, 10.12.): höhere Flanken, in Stufen wie Tafelberge (flache Bänke, steile Wände)
+  if (pal.sand > 0.05 && v > 0) v += (terrace(v, 70) - v) * pal.sand;
+  return 1.5 * line.reliefAt(p.s) * (fbm(x / 45 + 100, (z + o) / 45) * 2 - 1) + v;
 }
+const terrace = (v, S) => { const q = v / S, f = q - Math.floor(q); return (Math.floor(q) + smoothstep(0.55, 1, f)) * S; };
 
 export function makeTerrain(line) {
   // Lage zum Trail: Strecke, seitlicher Abstand, Abstand außerhalb des Fahrbereichs (Trail plus Umfahrung)
@@ -57,17 +62,19 @@ export function makeTerrain(line) {
     }
     return W;
   };
-  // Hang: Trailhöhe als Funktion von z, dazu Relief abseits des Trails (in steilen Kehren schwächer)
+  // Hang: Trailhöhe als Funktion von z, dazu Relief abseits des Trails (in steilen Kehren schwächer) und Canyonwände
   const hill = (x, z, out) => {
-    const p = line.at(line.sAtZ(z));
-    if (out < 3) return p.y;
-    return p.y + hillRelief(line, p, x, z) * smoothstep(3, 15, out);
+    const p = line.at(line.sAtZ(z)), c = canyonRise(line, p.s, out, x - p.x, x, z);
+    if (out < 3) return p.y + c;
+    return p.y + hillRelief(line, p, x, z) * smoothstep(3, 15, out) + c;
   };
+  /** Steht x, z an oder auf einer Canyonwand? (dort keine Bäume, Steine, Türme) */
+  const onWall = (x, z, out) => { const p = line.at(line.sAtZ(z)); return canyonRise(line, p.s, out, x - p.x, x, z) > 0.3; };
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
-    if (W.out <= 0) return P;
-    return P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+    const h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+    return F.cut ? h - F.cut * Math.max(0, h - F.fy) : h;   // Schlucht oder Fluss unter einer Lücke
   };
   // an der Gabel springt die Wahl des Wegs: dort beide Höhen weich mischen, sonst bleibt eine kleine Kante
   const height = (x, z) => {
@@ -80,7 +87,8 @@ export function makeTerrain(line) {
   };
   const ground = (x, z, y) => {
     const W = where(x, z);
-    if (W.out <= 0) {
+    // Brücken über Lücken reichen bis 1 m über den Fahrbereich hinaus (nur wo eine Umfahrung liegt)
+    if (W.out <= 0 || (W.out <= 1 && W.uR - W.uL > W.p.width + 0.01)) {
       const f = featureDy(W.path, W.s, W.u);
       if (f.deck !== null) {
         const top = W.p.y + f.deck;
@@ -96,7 +104,7 @@ export function makeTerrain(line) {
   /** Freier Platz für Bäume, Steine, Pflanzen: min Meter außerhalb des Fahrbereichs, an Hindernissen mindestens 2 m. */
   const placeOk = (x, z, min) => {
     const W = where(x, z);
-    return W.out >= min && (W.out >= 2 || !nearFeature(W.path, W.s, 2));
+    return W.out >= min && (W.out >= 2 || !nearFeature(W.path, W.s, 2)) && !onWall(x, z, W.out);
   };
   let memoZ = NaN, memoX = 0;
   function cell(c) {
@@ -111,7 +119,7 @@ export function makeTerrain(line) {
       const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u, keep = rnd();
       // Abstand zum ganzen Fahrbereich (auch zu anderen Kehrenschenkeln und Umfahrungen), Waldrand licht
       const out = where(x, z).out;
-      if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out)) continue;
+      if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out) || onWall(x, z, out)) continue;
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: (14 + rnd() * 16) * pal.treeH };
       trees.push(t);
       const key = Math.floor(z / BUCKET);
@@ -129,7 +137,7 @@ export function makeTerrain(line) {
       const W = where(x, z);
       // nahe Hindernissen und Umfahrungs-Ausfahrten sowie in und 30 m nach Mega-Linien (schnell) 2 m Platz
       const fast = kind === 'mega' || line.zoneAt(s).kind === 'mega' || line.zoneAt(Math.max(0, s - 30)).kind === 'mega';
-      if (W.out < R + 0.3 || (W.out < R + 2 && (fast || nearFeature(W.path, W.s, 8)))) continue;
+      if (W.out < R + 0.3 || (W.out < R + 2 && (fast || nearFeature(W.path, W.s, 8))) || onWall(x, z, W.out)) continue;
       let ok = true;
       for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(x + Math.cos(a) * R, z + Math.sin(a) * R).out >= 0.3; }
       if (!ok) continue;
@@ -149,7 +157,8 @@ export function makeTerrain(line) {
         const s = s0 + rf() * CELL, p = line.at(s), side = rf() < 0.5 ? -1 : 1, rot = rf() * Math.PI * 2;
         const u = side * (p.width / 2 + R + 6 + Math.pow(rf(), 1.4) * 50);
         const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
-        if (where(x, z).out < R + 5) continue;
+        const oF = where(x, z).out;
+        if (oF < R + 5 || onWall(x, z, oF)) continue;
         let ok = true, y = height(x, z);
         for (let j = 0; j < 8 && ok; j++) {
           const a = j * Math.PI / 4, qx = x + Math.cos(a) * R * 1.5, qz = z + Math.sin(a) * R * 1.5;
@@ -191,7 +200,7 @@ export function makeTerrain(line) {
       const dx = Math.abs(x - memoX);
       if (dx > FAR) { const d = dx / 2 - 12; return { h: hill(x, z, d), d, surf: GROUND.gras }; }
       const W = where(x, z), F = featureDy(W.path, W.s, W.u);
-      return { h: heightAt(x, z, W, F), d: W.out, surf: W.out > 0.3 ? GROUND.gras : GROUND[F.surface] };
+      return { h: heightAt(x, z, W, F), d: W.out, surf: F.cut > 0.5 ? GROUND.fels : W.out > 0.3 ? GROUND.gras : GROUND[F.surface] };
     },
     colliders: (z, cb, x) => {
       treesNear(z);

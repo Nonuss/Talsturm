@@ -58,7 +58,8 @@ test('Umfahrung bleibt eben', () => {
     const b = f.bypass;
     for (let s = b.s0; s <= b.s1; s += 0.25) {
       const r = featureDy(L, s, b.side * b.offset);
-      assert.ok(Math.abs(r.dy) <= 0.15 && r.deck === null, `${f.type} Umfahrung dy=${r.dy}`);
+      // über Schlucht oder Fluss trägt eine Brücke in Trailhöhe
+      assert.ok(Math.abs(r.dy) <= 0.15 && (r.deck === null || (f.gap && Math.abs(r.deck) <= 0.5)), `${f.type} Umfahrung dy=${r.dy}`);
     }
   }
 });

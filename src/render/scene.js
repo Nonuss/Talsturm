@@ -228,23 +228,50 @@ export class GreyWorld {
         planks.push({ p: line.at(s), h, sl, s });
       }
     }
+    // Brücken über Schlucht und Fluss (Umfahrung einer Lücke) und Wasser in der Sohle
+    for (const f of line.features) {
+      if (!f.gap || f.sLip < s0 || f.sLip >= s1) continue;
+      const b = f.bypass, T = f.p.T;
+      for (let x = -0.4, i = 0; x < T + 0.4; x += 0.5, i++) {
+        const p = line.at(f.sLip + x), u = b.side * (f.gap.b0 + f.gap.b1) / 2;
+        planks.push({ p, h: p.xs * Math.max(-p.width / 2, Math.min(p.width / 2, u)), sl: 0, s: f.sLip + x, u, wd: f.gap.b1 - f.gap.b0, leg: i % 4 === 0 });
+      }
+      this._water(g, f);
+    }
     if (!planks.length) return;
     const top = new THREE.InstancedMesh(this.gBox, this.mPlank, planks.length), legs = new THREE.InstancedMesh(this.gBox, this.mPost, planks.length * 2);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    planks.forEach(({ p, h, sl }, i) => {
+    const Z = new THREE.Matrix4().makeScale(0, 0, 0);
+    planks.forEach(({ p, h, sl, u = 0, wd = p.width, leg = true }, i) => {
       const dy = -(p.y - line.at(p.s + 0.1).y) / 0.1;   // Gefälle der Trailgrundlinie
       e.set(Math.atan(dy + sl), -p.heading, 0);
       q.setFromEuler(e);
-      m.compose(v.set(p.x, p.y + h - 0.04, p.z), q, sc.set(p.width, 0.08, 0.48)); top.setMatrixAt(i, m);
+      const cx = p.x + Math.cos(p.heading) * u, cz = p.z + Math.sin(p.heading) * u;
+      m.compose(v.set(cx, p.y + h - 0.04, cz), q, sc.set(wd, 0.08, 0.48)); top.setMatrixAt(i, m);
       for (const side of [-1, 1]) {
-        const x = p.x + Math.cos(p.heading) * side * (p.width / 2 - 0.1), z = p.z + Math.sin(p.heading) * side * (p.width / 2 - 0.1);
+        const j = i * 2 + (side > 0 ? 1 : 0);
+        if (!leg) { legs.setMatrixAt(j, Z); continue; }
+        const x = cx + Math.cos(p.heading) * side * (wd / 2 - 0.1), z = cz + Math.sin(p.heading) * side * (wd / 2 - 0.1);
         const yb = this.terrain.height(x, z), len = Math.max(0.05, p.y + h - 0.08 - yb);
-        m.compose(v.set(x, yb + len / 2, z), q.identity(), sc.set(0.1, len, 0.1)); legs.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), m);
+        m.compose(v.set(x, yb + len / 2, z), q.identity(), sc.set(u ? 0.18 : 0.1, len, u ? 0.18 : 0.1)); legs.setMatrixAt(j, m);
       }
     });
     top.castShadow = legs.castShadow = true; top.receiveShadow = true;
     top.computeBoundingSphere(); legs.computeBoundingSphere();
     g.add(top, legs);
+  }
+
+  /** Wasser in der Sohle einer Lücke: ebene Fläche, Fluss rund 0,7 m tief, in der Schlucht ein flacher Bach. */
+  _water(g, f) {
+    const G = f.gap, T = f.p.T, p = this.line.at(f.sLip + T / 2), L = 2 * (G.half + G.fade * (G.chasm ? 0.1 : 0.36));   // bis etwa zum Ufer
+    if (G.fy === undefined) this.terrain.height(p.x, p.z);   // legt die Sohle fest
+    this.mWater ??= new THREE.MeshPhongMaterial({ color: 0x3f7f86, specular: 0x99c7cc, shininess: 60, transparent: true, opacity: 0.82 });
+    const w = new THREE.Mesh(this.gBox, this.mWater);
+    w.position.set(p.x, G.fy + (G.chasm ? 0.25 : 0.7), p.z);
+    w.rotation.y = -p.heading;
+    w.scale.set(L, 0.02, T - 1.8);
+    w.receiveShadow = true;
+    g.add(w);
   }
 
   _drop(g) {
