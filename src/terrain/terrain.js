@@ -11,6 +11,7 @@ import { branchesAt } from '../trail/branch.js';
 import { paletteAt } from '../trail/biome.js';
 import { FORMS, FORM_NAMES } from './forms.js';
 import { canyonRise } from './canyon.js';
+import { makeRivers } from './river.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -68,13 +69,15 @@ export function makeTerrain(line) {
     if (out < 3) return p.y + c;
     return p.y + hillRelief(line, p, x, z) * smoothstep(3, 15, out) + c;
   };
-  /** Steht x, z an oder auf einer Canyonwand? (dort keine Bäume, Steine, Türme) */
-  const onWall = (x, z, out) => { const p = line.at(line.sAtZ(z)); return canyonRise(line, p.s, out, x - p.x, x, z) > 0.3; };
+  const rivers = makeRivers(line, where, hill);
+  /** Steht x, z an oder auf einer Canyonwand oder im Fluss? (dort keine Bäume, Steine, Türme) */
+  const onWall = (x, z, out) => { const p = line.at(line.sAtZ(z)); return canyonRise(line, p.s, out, x - p.x, x, z) > 0.3 || rivers.inside(x, z); };
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
     const h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
-    return F.cut ? h - F.cut * Math.max(0, h - F.fy) : h;   // Schlucht oder Fluss unter einer Lücke
+    const hr = rivers.carve(x, z, h, W.out);   // Flussbett abseits der Wege
+    return F.cut ? Math.min(hr, h - F.cut * Math.max(0, h - F.fy)) : hr;   // Schlucht oder Fluss unter einer Lücke
   };
   // an der Gabel springt die Wahl des Wegs: dort beide Höhen weich mischen, sonst bleibt eine kleine Kante
   const height = (x, z) => {
@@ -198,9 +201,9 @@ export function makeTerrain(line) {
       // Trailpunkt gleicher Höhe z mindestens 30 m vom Trail weg; dort gilt reiner Hang ohne Suche.
       if (z !== memoZ) { memoZ = z; memoX = line.at(line.sAtZ(z)).x; }   // Netze fragen zeilenweise mit gleichem z
       const dx = Math.abs(x - memoX);
-      if (dx > FAR) { const d = dx / 2 - 12; return { h: hill(x, z, d), d, surf: GROUND.gras }; }
-      const W = where(x, z), F = featureDy(W.path, W.s, W.u);
-      return { h: heightAt(x, z, W, F), d: W.out, surf: F.cut > 0.5 ? GROUND.fels : W.out > 0.3 ? GROUND.gras : GROUND[F.surface] };
+      if (dx > FAR) { const d = dx / 2 - 12; return { h: rivers.carve(x, z, hill(x, z, d), d), d, surf: GROUND.gras, wet: rivers.out.wet }; }
+      const W = where(x, z), F = featureDy(W.path, W.s, W.u), h = heightAt(x, z, W, F);
+      return { h, d: W.out, surf: F.cut > 0.5 ? GROUND.fels : W.out > 0.3 ? GROUND.gras : GROUND[F.surface], wet: rivers.out.wet };
     },
     colliders: (z, cb, x) => {
       treesNear(z);
@@ -220,6 +223,7 @@ export function makeTerrain(line) {
     treesNear,
     trailDist,
     placeOk,
+    rivers,
     zoneKindAt: (z) => line.zoneAt(line.sAtZ(z)).kind,
     palAt: (z) => paletteAt(line, line.sAtZ(z)),
     palAtS: (s) => paletteAt(line, s),

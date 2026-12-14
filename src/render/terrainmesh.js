@@ -6,6 +6,8 @@ import { bypassAt } from '../trail/features.js';
 import { BIOMES } from '../trail/biome.js';
 
 const SANDL = [0.88, 0.68, 0.48];   // heller Sand (sRGB wie die Bodenfarben)
+// Flussufer: Kies, in Sandstein-Welten rötlich; Flussbett dunkel (durchs Wasser gesehen)
+const KIES = [0.58, 0.56, 0.52], KIES_R = [0.62, 0.52, 0.44], BETT = [0.26, 0.25, 0.21];
 // Sandsteinschichten an steilen Wänden in Rotfels: Creme, Orange, Rotbraun nach der Höhe
 const STRATA = [[0.9, 0.7, 0.52], [0.8, 0.45, 0.26], [0.56, 0.25, 0.15]];
 
@@ -112,7 +114,7 @@ export function buildStripWithBranches(terrain, line, s0, s1) {
 export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
   const nz = Math.max(2, Math.ceil(Math.abs(z1 - z0) / step) + 1), nx = Math.max(2, Math.ceil((2 * halfW) / step) + 1);
   const positions = new Float32Array(nz * nx * 3), colors = new Float32Array(nz * nx * 3), mix = new Float32Array(nz * nx * 4);
-  const dist = new Float32Array(nz * nx), forest = new Float32Array(nz), pals = [];
+  const dist = new Float32Array(nz * nx), wet = new Uint8Array(nz * nx), forest = new Float32Array(nz), pals = [];
   let k = 0;
   for (let r = 0; r < nz; r++) {
     const z = z0 + ((z1 - z0) * r) / (nz - 1);
@@ -123,7 +125,7 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
       const S = terrain.sample(x, z), h = S.h, d = S.d;
       const y = d < SIDE ? h - 0.3 * (1 - d / SIDE) : h;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
-      dist[k / 3] = d;
+      dist[k / 3] = d; wet[k / 3] = S.wet || 0;
       k += 3;
     }
   }
@@ -151,6 +153,12 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
       fc = [0, 1, 2].map((j) => P.fels[j] + ((a[j] + (b[j] - a[j]) * f) - P.fels[j]) * P.sand);
     }
     for (let j = 0; j < 3; j++) colors[o + j] = clamp(((P.grass[j] * gras + P.wald[j] * wald + fc[j] * fels) * (1 - sp * 0.7) + SANDL[j] * sp * 0.7) * n * dk, 0, 1);
+    if (wet[i]) {
+      // Kiesufer und Bett: Erdtextur mit Kieseln, eigene Farbe
+      mix[i * 4] = 0.7; mix[i * 4 + 1] = 0; mix[i * 4 + 2] = 0; mix[i * 4 + 3] = 0.3;
+      const nk = 0.88 + 0.24 * vnoise(x * 0.9, z * 0.9);
+      for (let j = 0; j < 3; j++) colors[o + j] = clamp((wet[i] === 2 ? BETT[j] : KIES[j] + (KIES_R[j] - KIES[j]) * P.sand) * nk, 0, 1);
+    }
   }
   return { positions, colors, mix, index: grid(nz, nx) };
 }

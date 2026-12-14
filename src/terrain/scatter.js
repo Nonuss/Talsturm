@@ -60,5 +60,25 @@ export function scatter(terrain, line, s0, s1, q) {
     for (let i = 0; i < Math.round(16 * sand * (s1 - s0) / 64); i++) put(plants, 'Shrub', 0, 2, 16, 2, [0.6, 1.5]);
     for (let i = 0; i < Math.round(nS * k); i++) put(plants, 'Stump', 0, 1.5, 10, 0.3, [0.8, 1.3]);
   }
+  // Flüsse: grüner Saum aus Gras und Büschen am Ufer, Steine im Wasser (nur Bild, keine Kollision)
+  if (terrain.rivers) for (const rb of terrain.rivers.ribbons(s0, s1)) {
+    const rr = mulberry32(line.seed * 5501 + Math.round(rb.R.sC * 10) + 1), green = null;
+    for (const r of rb.rows) {
+      const w = r.hw - 0.7;
+      if (q.plants > 0) for (let j = 0; j < 2; j++) {
+        if (rr() > 0.8) continue;
+        const side = rr() < 0.5 ? -1 : 1, off = w + 0.6 + Math.pow(rr(), 1.6) * 4, x = r.x + r.cx * side * off, z = r.z + r.cz * side * off;
+        if (terrain.trailDist(x, z) < 2.2) continue;
+        const bush = rr() < 0.35, v = rr() < 0.5 ? 0 : 1;
+        plants.push({ m: bush ? 'Shrub' : v ? 'GrassTuftF' : 'GrassTuft', v: bush ? 0 : v, x, z, y: terrain.height(x, z), rot: rr() * 6.283, scale: bush ? 0.7 + rr() * 0.8 : 1.1 + rr() * 0.9, tint: green });
+      }
+      if (rr() < 0.09 && w > 1.5) {
+        const off = (rr() * 2 - 1) * w * 0.75, x = r.x + r.cx * off, z = r.z + r.cz * off;
+        if (terrain.trailDist(x, z) < 2.2) continue;
+        const v = Math.floor(rr() * 6);
+        rocks.push({ m: 'Rock' + 'ABCDEF'[v], v, x, z, y: terrain.height(x, z) - 0.15, rot: rr() * 6.283, scale: 0.25 + rr() * 0.35, r: 0.5, tint: terrain.palAt ? terrain.palAt(z).rock : null });
+      }
+    }
+  }
   return { trees, rocks, plants };
 }

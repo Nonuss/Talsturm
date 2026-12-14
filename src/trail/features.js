@@ -372,6 +372,7 @@ export function placeFeatures(line, zone, block = []) {
       f.gap = { chasm, depth: chasm ? 9 + hz * 6 : 2.4, half: chasm ? 20 : 22, fade: 10 };
       f.bypass.width = 2; f.bypass.offset = w / 2 + 2.2 + 1; f.bypass.s0 = f.s0 - 12;   // früher einfädeln
       f.gap.b0 = w / 2 + 0.6; f.gap.b1 = f.bypass.offset + 1.8;
+      if (!chasm) { f.gap.half = f.gap.b1 + 2.5; f.gap.fade = 2; }   // weiter draußen gräbt river.js das Flussbett
     }
     f.surface = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[type] || 'erde';
     out.push(f); stick = 0;

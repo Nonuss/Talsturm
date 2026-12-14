@@ -11,6 +11,7 @@ import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
 import { rockForms } from './rockforms.js';
 import { scatter } from '../terrain/scatter.js';
+import { makeWaterMaterial, waterRibbon } from './water.js';
 
 export { SUN_DIR };
 
@@ -77,6 +78,7 @@ export class GreyWorld {
     // Bäume weit hinter dem Fahrer aus dem Speicher (Kollision braucht sie nicht mehr)
     if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
+    if (this.mWater) this.mWater.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
   }
 
@@ -261,17 +263,16 @@ export class GreyWorld {
     g.add(top, legs);
   }
 
-  /** Wasser in der Sohle einer Lücke: ebene Fläche, Fluss rund 0,7 m tief, in der Schlucht ein flacher Bach. */
+  /** Wasser unter einer Lücke: in der Schlucht ein flacher Bach quer zum Trail, beim Fluss das ganze Flussband (river.js). */
   _water(g, f) {
-    const G = f.gap, T = f.p.T, p = this.line.at(f.sLip + T / 2), L = 2 * (G.half + G.fade * (G.chasm ? 0.1 : 0.36));   // bis etwa zum Ufer
+    if (!this.mWater) { this.mWater = makeWaterMaterial(this.scene, SUN_DIR); if (this.scene.fog) this.mWater.uniforms.uHz.value = this.scene.fog.color; }
+    const G = f.gap, T = f.p.T;
+    if (!G.chasm) { for (const rb of this.terrain.rivers.ribbons(f.sLip - 0.01, f.sLip + 0.01)) g.add(waterRibbon(rb.rows, rb.flow, this.mWater)); return; }
+    const p = this.line.at(f.sLip + T / 2), q = this.line.at(f.sLip + T / 2 + 1), cs = Math.cos(p.heading), sn = Math.sin(p.heading);
     if (G.fy === undefined) this.terrain.height(p.x, p.z);   // legt die Sohle fest
-    this.mWater ??= new THREE.MeshPhongMaterial({ color: 0x3f7f86, specular: 0x99c7cc, shininess: 60, transparent: true, opacity: 0.82 });
-    const w = new THREE.Mesh(this.gBox, this.mWater);
-    w.position.set(p.x, G.fy + (G.chasm ? 0.25 : 0.7), p.z);
-    w.rotation.y = -p.heading;
-    w.scale.set(L, 0.02, T - 1.8);
-    w.receiveShadow = true;
-    g.add(w);
+    const fl = Math.hypot(q.x - p.x, q.z - p.z), fx = (q.x - p.x) / fl, fz = (q.z - p.z) / fl, L = G.half + G.fade * 0.1, rows = [];
+    for (let a = -L; a <= L; a += 1) rows.push({ a, x: p.x + cs * a, z: p.z + sn * a, y: G.fy + 0.25, cx: fx, cz: fz, hw: (T - 1.8) / 2, slope: 0.02 });
+    g.add(waterRibbon(rows, 1, this.mWater));
   }
 
   _drop(g) {
@@ -291,6 +292,7 @@ export class GreyWorld {
     this.skyBox.dispose();
     this.flanks.dispose();
     for (const x of [this.mStrip, this.mLand, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gBox]) x.dispose();
+    if (this.mWater) this.mWater.dispose();
     this.forest.dispose();
   }
 }
