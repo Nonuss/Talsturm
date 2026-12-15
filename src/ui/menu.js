@@ -2,6 +2,17 @@
 // (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js), Fokus immer sichtbar.
 import { formatTime } from '../game/race.js';
 import { formatDelta } from '../game/racehud.js';
+import { NAMES } from '../quality.js';
+
+// Grafikstufen im Menü: Auto passt sich an, jede andere Wahl bleibt fest
+const GRAFIK = [
+  ['auto', 'Passt sich dem Rechner an'],
+  ['ultra', 'Am schönsten, für starke Rechner'],
+  ['high', 'Schatten und dichte Blumenwiesen'],
+  ['mid', 'Schatten, weniger Pflanzen'],
+  ['low', 'Ohne Schatten, schlichter'],
+  ['minimal', 'Für sehr schwache Rechner'],
+];
 
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
@@ -31,15 +42,17 @@ export class Menu {
     this.root.hidden = true;
     parent.append(this.root);
     this.view = null; this.prev = null;
-    this.onEndlos = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = null;
+    this.onEndlos = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = this.onGrafik = null;
+    this.grafik = { choice: 'auto', tier: 'high' };   // von main.js gesetzt
     addEventListener('keydown', (e) => this._key(e));
   }
 
   get visible() { return !this.root.hidden; }
 
-  /** view: 'titel' | 'pause' | 'ergebnis' | 'steuerung'; data: { best } für den Titel, Ergebnis aus race.result(). */
+  /** view: 'titel' | 'pause' | 'ergebnis' | 'steuerung' | 'grafik'; data: { best } für den Titel, Ergebnis aus race.result(). */
   show(view, data = {}) {
-    if (view === 'steuerung' && this.view !== 'steuerung') this.prev = { view: this.view, data: this.data };
+    const sub = view === 'steuerung' || view === 'grafik';
+    if (sub && this.view !== 'steuerung' && this.view !== 'grafik') this.prev = { view: this.view, data: this.data };
     this.view = view; this.data = data;
     const R = this.root;
     R.replaceChildren();
@@ -57,9 +70,9 @@ export class Menu {
     document.body.classList.remove('menu-open');
   }
 
-  /** Esc: Steuerung zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
+  /** Esc: Steuerung und Grafik zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
   back() {
-    if (this.view === 'steuerung') this.show(this.prev?.view || 'titel', this.prev?.data);
+    if (this.view === 'steuerung' || this.view === 'grafik') this.show(this.prev?.view || 'titel', this.prev?.data);
     else if (this.view === 'pause') this.onWeiter?.();
     else if (this.view === 'ergebnis') this.onMenu?.();
   }
@@ -96,6 +109,7 @@ export class Menu {
     this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
     this._button('Rennen', `Grathang · ${best ? `Bestzeit ${formatTime(best)}` : 'noch keine Bestzeit'}`, () => this.onRennen?.(), nav);
     this._button('Steuerung', '', () => this.show('steuerung'), nav);
+    this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     box.append(brand, nav);
     this.root.append(box);
   }
@@ -106,6 +120,7 @@ export class Menu {
     const nav = h('nav', 'm-list');
     this._button('Weiter', '', () => this.onWeiter?.(), nav);
     this._button('Neustart', '', () => this.onNeustart?.(), nav);
+    this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
     box.append(nav);
     this.root.append(box);
@@ -146,5 +161,29 @@ export class Menu {
     this._button('Zurück', '', () => this.back(), nav);
     box.append(dl, nav);
     this.root.append(box);
+  }
+
+  _grafikNow() {
+    const { choice, tier } = this.grafik;
+    return choice === 'auto' ? `Auto · jetzt ${NAMES[tier]}` : NAMES[choice];
+  }
+
+  _grafik() {
+    const box = h('div', 'm-panel m-grafik');
+    box.append(h('h2', 'm-head', 'Grafik'));
+    const nav = h('nav', 'm-list');
+    nav.setAttribute('aria-label', 'Grafikstufe');
+    const { choice, tier } = this.grafik;
+    for (const [k, sub] of GRAFIK) {
+      const text = k === 'auto' && choice === 'auto' ? `${sub} · jetzt ${NAMES[tier]}` : sub;
+      const b = this._button(NAMES[k], text, () => this.onGrafik?.(k), nav);
+      if (k === choice) { b.setAttribute('aria-current', 'true'); b.classList.add('cur'); }
+    }
+    this._button('Zurück', '', () => this.back(), nav);
+    box.append(nav, h('p', 'm-note', 'Eine andere Stufe lädt das Spiel neu. Gewählt ist mit Punkt markiert.'));
+    this.root.append(box);
+    // Auswahl auf die aktuelle Stufe
+    const cur = this.root.querySelector('.cur');
+    if (cur) { for (const o of this.buttons()) o.classList.toggle('sel', o === cur); cur.focus({ preventScroll: true }); }
   }
 }

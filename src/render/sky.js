@@ -128,23 +128,28 @@ export class Sky {
   }
 
 
+  /** Felstextur für die Fernberge (nur Ultra nutzt sie). */
+  setRock(tex, mean) { this.peakRock.uRock.value = tex; this.peakRock.uRockMean.value = mean; this.peakRock.uRockOn.value = tex ? 1 : 0; }
+
   _buildPeaks() {
     this.peaks = new THREE.Group();
     this.scene.add(this.peaks);
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     this.peakMat = mat;
     this.peakTint = { value: new THREE.Color(1, 1, 1) }; this.peakHaze = { value: 0 }; this.peakSand = { value: 0 };
+    this.peakRock = { uRock: { value: null }, uRockOn: { value: 0 }, uRockMean: { value: 1 } };   // Felstextur (15.12.)
     // Ultra: Relief je Bildpunkt (Grate, Rinnen, Felsköpfe) als Höhenfeld in der Beleuchtung, Fels kommt an steilen
     // Stellen unter dem Schnee hervor. Ohne ULTRA wird nichts davon übersetzt: Bild wie bisher.
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSunM = { value: SUN_DIR };
       sh.uniforms.uTint = this.peakTint;   // Tönung der Welt (biome.js)
       sh.uniforms.uHaze = { value: this.scene.fog.color }; sh.uniforms.uHazeK = this.peakHaze; sh.uniforms.uSand = this.peakSand;
+      Object.assign(sh.uniforms, this.peakRock);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSP;\n#ifdef ULTRA\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n#endif')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = transformed;\n#ifdef ULTRA\nvCP = transformed;\nvCN = normal;\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\nuniform float uSand;\nvarying vec3 vSP;\n#ifdef ULTRA\nuniform vec3 uSunM;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\nuniform float uSand;\nvarying vec3 vSP;\n#ifdef ULTRA\nuniform vec3 uSunM;\nuniform sampler2D uRock;\nuniform float uRockOn;\nuniform float uRockMean;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
         .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef ULTRA
 {
@@ -159,7 +164,7 @@ export class Sky {
   // Felsbänder: breit, unregelmäßig und leicht geneigt (Schichtung), nicht als gleichmäßige Linien
   float band = smoothstep(0.55, 0.8, n3(vec3(vCP.x / 260.0, (vCP.y + vCP.x * 0.12 + n3(vCP / 90.0) * 40.0) / 48.0, vCP.z / 260.0)));
   float f1 = 1.0 - smoothstep(10.0, 30.0, pw), f2 = 1.0 - smoothstep(6.0, 18.0, pw);
-  float h = n3(vCP / 240.0) * 26.0 + r1 * 34.0 * steep + r2 * 8.0 * steep * f1 + band * 7.0 * steep * f2;
+  float h = n3(vCP / 240.0) * 26.0 + r1 * 34.0 * steep + r2 * 4.0 * steep * f1 + band * 7.0 * steep * f2;
   vec3 nb = bumpN(vCP, nn, h);
   float lo = max(dot(nn, uSunM), 0.0), ln = max(dot(nb, uSunM), 0.0);
   diffuseColor.rgb *= clamp((0.55 + 1.05 * ln) / (0.55 + 1.05 * lo), 0.6, 1.5);
@@ -175,6 +180,15 @@ export class Sky {
   diffuseColor.rgb *= 1.0 - 0.16 * face * (1.0 - gully) * (1.0 - haze);   // Felswände kräftiger
   vec3 rockC = vec3(0.36, 0.34, 0.31) * (0.85 - 0.2 * band) * (0.55 + 1.05 * ln) * (0.85 + 0.3 * n3(vCP / 9.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, hz, haze), rockA * 0.8);
+  // Felstextur dreiseitig in den Koordinaten der Berge: Risse und Blöcke statt glatter Wellen
+  if (uRockOn > 0.5) {
+    vec3 tw = pow(abs(nn), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
+    vec3 k = vec3(0.3, 0.55, 0.15);
+    float ta = dot(texture2D(uRock, vCP.zy / 46.0).rgb, k) * tw.x + dot(texture2D(uRock, vCP.xz / 46.0).rgb, k) * tw.y + dot(texture2D(uRock, vCP.xy / 46.0).rgb, k) * tw.z;
+    float tb = dot(texture2D(uRock, vCP.zy / 190.0).rgb, k) * tw.x + dot(texture2D(uRock, vCP.xz / 190.0).rgb, k) * tw.y + dot(texture2D(uRock, vCP.xy / 190.0).rgb, k) * tw.z;
+    float tk = steep * (1.0 - gully) * (1.0 - haze * 1.4);
+    diffuseColor.rgb *= mix(1.0, clamp((ta * 0.5 + tb * 0.5) / uRockMean, 0.4, 1.5), clamp(tk, 0.0, 1.0) * 0.85);
+  }
 }
 #endif
 // Rotfels: waagrechte Sandsteinschichten in Creme, Orange und Rot, leicht gewellt (alle Stufen)
@@ -191,7 +205,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
     mat.customProgramCacheKey = () => 'mount2' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
     const light = SUN_DIR;
     const peak = (x, z, baseY, R, H, seed, haze) => {
-      const g = new THREE.PlaneGeometry(2 * R, 2 * R, 90, 90);
+      const seg = Math.round(90 * (this.q.sky ?? 1));   // Sparsam: gröber
+      const g = new THREE.PlaneGeometry(2 * R, 2 * R, seg, seg);
       g.rotateX(-Math.PI / 2);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {

@@ -16,7 +16,11 @@ body.menu-open #hud { visibility: hidden; }
 .menu[data-view="ergebnis"] { align-items: center; justify-content: center; background: rgba(23,33,27,.45); }
 
 .m-panel { padding: 0 clamp(20px, 6vw, 88px) clamp(28px, 8vh, 96px); max-width: 560px; }
-.m-pause, .m-keys { padding-bottom: 0; }
+.m-pause, .m-keys, .m-grafik { padding-bottom: 0; }
+.m-btn.cur .m-lbl::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 10px; vertical-align: middle; border-radius: 50%; background: currentColor; }
+.m-note { margin: 14px 0 0; font: 500 13px/1.35 var(--text); opacity: .7; }
+.toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); max-width: min(92vw, 520px); padding: 10px 16px; border-radius: 2px; background: rgba(23,33,27,.88); color: var(--papier); font: 500 14px/1.35 var(--text); pointer-events: none; opacity: 0; transition: opacity .3s; z-index: 30; }
+.toast.on { opacity: 1; }
 .m-pause { min-width: min(360px, 100vw); }
 
 /* Titel: Schablonenschrift wie gesprühte Trailmarkierung, Farnlicht als Strich darunter */

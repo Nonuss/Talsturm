@@ -11,16 +11,22 @@ import { buildSkyDeck } from './skydeck.js';
 import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
 import { rockForms } from './rockforms.js';
+import { almForms } from './almforms.js';
 import { scatter } from '../terrain/scatter.js';
 import { makeWaterMaterial, waterRibbon } from './water.js';
 import { Mist } from './mist.js';
+import { Meadow } from './meadow.js';
 
 export { SUN_DIR };
 
-const BACK = 150, AHEAD = 700;
+const BACK = 150;
+const GRASS0 = [0.36, 0.45, 0.3];   // Gras im Sommerwald (biome.js), Bezug für die Tönung der Halme
 const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 const PAPIER = '#eee9dd', SIGN_FONT = '800 82px "Big Shoulders Stencil Display", Impact, sans-serif';
+
+/** Was der Netzbau im Hintergrund von der Grafikstufe braucht (Q selbst lässt sich nicht verschicken). */
+const meshQ = () => ({ land: Q.land, strip: Q.strip });
 
 function geo({ positions, colors, normals, index, mix }) {
   const g = new THREE.BufferGeometry();
@@ -37,13 +43,13 @@ export class GreyWorld {
   constructor(scene, line, terrain) {
     this.scene = scene; this.line = line; this.terrain = terrain;
     this.chunks = new Map();   // k -> Gruppe mit den fertigen Teilen
-    this.queue = new ChunkQueue({ chunk: CHUNK, back: BACK, ahead: AHEAD });
+    this.queue = new ChunkQueue({ chunk: CHUNK, back: BACK, ahead: Q.ahead });
     // Trail-Streifen und Gelände entstehen im Hintergrund-Thread; beim Fahrer (Start, Neustart) direkt
     this.worker = null;
     if (typeof Worker !== 'undefined') {
       try {
         this.worker = new Worker(new URL('./meshworker.js', import.meta.url), { type: 'module' });
-        this.worker.postMessage({ line: line.desc });
+        this.worker.postMessage({ line: line.desc, q: meshQ() });
         this.worker.onmessage = ({ data }) => this._arrived(data);
         this.worker.onerror = (e) => { console.warn('Netzbau im Hintergrund aus:', e.message); this.worker = null; this.queue.wait.clear(); };
       } catch (e) { this.worker = null; }
@@ -54,9 +60,10 @@ export class GreyWorld {
     // Himmel, Sonne, Dunst und Fernberge
     this.skyBox = new Sky(scene, Q, line.worldSeed || 0);
     this.mist = new Mist(scene, Q, SUN_DIR);
+    this.meadow = new Meadow(scene, terrain, Q, SUN_DIR);   // Halme und Blumen um den Fahrer
     this.sun = this.skyBox.sun;
     // Talflanken links und rechts, bis 2.000 m voraus
-    this.flanks = new Flanks(scene, line, Q, AHEAD);
+    this.flanks = new Flanks(scene, line, Q, Q.ahead);
 
     // gemeinsame Materialien und Formen
     this.mStrip = makeGroundMaterial({}, Q, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -69,7 +76,7 @@ export class GreyWorld {
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
   }
 
-  update(camPos, d, riderPos = camPos) {
+  update(camPos, d, riderPos = camPos, camera = null) {
     const { drop, build } = this.queue.plan(d), kR = Math.floor(Math.max(0, d) / CHUNK);
     for (const k of drop) { const c = this.chunks.get(k); if (c) { this._drop(c); this.chunks.delete(k); } }
     for (const { k, part } of build) {
@@ -84,6 +91,7 @@ export class GreyWorld {
     if (this.mWater) this.mWater.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
     this.mist.update(d, this.line, this.terrain, (s) => paletteAt(this.line, s).mist, this.scene.fog.color, performance.now() / 1000);
+    if (camera) { const P = paletteAt(this.line, Math.max(0, d)), G0 = GRASS0; this.meadow.update(camPos, camera, performance.now() / 1000, P.grass.map((v, i) => (v / G0[i]) ** 2.2)); }
   }
 
   /** Ergebnis aus dem Hintergrund: nur einsetzen, wenn noch erwartet (Stück nicht verworfen, nicht schon direkt gebaut). */
@@ -107,7 +115,7 @@ export class GreyWorld {
 
   /** Ein Teil eines Stücks direkt bauen: Trail-Streifen, Gelände oder Wald mit Schildern und Stegen. */
   _part(k, part) {
-    if (part !== 'forest') { this._mesh(k, part, buildPartArrays(this.terrain, this.line, k, part)); return; }
+    if (part !== 'forest') { this._mesh(k, part, buildPartArrays(this.terrain, this.line, k, part, Q)); return; }
     const s0 = k * CHUNK, s1 = s0 + CHUNK, g = this._group(k);
     this.line.ensure(s1 + 20);
     const fg = new THREE.Group();
@@ -118,11 +126,18 @@ export class GreyWorld {
     this._decks(fg, s0, s1);
   }
 
+  /** Grafikstufe wurde zur Fahrt gesenkt (graphics.js): neue Stücke bauen mit dem neuen Gitter, Sicht voraus kürzer. */
+  qualityChanged() {
+    this.queue.ahead = Q.ahead;
+    this.worker?.postMessage({ q: meshQ() });
+  }
+
   /** Modelle sind geladen: Wald, Steine, Pflanzen (und mit ihnen Schilder und Stege) neu bauen. */
   /** Bodentexturen nachreichen (aus loadGroundTextures). */
   setGroundTextures(t) {
     if (!t) return;
     for (const m of [this.mStrip, this.mLand]) if (m.userData.ground) m.userData.ground.setTextures(t);
+    if (t) { this.flanks.setRock(t.fels); this.skyBox.setRock(t.fels.col, this.flanks.rockMean()); }
     const old = this.mPlank;
     this.mPlank = makePlankMaterial(t);
     this.root.traverse((o) => { if (o.material === old) o.material = this.mPlank; });
@@ -130,7 +145,7 @@ export class GreyWorld {
   }
 
   setModels(models) {
-    this.forest.models = models && { ...models, ...(this.forms || (this.forms = rockForms())) };   // Rotfels-Formen aus Code
+    this.forest.models = models && { ...models, ...(this.forms || (this.forms = { ...rockForms(), ...almForms() })) };   // Rotfels-Formen aus Code
     for (const [k, g] of this.chunks) {
       const fg = g.children.find((o) => o.userData.part === 'forest');
       if (fg) { g.remove(fg); this._dispose(fg); }
@@ -299,6 +314,7 @@ export class GreyWorld {
     for (const x of [this.mStrip, this.mLand, this.mPost, this.mPlank, ...Object.values(this.mSign), this.gBox]) x.dispose();
     if (this.mWater) this.mWater.dispose();
     this.mist.dispose();
+    this.meadow.dispose();
     this.forest.dispose();
   }
 }

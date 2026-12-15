@@ -8,7 +8,9 @@ import '@fontsource/jetbrains-mono/latin-500';
 import '@fontsource/jetbrains-mono/latin-700';
 import './ui/ui.css';
 import * as THREE from 'three';
-import { Q, setTier } from './quality.js';
+import { Q, setTier, NAMES } from './quality.js';
+import { initialTier, saveChoice, AutoTuner } from './graphics.js';
+import { Post } from './render/post.js';
 import { TrailLine } from './trail/line.js';
 import { makeTerrain } from './terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from './bike/physics.js';
@@ -36,7 +38,21 @@ import { beep, countdownTone, unlockAudio } from './game/beep.js';
 import { BikeSound } from './game/sound.js';
 
 const qs = new URLSearchParams(location.search);
-setTier(qs.get('q') || 'high');
+/** Grafikkarte, Kerne und Speicher für die Schätzung bei Auto (kurzer Blick über eine Wegwerf-Fläche). */
+function hardware() {
+  const hw = { cores: navigator.hardwareConcurrency || 8, mem: navigator.deviceMemory || 8, touch: matchMedia('(pointer: coarse)').matches };
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    hw.gpu = gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch (e) { hw.gpu = ''; }
+  return hw;
+}
+const store = (() => { try { return localStorage; } catch (e) { return null; } })();
+const G = initialTier(store, qs.get('q'), hardware());
+setTier(G.tier);
+const tuner = new AutoTuner({ choice: G.fromUrl ? G.tier : G.choice, tier: G.tier, store });
 const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
 const MODE = qs.get('mode');   // 'rennen' | 'endlos' | null (Titelmenü)
 const RACE = MODE === 'endlos' ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
@@ -64,11 +80,13 @@ Promise.all([
 ]).then(() => { modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const post = new Post(renderer, scene, camera);
+post.setMode(Q.post, Q.msaa);
 const dbg = new BikeHud();
 dbg.setVisible(false);
 const hud = new Hud();
 const dust = new Dust(scene, Q);
-const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3();
+const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3(), riderP = new THREE.Vector3();
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
@@ -129,6 +147,19 @@ menu.onNeustart = () => {
   if (race) startRace(); else { loop.place(5); tricks.reset(); }
 };
 menu.onMenu = toMenu;
+menu.grafik = { choice: G.fromUrl ? G.tier : G.choice, tier: Q.tier };
+/** Grafik gewählt: speichern; ändert sich die Stufe, lädt das Spiel neu (die Welt wird mit der Stufe gebaut). */
+menu.onGrafik = (choice) => {
+  saveChoice(store, choice);
+  const next = initialTier(store, null, hardware());
+  const u = new URL(location.href);
+  u.searchParams.delete('q');
+  if (next.tier !== Q.tier || G.fromUrl) { location.href = u; return; }
+  menu.grafik = { choice, tier: Q.tier };
+  tuner.choice = choice; tuner.scale = Q.pr;
+  resize();
+  menu.back();
+};
 addEventListener('keydown', unlockAudio, { once: true });
 addEventListener('pointerdown', unlockAudio, { once: true });
 
@@ -167,8 +198,10 @@ function input(dt = 1 / 120) {
 }
 
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+  const pr = Math.min(devicePixelRatio, tuner.auto ? tuner.scale : Q.pr);   // nur Auto regelt die Auflösung
+  renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
+  post.setSize(innerWidth, innerHeight, pr);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -181,7 +214,7 @@ function view(dt) {
   bike.update(phys, dt, lastInp, sp);
   const ego = cam.mode === 'fahrer' && phys.crashed <= 0 && specials.camW < 0.05;
   cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, cam.mode === 'fahrer' || bike.headHidden ? bike.eye(eyeP, ego) : null);
-  world.update(camera.position, loop.s, phys.pos);
+  world.update(camera.position, loop.s, phys.pos, camera);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
@@ -201,8 +234,34 @@ function view(dt) {
   if (race) { rhud.update(dt); rhud.time(race.t); }
 }
 
+/** Auto zur Laufzeit: Auflösung, oder eine Stufe tiefer (Schatten, Nachbearbeitung, Pflanzen, neue Stücke gröber). */
+function tune(dtReal) {
+  const r = tuner.frame(dtReal, !document.hidden && !paused);
+  if (!r) return;
+  if (r.hint) hud.toast(r.hint, 7);
+  if (r.tier) {
+    setTier(r.tier);
+    world.sun.castShadow = world.sun.castShadow && Q.shadow > 0 && !Q.lowq;
+    post.setMode(Q.post, Q.msaa);
+    world.qualityChanged();
+    menu.grafik = { ...menu.grafik, tier: Q.tier };
+    hud.toast(`Grafik automatisch auf ${NAMES[Q.tier]} gesenkt, damit es flüssig läuft.`);
+  }
+  resize();
+}
+
+/** Ein Bild zeichnen, auf Ultra mit Sonne, Fahrer und Tempo für die Nachbearbeitung. */
+function draw() {
+  if (post.mode === 'voll') {
+    riderP.set(phys.pos.x, phys.pos.y + 0.5, phys.pos.z);
+    post.frame({ rider: riderP, speed: phys.speed, dof: specials.camW, focus: camera.position.distanceTo(riderP) });
+  }
+  post.render();
+}
+
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
+  tune(dtReal);
   // Countdown hält die Schleife an, läuft in echter Zeit
   if (race && race.state === 'countdown' && !paused) {
     race.tick(Math.min(dtReal, 0.25), loop.s);
@@ -218,7 +277,7 @@ function frame(dtReal) {
   if (!paused) specials.frame(dtReal);
   const dts = dtReal * specials.scale;
   const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dts, input(dts));
-  loop.lerpView(() => { view(Math.min(dts, 0.25)); renderer.render(scene, camera); });
+  loop.lerpView(() => { view(Math.min(dts, 0.25)); draw(); });
   return n;
 }
 
@@ -241,11 +300,11 @@ window.__game = {
       if (i % 30 === 29) { cam.update(STEP * 30, phys, loop.path); world.update(camera.position, loop.s, phys.pos); }
     }
     view(STEP);
-    if (!noRender) renderer.render(scene, camera);
+    if (!noRender) draw();
   },
   frame,
   /** Standbild als Daten-URL (Canvas-Export direkt nach dem Zeichnen) */
-  shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s, phys.pos); renderer.render(scene, camera); return canvas.toDataURL(type, q); },
+  shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s, phys.pos); draw(); return canvas.toDataURL(type, q); },
   /** Wartet, bis alle Stücke in Sichtweite fertig sind (Hintergrund-Bau), für Standbilder. */
   async ready(maxMs = 8000) {
     const t0 = performance.now();
@@ -261,5 +320,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, tricks, specials, SPECIAL_KEYS, race, startRace, menu,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, startRace, menu,
 };

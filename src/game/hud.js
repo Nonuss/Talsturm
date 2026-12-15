@@ -27,6 +27,14 @@ export class Hud {
     this.tFlash.classList.toggle('lost', f.startsWith('Sturz'));
     this.set(this.score, 'score', T.total.toLocaleString('de-AT'));
   }
+  /** Kurze Meldung unten (Grafik automatisch gesenkt, Hinweis zu Ultra). */
+  toast(text, sec = 5) {
+    if (!this.toastEl) { this.toastEl = document.createElement('div'); this.toastEl.className = 'toast'; this.toastEl.setAttribute('role', 'status'); document.body.append(this.toastEl); }
+    this.toastEl.textContent = text;
+    this.toastEl.classList.add('on');
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => this.toastEl.classList.remove('on'), sec * 1000);
+  }
   zone(z) {
     const [col, word] = DIFF[z.diff] || DIFF.blau;
     this.sign.innerHTML = '';

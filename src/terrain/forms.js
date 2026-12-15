@@ -7,3 +7,12 @@ export const FORMS = {
   SpireD: { R: 2.4, H: 5 },     // gestapelte Blöcke
 };
 export const FORM_NAMES = Object.keys(FORMS);
+
+// Almen (15.12.): Heustadel, Almhütte, Heumandl (render/almforms.js); R = Platzbedarf, cr = Kollision, H = Höhe
+export const ALM = {
+  AlmStadel: { R: 3.4, cr: 3.0, H: 5 },
+  AlmHuette: { R: 4.6, cr: 4.2, H: 5.8 },
+  AlmHeu: { R: 0.8, cr: 0.7, H: 1.9 },
+};
+// Wie oft je Abschnittsart (alm voll, sonst seltener); Rennstrecke ohne
+export const ALM_K = { alm: 1, flow: 0.35, sprung: 0.3, forstweg: 0.4, mega: 0.15, drop: 0.2, platten: 0.15 };

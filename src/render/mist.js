@@ -44,7 +44,8 @@ void main() {
 export class Mist {
   /** n: Zahl der Schwaden (nach Grafikstufe), Abstand je Schwade entlang der Strecke daraus. */
   constructor(scene, q, sunDir) {
-    this.n = q.lowq ? (q.plants ? 70 : 40) : q.ultra ? 260 : 190;
+    this.off = q.mist === false;   // Sparsam: keine Schwaden
+    this.n = this.off ? 1 : q.lowq ? (q.plants ? 70 : 40) : q.ultra ? 260 : 190;
     this.ahead = 170; this.back = 40;
     this.step = (this.ahead + this.back) / this.n;
     const base = new THREE.PlaneGeometry(2, 2, 1, 1);
@@ -71,6 +72,7 @@ export class Mist {
 
   /** d: Strecke des Fahrers; place(s): { x, z, heading, y }; ground(x, z); mistAt(s): 0 bis 1; fogCol: Farbe des Dunsts. */
   update(d, line, terrain, mistAt, fogCol, time) {
+    if (this.off) return;
     this.mat.uniforms.uTime.value = time % 1000;
     const slot0 = Math.floor((d - this.back) / this.step);
     if (slot0 !== this.slot0) {

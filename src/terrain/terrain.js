@@ -10,7 +10,7 @@ import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 import { branchesAt } from '../trail/branch.js';
 import { paletteAt } from '../trail/biome.js';
-import { FORMS, FORM_NAMES } from './forms.js';
+import { FORMS, FORM_NAMES, ALM, ALM_K } from './forms.js';
 import { canyonRise } from './canyon.js';
 import { makeRivers } from './river.js';
 
@@ -133,6 +133,7 @@ export function makeTerrain(line) {
       // Abstand zum ganzen Fahrbereich (auch zu anderen Kehrenschenkeln und Umfahrungen), Waldrand licht
       const out = where(x, z).out;
       if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out) || onWall(x, z, out)) continue;
+      if (inBuilding(x, z)) continue;
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: (14 + rnd() * 16) * pal.treeH };
       const sk = skyAt(s);
       if (sk) {   // Hochpfad: daneben junge Bäume, deren Kronen unter dem Steg bleiben, weiter weg wieder höhere
@@ -193,6 +194,78 @@ export function makeTerrain(line) {
         rBuckets.get(key).push(r);
       }
     }
+    // Almen (15.12.): Heustadel, Hütten, Heumandl und Schrägzäune auf Wiesen, nicht in Rotfels; Hindernis wie Fels
+    const ak = ALM_K[kind] || 0;
+    if (ak > 0 && pal.sand < 0.3 && pal.meadow > 0.4) almCell(c, s0, ak);
+  }
+  const addRock = (r) => {
+    rocks.push(r);
+    const key = Math.floor(r.z / BUCKET);
+    if (!rBuckets.has(key)) rBuckets.set(key, []);
+    rBuckets.get(key).push(r);
+  };
+  const inBuilding = (x, z) => {
+    const k = Math.floor(z / BUCKET);
+    for (let j = k - 1; j <= k + 1; j++) for (const r of rBuckets.get(j) || []) if (r.bld && Math.hypot(r.x - x, r.z - z) < r.R + 1.2) return true;
+    return false;
+  };
+  const clearTrees = (x, z, R) => {
+    const k = Math.floor(z / BUCKET);
+    for (let j = k - 1; j <= k + 1; j++) {
+      const list = buckets.get(j);
+      if (!list) continue;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const t = list[i];
+        if (Math.hypot(t.x - x, t.z - z) < R + 1.2) { list.splice(i, 1); const a = trees.indexOf(t); if (a >= 0) trees.splice(a, 1); }
+      }
+    }
+  };
+  function almCell(c, s0, ak) {
+    const ra = mulberry32(line.seed * 2753 + c * 15485863 + 3);
+    const spot = (R, u0, spread) => {
+      const s = s0 + ra() * CELL, p = line.at(s), side = ra() < 0.5 ? -1 : 1;
+      const u = side * (p.width / 2 + R + u0 + Math.pow(ra(), 1.3) * spread);
+      return { s, p, side, u, x: p.x + Math.cos(p.heading) * u, z: p.z + Math.sin(p.heading) * u };
+    };
+    const free = (x, z, R, min) => {
+      const W = where(x, z);
+      if (W.out < R + min || onWall(x, z, W.out) || inBuilding(x, z)) return false;
+      for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; if (where(x + Math.cos(a) * R, z + Math.sin(a) * R).out < min) return false; }
+      return true;
+    };
+    const ground0 = (x, z, R) => {
+      let y = height(x, z), m = y;
+      for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + 0.6; m = Math.min(m, height(x + Math.cos(a) * R * 0.7, z + Math.sin(a) * R * 0.7)); }
+      return (y + m) / 2 - 0.1;
+    };
+    if (ra() < 0.2 * ak) {   // Heustadel oder (seltener) Almhütte
+      const m = ra() < 0.3 ? 'AlmHuette' : 'AlmStadel', A = ALM[m], P = spot(A.R, 6, 30);
+      if (free(P.x, P.z, A.R, 4)) {
+        const y = ground0(P.x, P.z, A.R);
+        clearTrees(P.x, P.z, A.R);
+        addRock({ m, v: 0, x: P.x, z: P.z, y, rot: Math.PI / 2 - P.p.heading + (ra() - 0.5) * 0.5 + (P.side < 0 ? Math.PI : 0), scale: 1, R: A.R, cr: A.cr, top: y + A.H, bld: true, type: 'huette' });
+      }
+    }
+    if (ra() < 0.22 * ak) {   // zwei bis vier Heumandl beieinander
+      const A = ALM.AlmHeu, P = spot(1, 4, 22), n = 2 + Math.floor(ra() * 3);
+      for (let k = 0; k < n; k++) {
+        const x = P.x + (ra() - 0.5) * 6, z = P.z + (ra() - 0.5) * 6;
+        if (!free(x, z, A.R, 3)) continue;
+        const y = height(x, z) - 0.05;
+        clearTrees(x, z, A.R);
+        addRock({ m: 'AlmHeu', v: 0, x, z, y, rot: ra() * 6.28, scale: 0.85 + ra() * 0.3, R: A.R, cr: A.cr, top: y + A.H, bld: true, type: 'huette' });
+      }
+    }
+    if (ra() < 0.16 * ak) {   // Schrägzaun entlang des Trails, Stück für Stück zu 3 m
+      const side = ra() < 0.5 ? -1 : 1, off = 3.5 + ra() * 2, n = 3 + Math.floor(ra() * 5);
+      let s = s0 + ra() * CELL;
+      for (let k = 0; k < n; k++, s += 3) {
+        const p = line.at(s), u = side * (p.width / 2 + off), x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
+        if (!free(x, z, 1.5, 2.5)) continue;
+        const y = height(x, z) - 0.05;
+        addRock({ m: 'AlmZaun', v: 0, x, z, y, rot: Math.PI / 2 - p.heading, scale: 1, R: 1.5, cr: 1.5, top: y + 1.2, type: 'zaun' });
+      }
+    }
   }
   const treesNear = (z) => {
     const sA = Math.max(0, Math.floor(line.sAtZ(z + 45) / CELL)), sB = Math.ceil(line.sAtZ(z - 45) / CELL);
@@ -230,7 +303,7 @@ export function makeTerrain(line) {
         const list = buckets.get(j);
         if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
         const rl = rBuckets.get(j);
-        if (rl) for (const r of rl) if (Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: 'fels', top: r.top });
+        if (rl) for (const r of rl) if (Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
       }
     },
     bounds: (d) => ({ c: line.at(line.sAtZ(-d)).x, u: 120 }),

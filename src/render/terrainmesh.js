@@ -99,21 +99,35 @@ export function branchSpan(b, s0, s1) {
 }
 
 /** Trail-Streifen der Hauptlinie von s0 bis s1 samt den Zweigen auf dieser Höhe. */
-export function buildStripWithBranches(terrain, line, s0, s1) {
-  let m = buildTrailStrip(terrain, line, s0, s1);
+export function buildStripWithBranches(terrain, line, s0, s1, step = 0.25) {
+  let m = buildTrailStrip(terrain, line, s0, s1, step);
   for (const b of line.branches || []) {
     if (b.SM[b.end] < s0 || b.SM[0] >= s1) continue;
     const [t0, t1] = branchSpan(b, s0, s1);
     if (t1 - t0 < 0.5) continue;
     const under = (x, z) => { const n = line.nearest(x, z); return Math.abs(n.u) < line.widthAt(n.s) / 2 + SIDE + 0.3; };
-    m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, 0.25, under));
+    m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, step, under));
   }
   return m;
 }
 
-/** Grobes Gelände-Stück zwischen z0 und z1, quer von xC - halfW bis xC + halfW. */
-export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
-  const nz = Math.max(2, Math.ceil(Math.abs(z1 - z0) / step) + 1), nx = Math.max(2, Math.ceil((2 * halfW) / step) + 1);
+/** Spalten quer: im Band [a, b] (rund um den Trail) mit step, außerhalb mit outer, Ränder genau bei xC ± halfW. */
+export function columns(xC, halfW, step = 1, outer = step, band = null) {
+  const L = xC - halfW, R = xC + halfW;
+  if (!band || outer <= step) { const n = Math.max(2, Math.ceil((2 * halfW) / step) + 1); return Array.from({ length: n }, (_, c) => L + (2 * halfW * c) / (n - 1)); }
+  const a = clamp(band[0], L, R), b = clamp(band[1], a, R), xs = [];
+  const seg = (x0, x1, st) => { const n = Math.max(1, Math.ceil((x1 - x0) / st - 1e-9)); for (let i = 0; i < n; i++) xs.push(x0 + ((x1 - x0) * i) / n); };
+  if (a > L) seg(L, a, outer);
+  if (b > a) seg(a, b, step);
+  if (R > b) seg(b, R, outer);
+  xs.push(R);
+  return xs;
+}
+
+/** Grobes Gelände-Stück zwischen z0 und z1, quer von xC - halfW bis xC + halfW; opts.outer und opts.band siehe columns. */
+export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1, opts = {}) {
+  const xs = columns(xC, halfW, step, opts.outer, opts.band);
+  const nz = Math.max(2, Math.ceil(Math.abs(z1 - z0) / step) + 1), nx = xs.length;
   const positions = new Float32Array(nz * nx * 3), colors = new Float32Array(nz * nx * 3), mix = new Float32Array(nz * nx * 4);
   const dist = new Float32Array(nz * nx), wet = new Uint8Array(nz * nx), forest = new Float32Array(nz), pals = [];
   let k = 0;
@@ -122,7 +136,7 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1) {
     forest[r] = FOREST.has(terrain.zoneKindAt ? terrain.zoneKindAt(z) : '') ? 1 : 0;
     pals[r] = terrain.palAt ? terrain.palAt(z) : PAL0;
     for (let c = 0; c < nx; c++) {
-      const x = xC - halfW + (2 * halfW * c) / (nx - 1);
+      const x = xs[c];
       const S = terrain.sample(x, z), h = S.h, d = S.d;
       const y = d < SIDE ? h - 0.3 * (1 - d / SIDE) : h;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;

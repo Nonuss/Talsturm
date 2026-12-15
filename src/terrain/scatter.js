@@ -43,7 +43,7 @@ export function scatter(terrain, line, s0, s1, q) {
 
   // Steine aus dem Gelände (sind Hindernisse), alle sichtbar; Pflanzen am Rand des Fahrbereichs, je Abschnittsart
   const rocks = [], plants = [];
-  for (const r of terrain.rocks) if (r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R, tint: terrain.palAt && !r.m.startsWith('Spire') ? terrain.palAt(r.z).rock : null });
+  for (const r of terrain.rocks) if (r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R, tint: terrain.palAt && !/^(Spire|Alm)/.test(r.m) ? terrain.palAt(r.z).rock : null });
   rocks.sort((a, b) => b.z - a.z || a.x - b.x);
   const rnd = mulberry32(line.seed * 7919 + Math.round(s0) * 31 + 5);
   const put = (list, m, v, u0, spread, min, sc) => {

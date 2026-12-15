@@ -21,16 +21,19 @@ export function computeNormals(P, index) {
   return N;
 }
 
-/** Trail-Streifen ('strip') oder Gelände ('land') des Stücks k. */
-export function buildPartArrays(terrain, line, k, part) {
+export const BAND = 36;   // so weit neben dem Trail (und seinen Zweigen) bleibt das Gelände fein
+
+/** Trail-Streifen ('strip') oder Gelände ('land') des Stücks k. q: Grafikstufe mit land [nah, draußen] und strip. */
+export function buildPartArrays(terrain, line, k, part, q = null) {
   const s0 = k * CHUNK, s1 = s0 + CHUNK;
   line.ensure(s1 + 20);
   let m;
-  if (part === 'strip') m = buildStripWithBranches(terrain, line, s0, s1);
+  if (part === 'strip') m = buildStripWithBranches(terrain, line, s0, s1, q?.strip || 0.25);
   else {
     let xMin = Infinity, xMax = -Infinity;
     for (let s = s0; s <= s1; s += 4) { const x = line.at(s).x; xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); }
-    m = buildTerrainChunk(terrain, line.at(s0).z, line.at(s1).z, (xMin + xMax) / 2, HALF_W + (xMax - xMin) / 2);
+    const [near, far] = q?.land || [1, 1];
+    m = buildTerrainChunk(terrain, line.at(s0).z, line.at(s1).z, (xMin + xMax) / 2, HALF_W + (xMax - xMin) / 2, near, { outer: far, band: [xMin - BAND, xMax + BAND] });
   }
   for (let i = 0; i < m.colors.length; i++) m.colors[i] = m.colors[i] ** 2.2;
   m.normals = computeNormals(m.positions, m.index);

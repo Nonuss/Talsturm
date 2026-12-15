@@ -37,7 +37,7 @@ export class Dust {
           vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
           vGlow = pow(max(dot(normalize(wp - cameraPosition), uSun), 0.0), 4.0);
           float dist = -mv.z;
-          vA = aData.y * mix(0.35, 1.0, smoothstep(1.5, 6.0, dist));   // nah an der Kamera durchsichtig
+          vA = aData.y * smoothstep(2.0, 8.0, dist);   // nah an der Kamera durchsichtig (sonst helle Scheiben)
           vClod = aData.z;
           gl_PointSize = aData.x * uScale / max(0.1, dist); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying float vA; varying float vGlow; varying float vClod; uniform vec3 uSunCol;
@@ -46,7 +46,8 @@ export class Dust {
           // trockene Erde: oben sonnig warm, unten im Eigenschatten; im Gegenlicht hell durchleuchtet
           vec3 col = mix(vec3(0.34, 0.27, 0.2), vec3(0.7, 0.58, 0.43), smoothstep(0.25, -0.35, q.y) * 0.7 + 0.3);
           if (vClod > 0.5) col *= 0.45;
-          else col += uSunCol * vGlow * 1.8;
+          else col += uSunCol * vGlow * 1.3;
+          col = min(col, vec3(1.05));   // kein Bloom-Fleck auf Ultra
           gl_FragColor = vec4(col, a * (1.0 + vGlow * 0.7 * (1.0 - vClod))); }`,
       transparent: true, depthWrite: false,
     });

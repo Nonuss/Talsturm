@@ -95,11 +95,49 @@ export function buildFlankStrip(line, z0, z1, side, q, far = false) {
   return { positions: P, colors, normals: N, index };
 }
 
+// Fels-Detail (15.12.): Felstextur dreiseitig nach Welt-Lage auf steilen Flächen, auf Hoch und Ultra auch als Relief.
+// Bis die Bilder da sind, bleibt alles neutral (Mittelwert 1, keine Normale).
+const ROCK_FRAG = () => /* glsl */ `
+uniform sampler2D uRock; uniform sampler2D uRockN; uniform float uRockOn; uniform float uRockMean;
+varying vec3 vFW; varying vec3 vFN;
+vec3 triW(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
+float rockL(vec3 p, vec3 w, float s) {
+  vec3 k = vec3(0.3, 0.55, 0.15);
+  return dot(texture2D(uRock, p.zy * s).rgb, k) * w.x + dot(texture2D(uRock, p.xz * s).rgb, k) * w.y + dot(texture2D(uRock, p.xy * s).rgb, k) * w.z;
+}
+vec3 rockN(vec3 p, vec3 w, float s) {
+  vec3 a = texture2D(uRockN, p.zy * s).xyz * 2.0 - 1.0, b = texture2D(uRockN, p.xz * s).xyz * 2.0 - 1.0, c = texture2D(uRockN, p.xy * s).xyz * 2.0 - 1.0;
+  return vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z;
+}
+`;
+function rockDetail(mat, relief) {
+  const u = mat.userData.rock = { uRock: { value: null }, uRockN: { value: null }, uRockOn: { value: 0 }, uRockMean: { value: 1 } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'varying vec3 vFW; varying vec3 vFN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvFW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = ROCK_FRAG() + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 rN = normalize(vFN), rW = triW(rN);
+        float rD = length(vFW - cameraPosition);
+        float rK = uRockOn * (1.0 - smoothstep(0.62, 0.86, rN.y)) * (1.0 - smoothstep(250.0, 1600.0, rD));
+        float rA = rockL(vFW, rW, 1.0 / 13.0) / uRockMean, rB = rockL(vFW, rW, 1.0 / 61.0) / uRockMean;
+        diffuseColor.rgb *= mix(1.0, clamp(rA * 0.55 + rB * 0.45, 0.35, 1.6), rK);`)
+      .replace('#include <normal_fragment_maps>', relief ? `#include <normal_fragment_maps>
+        if (rK > 0.01) {
+          vec3 rP = rockN(vFW, rW, 1.0 / 13.0) * 0.7 + rockN(vFW, rW, 1.0 / 61.0) * 0.9;
+          normal = normalize(mix(normal, normalize((viewMatrix * vec4(normalize(rN + rP * 1.1), 0.0)).xyz), rK));
+        }` : '#include <normal_fragment_maps>');
+  };
+  mat.customProgramCacheKey = () => 'flankrock' + (relief ? 1 : 0);
+}
+
 /** Hält die Flanken von 300 m hinter bis 2.000 m vor dem Fahrer, baut höchstens einen Streifen je Bild. */
 export class Flanks {
   constructor(scene, line, q, landAhead = 700) {
     this.line = line; this.q = q; this.landAhead = landAhead;
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    if (!q.lowq) rockDetail(this.mat, q.ultra || q.post);
     this.root = new THREE.Group();
     scene.add(this.root);
     this.strips = new Map();   // j -> { far, meshes }
@@ -141,6 +179,21 @@ export class Flanks {
     }
     return null;
   }
+
+  /** Felstextur nachreichen (aus loadGroundTextures: { col, nrm } von fels). */
+  setRock(t) {
+    const u = this.mat.userData.rock;
+    if (!u || !t) return;
+    u.uRock.value = t.col; u.uRockN.value = t.nrm; u.uRockOn.value = 1;
+    try {   // Mittelwert der Helligkeit, damit die Textur nur Detail gibt und nicht abdunkelt
+      const c = document.createElement('canvas'); c.width = c.height = 1;
+      const x = c.getContext('2d'); x.drawImage(t.col.image, 0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data, L = (v) => (v / 255) ** 2.2;
+      u.uRockMean.value = Math.max(0.05, 0.3 * L(d[0]) + 0.55 * L(d[1]) + 0.15 * L(d[2]));
+    } catch { u.uRockMean.value = 0.25; }
+  }
+
+  rockMean() { return this.mat.userData.rock ? this.mat.userData.rock.uRockMean.value : 0.25; }
 
   pending(riderZ, riderS) { return !!this._next(riderZ, riderS); }
 
