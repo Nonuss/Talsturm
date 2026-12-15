@@ -67,7 +67,7 @@ test('Umfahrung bleibt eben', () => {
 test('Oberfläche nach Hindernis', () => {
   for (const L of lines) for (const f of L.features) {
     const r = featureDy(L, (f.s0 + f.s1) / 2, 0);
-    const want = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[f.type] || 'erde';
+    const want = { roots: 'wurzel', slab: 'fels', deck: 'holz', sky: 'holz' }[f.type] || 'erde';   // Hochpfad: Mitte auf dem Steg
     assert.equal(r.surface, want, f.type);
   }
   assert.equal(featureDy(lines[0], lines[0].features[0].s0 - 5, 0).surface, 'erde');

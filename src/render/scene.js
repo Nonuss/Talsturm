@@ -7,6 +7,7 @@ import { ChunkQueue } from './chunkqueue.js';
 import { Sky, SUN_DIR } from './sky.js';
 import { paletteAt } from '../trail/biome.js';
 import { makeGroundMaterial, makePlankMaterial } from './groundmat.js';
+import { buildSkyDeck } from './skydeck.js';
 import { Flanks } from './flanks.js';
 import { Forest } from './forest.js';
 import { rockForms } from './rockforms.js';
@@ -221,6 +222,7 @@ export class GreyWorld {
 
   _decks(g, s0, s1) {
     const { line } = this, planks = [];
+    for (const f of line.features) if (f.type === 'sky' && f.s1 >= s0 && f.s0 < s1) buildSkyDeck(g, line, this.terrain, f, s0, s1, this.gBox, this.mPlank, this.mPost);
     for (const f of line.features) {
       if (f.type !== 'deck' || f.s1 < s0 || f.s0 >= s1) continue;
       const L0 = f.sLip ?? f.s0;

@@ -13,7 +13,7 @@ import { steerPath } from '../src/trail/branch.js';
 
 const TRACE = process.env.TRACE ? process.env.TRACE.split(',').map((x, i) => (i < 2 ? Number(x) : x)) : null;
 const SEEDS = Number(process.argv[2]) || 20, KM = Number(process.argv[3]) || 3;
-const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
+const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step', 'sky']);
 const LA0 = Number(process.env.LA0 ?? 2), LA1 = Number(process.env.LA1 ?? 0.4), GAIN = Number(process.env.GAIN ?? 4), DAMP = Number(process.env.DAMP ?? 0.35);
 const AIR_K = Number(process.env.AIR_K ?? 3);   // Gewicht je Radiant Nickfehler in der Luft (harter Stil)
 const CRUISE = { flow: 9, sprung: 10, wald: 4.6, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, mega: 11, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
@@ -79,11 +79,12 @@ function ride(seed, style) {
     // große Tables brauchen wie in echt einen langen Antritt: in der Sprunglinie schon 90 m vorher Schwung holen
     let lip = nextLip(path, s, 40);
     if (!lip && zone.kind === 'sprung') { const far = nextLip(path, s, 90); if (far?.big) lip = far; }
+    if (!lip) { const far = nextLip(path, s, 160); if (far?.type === 'sky' && s >= far.s0 - 5) lip = far; }   // Hochpfad: auf dem ganzen Steg
     let vT = CRUISE[zone.kind], free = false;
     if (style === 'hart' && lip && JUMPS.has(lip.type)) {
       // Anlauftempo: so schnell, dass nach dem Hochrollen der Rampe vDesign an der Kante bleibt (wie designJump rechnet)
       const vApp = lip.vDesign ? approachSpeed(path, lip) : vEq(path.gradeAt(s));
-      if (lip.sLip - s >= (lip.big ? 10 : 25)) vT = vApp;
+      if (lip.sLip - s >= (lip.freeRun ?? (lip.big ? 10 : 25))) vT = vApp;
       else if (fresh.has(lip)) vT = vApp;   // nach Neustart im Fenster: darf antreten
       else free = true;
     } else if (lip && lip.vDesign && !(style === 'vorsichtig' && lip.bypass)) vT = Math.min(vT, lip.vDesign);

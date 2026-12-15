@@ -130,8 +130,8 @@ test('Holzsteg trägt nur von oben', () => {
 
 test('Respawn nie auf einem Hindernis', () => {
   for (const { L, T } of sets) for (let s = 0; s <= 2900; s += 7) {
-    const r = T.respawnAt(s);
-    assert.ok(r.s >= s - 80 && r.s <= s + 40, `s ${r.s} für ${s}`);   // Wellengruppen sind lang
+    const r = T.respawnAt(s), sky = L.features.find((f) => f.type === 'sky' && s >= f.s0 - 4.5 && s <= f.s1 + 4.5);
+    assert.ok(r.s >= (sky ? sky.s0 - 30 : s - 80) && r.s <= s + 40, `s ${r.s} für ${s}`);   // Wellengruppen sind lang, Hochpfad: vor den Steg
     assert.ok(Math.abs(L.nearest(r.x, r.z).u) < 0.3);
     for (let q = r.s - 4; q <= r.s + 4; q += 0.25) for (const u of [-0.5, 0, 0.5]) {
       const f = featureDy(L, q, u);

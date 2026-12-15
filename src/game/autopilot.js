@@ -4,7 +4,7 @@ import { approachSpeed, vEq } from '../trail/features.js';
 import { BRAKE_KEYS } from '../bike/physics.js';
 import { steerPath } from '../trail/branch.js';
 
-const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step']);
+const JUMPS = new Set(['table', 'double', 'stepdown', 'drop', 'step', 'sky']);
 const CRUISE = { flow: 9, sprung: 10, wald: 4.6, drop: 7, holz: 6, kehren: 4.5, platten: 6.5, alm: 10, mega: 11, grat: 9, schneise: 10, forstweg: 9, ziel: 10 };
 const LA0 = 2, LA1 = 0.4, GAIN = 4, DAMP = 0.35, AIR_K = 3;
 
@@ -23,11 +23,12 @@ export function autopilot(inp, P, main, s0, loop) {
   inp.steer = Math.max(-1, Math.min(1, e * GAIN - P.yawRate * DAMP));
   let lip = nextLip(line, s, 40);
   if (!lip && zone.kind === 'sprung') { const far = nextLip(line, s, 90); if (far?.big) lip = far; }
+  if (!lip) { const far = nextLip(line, s, 160); if (far?.type === 'sky' && s >= far.s0 - 5) lip = far; }   // Hochpfad: auf dem ganzen Steg
   let vT = CRUISE[zone.kind] ?? 7, free = false;
   if (lip && JUMPS.has(lip.type)) {
     const vApp = lip.vDesign ? approachSpeed(line, lip) : vEq(line.gradeAt(s));
     // kurz vor der Kante rollen lassen; nach einem Neustart im Stand darf er antreten
-    if (lip.sLip - s >= (lip.big ? 10 : 25) || v < 0.8 * vApp) vT = vApp; else free = true;
+    if (lip.sLip - s >= (lip.freeRun ?? (lip.big ? 10 : 25)) || v < 0.8 * vApp) vT = vApp; else free = true;
   }
   inp.pedal = !free && v < vT - 0.7 ? 1 : 0;
   const br = !free && v > vT + 0.8;

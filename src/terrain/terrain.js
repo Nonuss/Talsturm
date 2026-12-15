@@ -5,6 +5,7 @@
 // Talachse steigen die Flanken an (valley.js).
 import { clamp, smoothstep, fbm, mulberry32 } from '../mathutil.js';
 import { featureDy, bypassAt, nearFeature } from '../trail/features.js';
+import { skyRise } from '../trail/skyway.js';
 import { GROUND } from '../bike/physics.js';
 import { valleyRise } from './valley.js';
 import { branchesAt } from '../trail/branch.js';
@@ -90,7 +91,7 @@ export function makeTerrain(line) {
   };
   const ground = (x, z, y) => {
     const W = where(x, z);
-    // Brücken über Lücken reichen bis 1 m über den Fahrbereich hinaus (nur wo eine Umfahrung liegt)
+    // Brücken über Lücken reichen bis 1 m über den Fahrbereich hinaus (nur wo eine Umfahrung liegt), der Hochpfad 0,7 m
     if (W.out <= 0 || (W.out <= 1 && W.uR - W.uL > W.p.width + 0.01)) {
       const f = featureDy(W.path, W.s, W.u);
       if (f.deck !== null) {
@@ -110,6 +111,15 @@ export function makeTerrain(line) {
     return W.out >= min && (W.out >= 2 || !nearFeature(W.path, W.s, 2)) && !onWall(x, z, W.out);
   };
   let memoZ = NaN, memoX = 0;
+  /** Hochpfad, dessen Steg bei s liegt (Hauptlinie), sonst null. */
+  const skyAt = (s) => {
+    line.ensure(s);
+    const F = line.features;
+    let lo = 0, hi = F.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].s0 <= s) lo = m + 1; else hi = m; }
+    const f = F[lo - 1];
+    return f && f.type === 'sky' && s <= f.sLip + 3 ? f : null;
+  };
   function cell(c) {
     if (cells.has(c)) return;
     cells.add(c);
@@ -124,6 +134,13 @@ export function makeTerrain(line) {
       const out = where(x, z).out;
       if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out) || onWall(x, z, out)) continue;
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: (14 + rnd() * 16) * pal.treeH };
+      const sk = skyAt(s);
+      if (sk) {   // Hochpfad: daneben junge Bäume, deren Kronen unter dem Steg bleiben, weiter weg wieder höhere
+        if (out < 4) continue;
+        const H = skyRise(line, sk, s);
+        t.h = Math.min(t.h, Math.max(3.5 + rnd() * 1.5, H - 0.6 + Math.max(0, out - 6) * 0.9));
+        t.r = Math.min(t.r, 0.06 + t.h * 0.025);
+      }
       trees.push(t);
       const key = Math.floor(z / BUCKET);
       if (!buckets.has(key)) buckets.set(key, []);
@@ -192,6 +209,7 @@ export function makeTerrain(line) {
     },
     surface: (x, z) => {
       const W = where(x, z);
+      if (W.out > 0.3 && W.out <= 1) { const F = featureDy(W.path, W.s, W.u); if (F.deck !== null) return GROUND.holz; }   // breiter Steg
       return W.out > 0.3 ? GROUND.gras : GROUND[featureDy(W.path, W.s, W.u).surface];
     },
     edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
@@ -245,7 +263,8 @@ export function makeTerrain(line) {
       line.ensure((path.mainS ? path.mainS(s) : s) + 60);
       const clear = (q) => !path.features.some((f) => q + 4.5 >= f.s0 && q - 4.5 <= f.s1);
       let back = s;
-      while (!ahead && back > Math.max(0, s - 80) && !clear(back)) back -= 0.5;   // Wellengruppen sind lang
+      const long = path.features.find((f) => f.type === 'sky' && s >= f.s0 - 4.5 && s <= f.s1 + 4.5);   // Hochpfad: vor den Steg
+      while (!ahead && back > Math.max(0, long ? long.s0 - 30 : s - 80) && !clear(back)) back -= 0.5;   // Wellengruppen sind lang
       let r = back;
       if (!clear(back)) { r = s; while (!clear(r)) r += 0.5; }
       const p = path.at(r);

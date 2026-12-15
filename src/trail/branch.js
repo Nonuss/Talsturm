@@ -5,7 +5,7 @@
 // geglättet), deshalb ändert er am Hang nichts. Er hat dieselbe Schnittstelle wie TrailLine (at, nearest, features ...);
 // vor der Gabel und hinter der Zusammenführung setzt er die Hauptlinie fort.
 import { mulberry32, clamp, smoothstep } from '../mathutil.js';
-import { placeFeatures } from './features.js';
+import { placeFeatures, skyFeature } from './features.js';
 
 const DEG = Math.PI / 180;
 const KINDS = new Set(['flow', 'holz', 'alm', 'wald', 'platten', 'drop', 'sprung']);   // nicht in Kehren
@@ -99,7 +99,10 @@ export function planBranch(line, zone) {
   const prev = line.branches[line.branches.length - 1];
   const rnd = mulberry32(line.seed * 2909 + zone.i * 31337 + 17);
   rnd();
-  const next = line.zones[zone.i + 1], L0 = 200 + rnd() * 100, D = 18 + rnd() * 7, w = 2.5 + rnd() * 0.5, side0 = rnd() < 0.5 ? -1 : 1;
+  const next = line.zones[zone.i + 1];
+  // Hochpfade in Holz-Abschnitten gehen vor (Gabel und Zusammenführung nie darauf), im Wald weicht der Hochpfad der Gabel
+  const skies = [zone, next].filter((z) => z?.kind === 'holz').map((z) => skyFeature(line, z)).filter(Boolean);
+  const L0 = 200 + rnd() * 100, D = 18 + rnd() * 7, w = 2.5 + rnd() * 0.5, side0 = rnd() < 0.5 ? -1 : 1;
   // Gabel im Abschnitt, Zusammenführung darf im nächsten liegen; erst die gewürfelte Länge, dann kürzer
   let tries = 0;
   for (const L of L0 > 190 ? [L0, L0 - 40] : [L0]) {
@@ -117,6 +120,7 @@ export function planBranch(line, zone) {
         const len = o.X.length - 1, z0 = { i: zone.i + 10000, s0: 0, s1: len, len, branch: true };
         const br = new Branch(line, { ...o, sFork: a, sMerge: b, side, width: w, D, jumps,
           zone: jumps ? { ...z0, kind: 'sprung', diff: 'rot', name: 'Sprunglinie', vBig: 6.8, gapBig: 45, onlyBig: true, ped: 0.82 } : { ...z0, kind: 'flow', diff: 'blau', name: 'Wellenweg' } });
+        if (skies.length) { const blk = branchFeatures(line, br); if (skies.some((f) => blk.some(([p, q]) => f.s1 + 4 > p && f.s0 - 4 < q))) continue; }
         // nur eine echte Sprunglinie: mindestens zwei große Tables
         br.features = placeFeatures(br, br.zone);
         if (!jumps || br.features.length >= 2) return br;

@@ -4,6 +4,7 @@
 import { mulberry32, clamp, smoothstep } from '../mathutil.js';
 import { faceRel, faceLength } from '../jumps.js';
 import { BIKE } from '../bike/physics.js';
+import { designSky, skyRise } from './skyway.js';
 
 const G = 9.81, DEG = Math.PI / 180;
 // Abgleich mit der Physik (Trail-Bot, Task 9): ein rollendes Rad kommt mit 76 bis 94 Prozent des geschätzten Tempos
@@ -17,6 +18,7 @@ const GAP_PAST = 1.4, HI_FRAC = 0.95;
 
 /** Anlauftempo vor einem Hindernis: Kantentempo plus Verlust beim Hochrollen der Rampe (Schwerkraft allein). */
 export function approachSpeed(line, f) {
+  if (f.type === 'sky') return f.p.vTop;   // Hochpfad: Tempo oben auf dem Steg, den Rest gibt die Abfahrt
   if (!f.vDesign) return vEq(line.gradeAt(f.sLip ?? f.s0));
   const climb = f.p?.Lr ? Math.max(0, f.p.h - line.gradeAt(f.sLip) * f.p.Lr) : 0;
   return Math.sqrt(f.vDesign ** 2 + 2 * G * climb);
@@ -119,6 +121,11 @@ export function featureDy(line, s, u) {
     case 'rocks': return { dy: rocksDy(f, x, u) * edgeFade(u, w), surface: 'erde', deck: null };
     case 'deck': {
       const h = deckHeight(f, x), on = h > 0 && Math.abs(u) <= w / 2 && !(f.bypass && f.bypass.side * u > w / 2);
+      return { dy: 0, surface: on ? 'holz' : 'erde', deck: on ? h : null };
+    }
+    case 'sky': {   // Hochpfad: Steg bis zur Kante, dahinter Lücke und Landung aus Erde wie beim Stepdown
+      if (x > 0) return { dy: jumpProfile(f, x) * mainShare(f, u, w), surface: 'erde', deck: null };
+      const h = skyRise(line, f, s), on = h > 0 && Math.abs(u) <= f.p.wd / 2;
       return { dy: 0, surface: on ? 'holz' : 'erde', deck: on ? h : null };
     }
   }
@@ -254,7 +261,7 @@ export function designDrop(type, sLip, g, h, v = vEq(g)) {
 }
 
 // ---------------------------------------------------------------- Setzen je Abschnitt
-const STRAIGHT = { table: 1 / 40, double: 1 / 40, stepdown: 1 / 40, drop: 1 / 30, step: 1 / 15, deck: 1 / 25 };
+const STRAIGHT = { table: 1 / 40, double: 1 / 40, stepdown: 1 / 40, drop: 1 / 30, step: 1 / 15, deck: 1 / 25, sky: 1 / 40 };
 const A_CORNER = 6.5;   // Querbeschleunigung, die ein Fahrer in Kurven sicher nutzt (m/s², knapp unter der Haftung auf Erde)
 
 /** Reicht der Anlauf nach der letzten engen Kurve, um ohne Treten aufs Auslegungstempo zu kommen (mit 15 % Rand)? */
@@ -330,11 +337,41 @@ export function buildFeature(type, s, line, zone, rnd, opts = {}) {
   return null;
 }
 
+/** Hochpfad eines Abschnitts (ausgelegt und gemerkt), sonst null. Die Gabelung (branch.js) richtet sich nach seinem Ende. */
+export function skyFeature(line, zone) {
+  const zp = line.zp?.[zone.i], sky = zp?.sky;
+  if (!sky) return null;
+  if (zp.skyF === undefined) {
+    const f = designSky(line, sky.w0 + 25, zone, mulberry32(line.seed * 3571 + zone.i * 7 + 1));
+    zp.skyF = f && f.s1 < zone.s1 - 15 && f.s1 < sky.w1 ? f : null;
+  }
+  return zp.skyF;
+}
+
 /** Setzt die Hindernisse eines Abschnitts (deterministisch aus Startwert und Abschnittsnummer). */
 export function placeFeatures(line, zone, block = []) {
   const rnd = mulberry32(line.seed * 6151 + zone.i * 92821 + 3);
   const out = [];
   let cur = zone.s0 + 15 + rnd() * 8, tries = 0, rh = 0, want = null, stick = 0;
+  // Hochpfad zuerst (die Linie läuft dort gerade, line.js); passt er nicht, bleibt der Abschnitt wie sonst
+  const f0 = !zone.branch && skyFeature(line, zone);
+  if (f0) {
+    const hit = (g) => block.some(([a, b]) => g.s1 + 4 > a && g.s0 - 4 < b);
+    let f = { ...f0 };
+    // liegt eine Gabel darauf (Wald), weiter hinten im geraden Stück versuchen
+    for (let d = 45, sky = line.zp[zone.i].sky; hit(f) && d < 200; d += 20) {
+      const g = designSky(line, sky.w0 + d, zone, mulberry32(line.seed * 3571 + zone.i * 7 + 1));
+      if (!g || g.s1 >= zone.s1 - 15 || g.s1 >= sky.w1) break;
+      f = g;
+    }
+    if (!hit(f)) {
+      const bw = 1.2;
+      f.bypass = { side: rnd() < 0.5 ? -1 : 1, offset: f.p.wd / 2 + 1.8 + bw / 2, width: bw, s0: f.s0 - 4, s1: f.s1 + 4 };
+      f.surface = 'holz';
+      out.push(f);
+      cur = f.s1 + 10 + rnd() * 15;
+    }
+  }
   // Rotfels: ein Double, das hier nicht passt, wird ein paar Meter weiter noch einmal versucht (Lücken über Schlucht und Fluss)
   const miss = (type) => { want = type === 'double' && zone.biome === 'rotfels' && zone.kind !== 'mega' && stick++ < 10 ? 'double' : null; if (!want) stick = 0; cur += 3; };
   while (cur < zone.s1 - 25 && tries < 200) {

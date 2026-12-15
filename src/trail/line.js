@@ -62,7 +62,10 @@ export class TrailLine {
     this.zones = zoneSequence(this.seed, Math.max(n, this.zones.length * 2, 8));
     for (let i = this.zp.length; i < this.zones.length; i++) {
       const z = this.zones[i], K = KIND_SPEC[z.kind], r = mulberry32(this.seed * 1000003 + i * 7919 + 1);
-      this.zp.push({ grade: Math.min(0.28, (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1)), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1, undul: K.undul || 0 });
+      // Hochpfad über die Bäume (Noah, 14.12.): in langen Holz- und Waldabschnitten der Wälder, eigener Zufall; dort läuft der Trail gerade
+      const sk = mulberry32(this.seed * 7411 + i * 131 + 5)();
+      const sky = (z.kind === 'holz' || z.kind === 'wald') && z.biome !== 'rotfels' && z.len >= 230 && sk < (z.kind === 'holz' ? 0.75 : 0.9) ? { w0: z.s0 + 10, w1: Math.min(z.s1 - 5, z.s0 + 260) } : null;
+      this.zp.push({ grade: Math.min(0.28, (K.grade[0] + r() * (K.grade[1] - K.grade[0])) * (GRADE_K[z.biome] || 1)), width: K.width[0] + r() * (K.width[1] - K.width[0]), relief: z.kind === 'kehren' ? 0.4 : 1, undul: K.undul || 0, sky });
     }
   }
   _zoneIdx(s) {
@@ -96,7 +99,13 @@ export class TrailLine {
   _stepHeading(s, h, x) {
     const zi = this._zoneIdx(s), z = this.zones[zi], K = KIND_SPEC[z.kind], c = this.ctl;
     if (c.zone !== zi) { c.zone = zi; c.rnd = mulberry32(this.seed * 3301 + zi * 104729 + 7); c.left = 0; }
-    const r = c.rnd;
+    const r = c.rnd, sky = this.zp[zi].sky;
+    if (sky && s >= sky.w0 && s < sky.w1) {   // Hochpfad: gerade Linie in der Richtung, die der Trail gerade hat (höchstens 12 Grad schräg)
+      if (!c.sky) { c.sky = true; c.target = clamp(h, -12 * DEG, 12 * DEG); }
+      c.left = 0;
+      return h + easeTurn(c, c.target - h, K.radius);
+    }
+    c.sky = false;
     if (c.left <= 0) {
       c.left = K.seg[0] + r() * (K.seg[1] - K.seg[0]);
       if (K.zigzag) c.sign = h > 0 ? -1 : 1;
