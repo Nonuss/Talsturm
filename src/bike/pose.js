@@ -137,6 +137,7 @@ export function solveFK(rest, rootPos, rootQ, target) {
     if (t) {
       const d0 = qrot(cand, Y), d1 = sub(t, head[name]);
       if (len(d1) > 1e-6) cand = qmul(qfromTo(d0, norm(d1)), cand);
+      if (t.yaw) cand = qmul(qaxis([0, 1, 0], t.yaw), cand);   // Drehung um die Hochachse (Oberkörper)
     }
     q[name] = cand;
   }
@@ -192,19 +193,33 @@ export function solveRide(rest, bikeRest, bike, body) {
       }
     }
   }
-  const tgt = (name, h) => {
+  // Arme: Ellbogen gehen beim Einfedern, Abfangen und in der Luft nach außen und unten (wie beim echten Fahren)
+  const flex = Math.max(0, Math.min(1, body.flex || 0));
+  const tgt = (name, h, q) => {
     const s = name.slice(-1);
     switch (name) {
       case 'Spine': case 'Chest': {
         const b = B[name], d = qrot(b.q, Y);
-        return add(h, qrot(qaxis([1, 0, 0], -body.pitch * (name === 'Chest' ? 0.65 : 0.45)), d));
+        const p = add(h, qrot(qaxis([1, 0, 0], -body.pitch * (name === 'Chest' ? 0.65 : 0.45)), d));
+        // Oberkörper dreht leicht mit in die Kurve, die Schultern folgen dem Lenker
+        if (name === 'Chest') p.yaw = Math.max(-0.2, Math.min(0.2, -(body.look || 0) * 0.22 + (body.steer || 0) * 0.4));
+        return p;
+      }
+      case 'ShoulderL': case 'ShoulderR': {
+        // Schlüsselbein folgt der Hand ein Stück (Schulter zieht vor, wenn der Lenker weit weg ist)
+        const b = B[name], d = qrot(qmul(q[b.parent], b.r), Y);
+        const Ls = dist(b.head, B['UpperArm' + s].head);
+        let dl = sub(wristT[s], add(B['Hand' + s].head, body.hip));
+        const n = len(dl);
+        if (n > 0.12) dl = mul(dl, 0.12 / n);
+        return add(add(h, mul(d, Ls)), mul(dl, 0.22));
       }
       case 'Neck': case 'Head': {
         const d = qrot(B[name].q, Y);
         return add(h, qrot(qaxis([0, 0, 1], -(body.look || 0) * 0.45), qrot(qaxis([1, 0, 0], body.head), d)));
       }
       case 'UpperArmL': case 'UpperArmR':
-        return ik2(h, wristT[s], Lg.upper, Lg.fore, [s === 'L' ? -1 : 1, 0.35, 0.45]);
+        return ik2(h, wristT[s], Lg.upper, Lg.fore, [(s === 'L' ? -1 : 1) * (0.35 + 0.35 * flex), 0.35 - 0.15 * flex, 0.45 - 0.1 * flex]);
       case 'ForeArmL': case 'ForeArmR': return wristT[s];
       case 'HandL': case 'HandR': return handT[s];
       case 'ThighL': case 'ThighR':
@@ -262,7 +277,9 @@ export function bodyPose(st) {
     pitch: w * 0.16 + cr * 0.1 + air * 0.12 + hop * 0.1 + ((T && T.pitch) || 0) * k + mb * 0.05 + mf * 0.2 + ab * 0.2 + pd * 0.3,
     roll: ln * 0.34 - rk * 0.6 + ((T && T.roll) || 0) * k,
     // Kurve: Kopf bleibt waagrecht und schaut hinein, inneres Knie nach außen
-    look: ln, knee: ln * (1 - k),
+    look: ln, knee: ln * (1 - k), steer: st.steer || 0,
+    // Arme beugen: Einfedern, Abfangen, Hocke in der Luft, Manual; Pumpen an der Vorderseite der Welle
+    flex: cr * 0.7 + Math.max(0, ab) * 1.1 + air * 0.35 + hop * 0.5 + mf * 0.4 + Math.max(0, -pd) * 0.8 + ((T && T.pitch) ? 0.3 * k : 0),
     head: -(w * 0.16 + cr * 0.1 + air * 0.12 + ab * 0.2) * 0.8 + ((T && T.head) || 0) * k + mb * 0.25 - mf * 0.1,
     trick: tr,
   };

@@ -11,10 +11,12 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blender_kit import MB, V, hexc, mixc, perp_basis, export_glb, render_preview, count_tris, FABRIC, RUBBER, PLASTIC, PAINT, METAL  # noqa: E402
 from blender_bike import build_bike, BB  # noqa: E402
+from blender_cloth import build_clothed, cull_hidden, bake_ao  # noqa: E402
 
 ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGV[0] if ARGV else 'public/models/rider.glb'
 PREVIEW = ARGV[1] if len(ARGV) > 1 else None
+OLD = os.environ.get('RIDER_OLD') == '1'   # alter Fahrer aus Röhren (v16) zum Vergleich
 
 # Farben nach Design-System: Nadelwald, Farnlicht, Papier, Lehm
 JERSEY = hexc('#2D4A3A')
@@ -184,53 +186,64 @@ def hippack(J, T):
     return m.build('RiderPack')
 
 
-def arms(J):
-    """Weite Ärmel über Schulter, Bizeps und Unterarm; Handschuh mit Fingern um den Griff und Daumen darunter."""
+def arms(J, sleeves=True):
+    """Weite Ärmel über Schulter, Bizeps und Unterarm; Handschuh mit Fingern um den Griff und Daumen darunter.
+    sleeves=False: nur Handschuhe (Ärmel kommen aus der Stoffsimulation)."""
     m = MB()
     for s in 'LR':
         sh, el, wr, gr = J['Sh' + s], J['Elbow' + s], J['Wrist' + s], J['Grip' + s]
         sx = -1 if s == 'L' else 1
-        start = sh + (J['Neck'] - sh) * 0.22 + V(0, 0, -0.012)
-        path = chain([start, sh, el, wr], per=6)
-        npth = len(path)
-        rad = lerp_list([0.074, 0.075, 0.068, 0.061, 0.058, 0.054, 0.05, 0.054, 0.052, 0.046, 0.041, 0.038], npth)
-        cols = []
-        for i in range(npth):
-            if i >= npth - 2:
-                cols.append(JERSEY_D)            # Bündchen
-            elif i in (4, 5):
-                cols.append(FERN if i == 4 else JERSEY_D)   # Streifen an der Schulter
-            else:
-                cols.append(JERSEY)
-        folds = [(lambda a, i=i: 1 + 0.02 * math.sin(a * 5 + i * 2.1) * (1 if 6 < i < npth - 3 else 0.3)) for i in range(npth)]
-        m.tube(path, rad, JERSEY, FABRIC, n=16, side=V(0, 0, 1), cols=cols, cap0=False, prof=folds)
-        # Handschuh: Stulpe, Handrücken über dem Griff, vier Finger um den Griff, Daumen darunter
-        d = (gr - wr).normalized()
-        m.tube([wr - d * 0.03, wr + d * 0.01, wr + d * 0.04], [0.036, 0.034, 0.035], GLOVE, FABRIC, n=14, side=V(0, 0, 1),
-               cols=[GLOVE, FERN, GLOVE])
-        Y, Z, X = V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)
-        back = gr + Z * 0.024 - Y * 0.022
-        knuckle = lambda lp: FERN if (lp.z > 0.6 and abs(lp.x) < 0.55) else GLOVE
-        m.ellipsoid(back + X * (sx * 0.004), X * 0.046, (Y * 0.9 + Z * 0.25).normalized() * 0.04, (Z - Y * 0.3).normalized() * 0.019,
-                    GLOVE, FABRIC, nu=18, nv=10, colf=knuckle)
-        m.ellipsoid(wr + d * 0.035 - Z * 0.008, X * 0.04, d * 0.04, Z * 0.022, GLOVE, FABRIC, nu=14, nv=8)   # Handballen
-        for k, off in enumerate((-0.027, -0.009, 0.009, 0.026)):
-            xo = X * (sx * off)
-            Rk = 0.0265 - 0.0008 * k
-            pts = [gr + xo + Y * (math.sin(th) * R) + Z * (math.cos(th) * R)
-                   for th, R in ((-0.75, 0.04), (-0.1, 0.031), (0.75, Rk), (1.55, Rk), (2.35, Rk), (2.95, Rk - 0.002))]
-            fr = 0.0098 - 0.0007 * k
-            m.tube(pts, [fr * 1.1, fr, fr, fr * 0.95, fr * 0.9, fr * 0.8], GLOVE, FABRIC, n=8, side=X,
-                   cols=[GLOVE, GLOVE, GLOVE, GLOVE, hexc('#3A3E3C'), hexc('#3A3E3C')])
-        ti = X * (-sx * 0.036)
-        thumb = [wr + d * 0.03 + ti - Z * 0.01, gr + ti + Y * (math.sin(3.7) * 0.03) + Z * (math.cos(3.7) * 0.03),
-                 gr + ti * 0.9 + Y * (math.sin(2.7) * 0.028) + Z * (math.cos(2.7) * 0.028), gr + ti * 0.75 + Y * 0.028 - Z * 0.012]
-        m.tube(thumb, [0.012, 0.011, 0.0095, 0.008], GLOVE, FABRIC, n=8, side=Z)
+        if sleeves:
+            _sleeve(m, J, s, sh, el, wr)
+        _glove(m, s, sx, wr, gr)
     return m.build('RiderArms')
 
 
-def legs(J):
-    """Bein unter der Hose mit Wade, Knieschoner vorn mit Riemen, Socken, Flat-Pedal-Schuhe mit dicker Sohle."""
+def _sleeve(m, J, s, sh, el, wr):
+    start = sh + (J['Neck'] - sh) * 0.22 + V(0, 0, -0.012)
+    path = chain([start, sh, el, wr], per=6)
+    npth = len(path)
+    rad = lerp_list([0.074, 0.075, 0.068, 0.061, 0.058, 0.054, 0.05, 0.054, 0.052, 0.046, 0.041, 0.038], npth)
+    cols = []
+    for i in range(npth):
+        if i >= npth - 2:
+            cols.append(JERSEY_D)            # Bündchen
+        elif i in (4, 5):
+            cols.append(FERN if i == 4 else JERSEY_D)   # Streifen an der Schulter
+        else:
+            cols.append(JERSEY)
+    folds = [(lambda a, i=i: 1 + 0.02 * math.sin(a * 5 + i * 2.1) * (1 if 6 < i < npth - 3 else 0.3)) for i in range(npth)]
+    m.tube(path, rad, JERSEY, FABRIC, n=16, side=V(0, 0, 1), cols=cols, cap0=False, prof=folds)
+
+
+def _glove(m, s, sx, wr, gr):
+    # Handschuh: Stulpe, Handrücken über dem Griff, vier Finger um den Griff, Daumen darunter
+    d = (gr - wr).normalized()
+    m.tube([wr - d * 0.03, wr + d * 0.01, wr + d * 0.04], [0.036, 0.034, 0.035], GLOVE, FABRIC, n=14, side=V(0, 0, 1),
+           cols=[GLOVE, FERN, GLOVE])
+    Y, Z, X = V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)
+    back = gr + Z * 0.024 - Y * 0.022
+    knuckle = lambda lp: FERN if (lp.z > 0.6 and abs(lp.x) < 0.55) else GLOVE
+    m.ellipsoid(back + X * (sx * 0.004), X * 0.046, (Y * 0.9 + Z * 0.25).normalized() * 0.04, (Z - Y * 0.3).normalized() * 0.019,
+                GLOVE, FABRIC, nu=18, nv=10, colf=knuckle)
+    m.ellipsoid(wr + d * 0.035 - Z * 0.008, X * 0.04, d * 0.04, Z * 0.022, GLOVE, FABRIC, nu=14, nv=8)   # Handballen
+    for k, off in enumerate((-0.027, -0.009, 0.009, 0.026)):
+        xo = X * (sx * off)
+        Rk = 0.0265 - 0.0008 * k
+        pts = [gr + xo + Y * (math.sin(th) * R) + Z * (math.cos(th) * R)
+               for th, R in ((-0.75, 0.04), (-0.1, 0.031), (0.75, Rk), (1.55, Rk), (2.35, Rk), (2.95, Rk - 0.002))]
+        fr = 0.0098 - 0.0007 * k
+        m.tube(pts, [fr * 1.1, fr, fr, fr * 0.95, fr * 0.9, fr * 0.8], GLOVE, FABRIC, n=8, side=X,
+               cols=[GLOVE, GLOVE, GLOVE, GLOVE, hexc('#3A3E3C'), hexc('#3A3E3C')])
+    ti = X * (-sx * 0.036)
+    thumb = [wr + d * 0.03 + ti - Z * 0.01, gr + ti + Y * (math.sin(3.7) * 0.03) + Z * (math.cos(3.7) * 0.03),
+             gr + ti * 0.9 + Y * (math.sin(2.7) * 0.028) + Z * (math.cos(2.7) * 0.028), gr + ti * 0.75 + Y * 0.028 - Z * 0.012]
+    m.tube(thumb, [0.012, 0.011, 0.0095, 0.008], GLOVE, FABRIC, n=8, side=Z)
+
+
+def legs(J, shins=True):
+    """Bein unter der Hose mit Wade, Knieschoner vorn mit Riemen, Socken, Flat-Pedal-Schuhe mit dicker Sohle.
+    shins=False: ohne Bein (das kommt als Körper aus blender_cloth.py)."""
     m = MB()
     for s in 'LR':
         hip, kn, an, ball, toe = J['Hip' + s], J['Knee' + s], J['Ankle' + s], J['Ball' + s], J['Toe' + s]
@@ -247,7 +260,8 @@ def legs(J):
             calf.append(lambda a, w=w: 1 + w * max(0.0, math.sin(a)) ** 1.5 - 0.05 * w)
         cols = [SOCK if i >= npth * 0.62 else PAD for i in range(npth)]
         cols[int(npth * 0.62)] = FERN
-        m.tube(path, rad, SOCK, FABRIC, n=16, side=V(1, 0, 0), cols=cols, prof=calf)
+        if shins:
+            m.tube(path, rad, SOCK, FABRIC, n=16, side=V(1, 0, 0), cols=cols, prof=calf)
         # Knieschoner: Schale vorn (sin < 0) über Knie und Schienbein, Riemen oben und unten
         sh_ = (an - kn)
         kp = chain([kn - th.normalized() * 0.12, kn - th.normalized() * 0.03, kn + sh_ * 0.18, kn + sh_ * 0.4], per=3)
@@ -418,17 +432,36 @@ def main():
     B = bone_defs(J)
     arm = make_armature(B)
     LR = lambda *names: [n + s for n in names for s in 'LR']
-    parts = [
-        (torso(J, T), ['Hips', 'Spine', 'Chest', 'Neck', 'Head'] + LR('Shoulder')),
-        (arms(J), ['Chest'] + LR('Shoulder', 'UpperArm', 'ForeArm', 'Hand')),
-        (shorts(J, T), ['Hips', 'Spine'] + LR('Thigh')),
-        (legs(J), LR('Thigh', 'Shin', 'Foot')),
-        (helmet(J), ['Head']),
-        (hippack(J, T), ['Hips', 'Spine']),
-    ]
-    for ob, c in parts:
-        skin(ob, arm, B, c)
-    rider = [p[0] for p in parts]
+    if OLD:
+        parts = [
+            (torso(J, T), ['Hips', 'Spine', 'Chest', 'Neck', 'Head'] + LR('Shoulder')),
+            (arms(J), ['Chest'] + LR('Shoulder', 'UpperArm', 'ForeArm', 'Hand')),
+            (shorts(J, T), ['Hips', 'Spine'] + LR('Thigh')),
+            (legs(J), LR('Thigh', 'Shin', 'Foot')),
+            (helmet(J), ['Head']),
+            (hippack(J, T), ['Hips', 'Spine']),
+        ]
+        for ob, c in parts:
+            skin(ob, arm, B, c)
+        rider = [p[0] for p in parts]
+    else:
+        # v19: Körper, Trikot und Shorts aus der Stoffsimulation, Rest wie bisher aus Code
+        cl = build_clothed(arm)
+        parts = [
+            (arms(J, sleeves=False), LR('ForeArm', 'Hand')),
+            (legs(J, shins=False), LR('Shin', 'Foot')),
+            (helmet(J), ['Head']),
+        ]
+        for ob, c in parts:
+            skin(ob, arm, B, c)
+        cull_hidden(cl['RiderBody'], [cl['RiderJersey'], cl['RiderShorts']] + [p[0] for p in parts[:2]])
+        bake_ao(list(cl.values()))
+        for ob in cl.values():
+            ob.parent = arm
+            ob.modifiers.new('Skin', 'ARMATURE').object = arm
+        rider = list(cl.values()) + [p[0] for p in parts]
+        for ob in rider:
+            print('TEIL', ob.name, count_tris([ob]))
     print('DREIECKE Rad', count_tris(bike), 'Fahrer', count_tris(rider))
     if PREVIEW:
         render_preview(PREVIEW + '_side.png', (3.4, 0.6, 0.8), None, target=(0, 0.6, 0.7), lens=38)
