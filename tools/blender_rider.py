@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blender_kit import MB, V, hexc, mixc, perp_basis, export_glb, render_preview, count_tris, FABRIC, RUBBER, PLASTIC, PAINT, METAL  # noqa: E402
 from blender_bike import build_bike, BB  # noqa: E402
 from blender_cloth import build_clothed, cull_hidden, bake_ao  # noqa: E402
+from blender_helmet import helmet  # noqa: E402
 
 ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGV[0] if ARGV else 'public/models/rider.glb'
@@ -310,59 +311,6 @@ def shorts(J, T):
     return m.build('RiderShorts')
 
 
-def helmet(J):
-    """Fullface-Helm: Schale mit Lüftungsschlitzen, Kinnbügel mit Gitter, Brille mit Band, Schirm."""
-    m = MB()
-    hb, ht = J['HeadB'], J['HeadT']
-    up = (ht - hb).normalized()
-    fw = (V(0, 1, 0) - up * up.y).normalized()
-    X = fw.cross(up).normalized()          # rechts
-    c = hb + up * 0.105 + fw * 0.012
-    dark = hexc('#121413')
-    vent = hexc('#2A2D2B')
-
-    def sm(e0, e1, x):
-        return smooth((x - e0) / (e1 - e0))
-
-    def shell(lp):
-        p = lp.copy()
-        front, low = max(0.0, p.y), sm(0.15, -0.75, p.z)
-        p.y += 0.62 * low * front ** 1.4                 # Kinnbügel aus der Schale nach vorn gezogen
-        p.z -= 0.1 * low * front ** 1.4
-        p.x *= 1 - 0.1 * low * front                     # vorn unten schmaler
-        if p.z < -0.2 and p.y < 0.2:                     # hinten unten länger (Nackenschutz)
-            p.z -= 0.18 * (-0.2 - p.z) * (0.2 - p.y)
-        if p.z > 0.5:
-            p.z = 0.5 + (p.z - 0.5) * 0.85              # oben flacher
-        return p
-
-    def shell_col(lp):
-        if lp.y > 0.55 and -0.24 < lp.z < 0.3 and abs(lp.x) < 0.6:
-            return dark                                  # Gesichtsöffnung
-        if lp.y > 0.95 and -0.75 < lp.z < -0.45 and abs(lp.x) < 0.16:
-            return vent                                  # Gitter im Kinnbügel
-        if lp.z < -0.8 and lp.y < 0.5:
-            return hexc('#1A1B1B')                       # Rand unten
-        if lp.z > 0.3 and abs(lp.x) < 0.09 and lp.y < 0.7:
-            return LEHM                                  # Mittelstreifen
-        return PAPER
-    m.ellipsoid(c, X * 0.124, fw * 0.152, up * 0.142, PAPER, PAINT, nu=48, nv=30, shape=shell, colf=shell_col)
-    # Brille in der Öffnung, Rahmen, Band um den Helm
-    g = [c + up * 0.018 + fw * (0.158 * math.cos(a)) + X * (0.128 * math.sin(a)) for a in [-1.0 + 2.0 * i / 12 for i in range(13)]]
-    m.tube(g, [(0.033, 0.012)] * 13, LENS, METAL, n=10, side=up, cols=[dark] + [LENS] * 11 + [dark])
-    gf = [c + up * 0.018 + fw * (0.152 * math.cos(a)) + X * (0.127 * math.sin(a)) for a in [-1.08 + 2.16 * i / 12 for i in range(13)]]
-    m.tube(gf, [(0.044, 0.013)] * 13, dark, PLASTIC, n=10, side=up)
-    band = [c + up * 0.018 + fw * (math.cos(a) * 0.15) + X * (math.sin(a) * 0.129)
-            for a in [1.05 + (2 * math.pi - 2.1) * i / 18 for i in range(19)]]
-    m.tube(band, [(0.019, 0.005)] * 19, hexc('#151716'), FABRIC, n=6, side=up,
-           cols=[(FERN if i in (5, 9, 13) else hexc('#151716')) for i in range(19)])
-    # Schirm: flaches, leicht nach oben geneigtes Blatt über der Brille
-    pitch = (up * 0.94 - fw * 0.34).normalized()
-    vis = [c + up * 0.1 + fw * (0.13 * math.cos(a) + 0.03) + X * (0.11 * math.sin(a)) for a in [-0.75 + 1.5 * i / 8 for i in range(9)]]
-    m.tube(vis, [(0.005, 0.027)] * 9, PAPER, PAINT, n=8, side=pitch, cols=[PAPER, PAPER, PAPER, LEHM, LEHM, LEHM, PAPER, PAPER, PAPER])
-    return m.build('RiderHelmet')
-
-
 def make_armature(B):
     arm = bpy.data.armatures.new('RiderArm')
     ob = bpy.data.objects.new('Rider', arm)
@@ -445,7 +393,7 @@ def main():
             skin(ob, arm, B, c)
         rider = [p[0] for p in parts]
     else:
-        # v19: Körper, Trikot und Shorts aus der Stoffsimulation, Rest wie bisher aus Code
+        # v19: Körper, Trikot und Shorts aus der Stoffsimulation; v20: Helm aus blender_helmet.py
         cl = build_clothed(arm)
         parts = [
             (arms(J, sleeves=False), LR('ForeArm', 'Hand')),
@@ -455,7 +403,7 @@ def main():
         for ob, c in parts:
             skin(ob, arm, B, c)
         cull_hidden(cl['RiderBody'], [cl['RiderJersey'], cl['RiderShorts']] + [p[0] for p in parts[:2]])
-        bake_ao(list(cl.values()))
+        bake_ao(list(cl.values()) + [parts[2][0]])
         for ob in cl.values():
             ob.parent = arm
             ob.modifiers.new('Skin', 'ARMATURE').object = arm
