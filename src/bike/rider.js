@@ -299,6 +299,18 @@ export class RiderBike {
     }
   }
 
+  /** Kopf der Puppe beim Sturz (Welt), sonst null; fwd bekommt die Blickrichtung des Oberkörpers */
+  ragHead(out, fwd) {
+    const r = this.rag;
+    if (!r) return null;
+    const P = r.p, I = r.idx, h = P[I.HeadT], n = P[I.Neck], l = P[I.HipL], q = P[I.HipR], c = P[I.HipC];
+    if (fwd) {
+      const rx = q[0] - l[0], ry = q[1] - l[1], rz = q[2] - l[2], ux = n[0] - c[0], uy = n[1] - c[1], uz = n[2] - c[2];
+      fwd.set(uy * rz - uz * ry, uz * rx - ux * rz, ux * ry - uy * rx).normalize();
+    }
+    return out.set(h[0], h[1], h[2]);
+  }
+
   /** Mitte des Körpers beim Sturz (Welt), sonst null */
   ragCenter(out) { return this.rag ? out.fromArray(this.rag.p[0]) : null; }
 

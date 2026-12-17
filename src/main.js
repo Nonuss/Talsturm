@@ -174,7 +174,7 @@ attachKeys(keys, (code) => {
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
-  else if (code === 'KeyM') sound.toggle();
+  else if (code === 'KeyT') sound.toggle();
   else if (SPECIAL_KEYS[code] && !auto) {   // 1 bis 0: Spezialtrick in der Luft
     const a = Math.atan2(camera.position.x - phys.pos.x, camera.position.z - phys.pos.z);
     const msg = specials.start(SPECIAL_KEYS[code], phys, terrain, a);
@@ -220,7 +220,9 @@ function view(dt) {
     dust.emit(hitV.set(h.x, h.y, h.z), phys.vel, 30 + 25 * Math.min(4, h.v), 0.1, h.v);
     if (h.v > 3 && hitCool <= 0) { sound.event({ type: 'land', impact: h.v }); hitCool = 0.18; }
   }
-  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, cam.mode === 'fahrer' ? bike.eye(eyeP) : null);
+  cam.forceChase = menu.visible && !!auto;   // Menühintergrund von außen
+  const eye = !cam.wantsEye() ? null : phys.crashed > 0 ? (bike.ragHead(eyeP, cam.headF) || bike.eye(eyeP)) : bike.eye(eyeP);
+  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, eye);
   bike.egoClip(camera.position, cam.egoOn ? 0.5 : 0);   // Ego: Schultern, Hals und Helm nicht im Bild
   world.update(camera.position, loop.s, phys.pos, camera);
   // Staub am Aufstandspunkt des Hinterrads

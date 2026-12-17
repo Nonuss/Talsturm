@@ -1,5 +1,5 @@
 // Verfolgerkamera: 4,5 m hinter und 1,8 m über dem Fahrer, Blick weich aus Fahrtrichtung (in der Luft Flugrichtung) und Trail 8 m voraus.
-// Nie tiefer als 0,8 m über dem Boden. C schaltet auf Fahrersicht. Bei Tricks zoomt sie leicht heran (wie Gipfelsturm),
+// Nie tiefer als 0,8 m über dem Boden. Standard ist die Fahrersicht (Ego), C schaltet um, die Wahl bleibt gespeichert. Bei Tricks zoomt sie leicht heran (wie Gipfelsturm),
 // beim Manual zusätzlich etwas zur Seite, damit das gehobene Vorderrad im Profil zu sehen ist.
 import * as THREE from 'three';
 
@@ -9,7 +9,10 @@ const FOV = 70, UP = new THREE.Vector3(0, 1, 0);
 export class ChaseCam {
   constructor(camera, terrain) {
     this.cam = camera; this.T = terrain;
-    this.mode = 'chase';
+    let m = 'fahrer';
+    try { if (globalThis.localStorage && localStorage.getItem('talsturm_kamera') === 'chase') m = 'chase'; } catch { /* ohne Speicher */ }
+    this.mode = m;
+    this.headF = new THREE.Vector3(); this.crashT = 0;
     this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.init = false;
     this.zoom = 0; this.side = 0;
@@ -28,7 +31,45 @@ export class ChaseCam {
       default: return at(a0 + u * Math.PI * 2, 3.8, 0.6 + 0.4 * Math.sin(u * Math.PI));   // bullet
     }
   }
-  toggle() { this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; this.egoInit = false; }
+  toggle() {
+    this.mode = this.mode === 'chase' ? 'fahrer' : 'chase'; this.init = false; this.egoInit = false;
+    try { localStorage.setItem('talsturm_kamera', this.mode); } catch { /* ohne Speicher */ }
+  }
+
+  /** Ego beim Sturz: Auge im Kopf der Puppe. Der Blick folgt der Flugrichtung des Kopfes und dem Oberkörper, aber
+   *  gedämpft, Neigung und Rollen begrenzt, damit man den Sturz spürt, ohne dass sich das Bild überschlägt. */
+  egoCrash(dt, phys, head) {
+    const cam = this.cam, T = this.T;
+    if (!this.egoInit) { this.egoL.copy(head); this.headV = (this.headV || new THREE.Vector3()).set(0, 0, 0); this.crashT = 0; }
+    this.crashT += dt;
+    // Kopfbewegung schätzen (für die Blickrichtung), Auge folgt dem Kopf fast direkt
+    W.copy(head).sub(this.egoL).divideScalar(Math.max(dt, 1e-3));
+    this.headV.lerp(W, 1 - Math.exp(-dt * 6));
+    this.egoL.lerp(head, this.egoInit ? 1 - Math.exp(-dt * 30) : 1);
+    V.copy(this.egoL); V.y += 0.06;
+    const g = T.ground(V.x, V.z, V.y) + 0.22;   // nie in den Boden
+    if (V.y < g) V.y = g;
+    // Zielrichtung: schnell = Flugrichtung des Kopfes, langsam = Blick des Oberkörpers, immer etwas zum Horizont
+    const hv = this.headV.length();
+    F.copy(this.headF);
+    if (hv > 1.5) F.lerp(W.copy(this.headV).divideScalar(hv), Math.min(1, (hv - 1.5) / 3));
+    const h = Math.hypot(F.x, F.z);
+    if (h < 0.15) F.set(this.egoDir.x, F.y, this.egoDir.z);
+    const h2 = Math.hypot(F.x, F.z) || 1, pa = Math.max(-0.75, Math.min(0.25, Math.atan2(F.y, h2)));
+    F.set(F.x / h2 * Math.cos(pa), Math.sin(pa), F.z / h2 * Math.cos(pa));
+    // träge nachführen: am Anfang des Sturzes schneller (der Ruck), danach ruhig
+    const k = this.crashT < 0.4 ? 5 : 2.2;
+    this.egoDir.lerp(F, 1 - Math.exp(-dt * k)).normalize();   // auch beim Übergang: Blick läuft vom Fahren weiter
+    this.egoInit = true;
+    cam.position.copy(V);
+    cam.lookAt(W.copy(V).add(this.egoDir));
+    // Rollen aus der seitlichen Kopfbewegung, höchstens rund 25 Grad
+    R.crossVectors(this.egoDir, UP).normalize();
+    const rl = Math.max(-0.45, Math.min(0.45, this.headV.dot(R) * 0.06));
+    this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 4));
+    cam.rotateZ(-this.roll);
+    if (Math.abs(cam.fov - 90) > 0.05 || cam.near !== 0.05) { cam.fov = 90; cam.near = 0.05; cam.updateProjectionMatrix(); }
+  }
 
   /** Ego-Sicht: Augen im Helm (eye: Weltpunkt vom Fahrermodell). Das Auge folgt dem Rahmen; in der Luft bleibt es fast
    *  fest am Rahmen (die Hocke zieht den Kopf nicht zum Lenker), der Blick folgt der Flugbahn, der Horizont bleibt
@@ -68,16 +109,24 @@ export class ChaseCam {
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== 0.05) { cam.fov = fov; cam.near = 0.05; cam.updateProjectionMatrix(); }
   }
 
-  /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null; eye: Augenpunkt für die Ego-Sicht */
+  /** Braucht die Kamera gerade einen Augenpunkt? (forceChase: Menühintergrund) */
+  wantsEye() { return this.mode === 'fahrer' && !this.forceChase; }
+
+  /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null; eye: Augenpunkt für die Ego-Sicht,
+   *  beim Sturz der Kopf der Puppe (Blickrichtung in headF) */
   update(dt, phys, line, sp = null, eye = null) {
     let p = phys.pos;
     const cam = this.cam;
-    // Ego-Sicht; beim Sturz, bei Spezialtricks und bei Flips (ab 110 Grad, bis kurz nach der Landung) übernimmt die
-    // Verfolgerkamera, damit die Sicht nicht kopfüber geht
+    // Ego-Sicht, auch beim Sturz (Auge im Kopf der Puppe); bei Spezialtricks und bei Flips (ab 110 Grad, bis kurz
+    // nach der Landung) übernimmt die Verfolgerkamera, damit die Sicht nicht kopfüber geht
     const flip = !phys.grounded && Math.abs(phys.airFlip || 0) > 1.9;
     this.flipHold = flip ? 0.35 : Math.max(0, this.flipHold - (phys.grounded ? dt : 0));
-    this.egoOn = this.mode === 'fahrer' && phys.crashed <= 0 && !(sp && sp.w > 0.05) && this.flipHold <= 0;
-    if (this.egoOn) { this.ego(dt, phys, eye); this.init = false; return; }
+    const ego = this.wantsEye();
+    const crashEgo = ego && phys.crashed > 0 && !!eye;
+    if (crashEgo !== this.wasCrashEgo) this.egoInit = false;   // Wechsel Fahren und Sturz: neu ansetzen
+    this.wasCrashEgo = crashEgo;
+    this.egoOn = ego && (crashEgo || (phys.crashed <= 0 && !(sp && sp.w > 0.05) && this.flipHold <= 0));
+    if (this.egoOn) { if (crashEgo) this.egoCrash(dt, phys, eye); else this.ego(dt, phys, eye); this.init = false; return; }
     this.egoInit = false;
     if (cam.near !== 0.3) { cam.near = 0.3; cam.updateProjectionMatrix(); }
     // Sturz: Kamera folgt dem Fahrer (focus, Mitte der Puppe), Richtung bleibt und dreht langsam zur Seite
