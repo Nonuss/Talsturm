@@ -4,6 +4,7 @@
 import { clamp, smoothstep, vnoise } from '../mathutil.js';
 import { bypassAt } from '../trail/features.js';
 import { BIOMES } from '../trail/biome.js';
+import { SKILL_BOXES, skillAt } from '../trail/park/skillpark.js';
 
 const SANDL = [0.88, 0.68, 0.48];   // heller Sand (sRGB wie die Bodenfarben)
 const MOSS = [0.25, 0.37, 0.13];   // Moospolster auf Waldboden und Fels
@@ -79,6 +80,26 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null
   return { positions, colors, mix, index: grid(rows, NC) };
 }
 
+/** Bikepark: feines Netz über Pumptrack oder Übungslinie (Feld B aus skillpark.js), Erde auf den Hügeln, sonst Kies des Platzes. */
+export function buildSkillMesh(terrain, B, step = 0.2) {
+  const cols = Math.ceil((B.x1 - B.x0) / step) + 1, rows = Math.ceil((B.s1 - B.s0) / step) + 1;
+  const positions = new Float32Array(rows * cols * 3), colors = new Float32Array(rows * cols * 3), mix = new Float32Array(rows * cols * 4);
+  const P = terrain.palAt ? terrain.palAt(-(B.s0 + B.s1) / 2) : PAL0, E = COL['Erde fest'];
+  let k = 0, q = 0;
+  for (let r = 0; r < rows; r++) {
+    const sv = B.s0 + ((B.s1 - B.s0) * r) / (rows - 1), z = -sv;
+    for (let c = 0; c < cols; c++) {
+      const x = B.x0 + ((B.x1 - B.x0) * c) / (cols - 1), on = skillAt(x, sv).on;
+      positions[k] = x; positions[k + 1] = terrain.height(x, z); positions[k + 2] = z;
+      const n = 0.92 + 0.14 * vnoise(x * 0.8, z * 0.8), sh = 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);
+      for (let i = 0; i < 3; i++) colors[k + i] = PLATZ[i] * n + (E[i] * P.erde[i] * sh - PLATZ[i] * n) * on;
+      mix[q] = 0.75 + 0.25 * on; mix[q + 1] = 0; mix[q + 2] = 0; mix[q + 3] = 0.25 * (1 - on);
+      k += 3; q += 4;
+    }
+  }
+  return { positions, colors, mix, index: grid(rows, cols) };
+}
+
 /** Zwei Netze zu einem zusammenfügen (gleiche Felder). */
 export function mergeMesh(a, b) {
   const cat = (A, B) => { const C = new A.constructor(A.length + B.length); C.set(A); C.set(B, A.length); return C; };
@@ -114,6 +135,8 @@ export function buildStripWithBranches(terrain, line, s0, s1, step = 0.25) {
     const under = (x, z) => { const n = line.nearest(x, z); return Math.abs(n.u) < line.widthAt(n.s) / 2 + SIDE + 0.3; };
     m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, step, line.virtual ? null : under));
   }
+  // Bikepark: Pumptrack und Übungslinie im Stück, in dem ihr Feld beginnt
+  if (line.park) for (const B of SKILL_BOXES) if (B.s0 >= s0 && B.s0 < s1) { const k = buildSkillMesh(terrain, B); m = m ? mergeMesh(m, k) : k; }
   return m || { positions: new Float32Array(9), colors: new Float32Array(9), mix: new Float32Array(12), index: new Uint32Array(0) };
 }
 

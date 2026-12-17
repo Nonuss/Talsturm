@@ -29,6 +29,7 @@ import { Hud } from './game/hud.js';
 import { Tricks } from './game/tricks.js';
 import { Specials, SPECIAL_KEYS } from './game/specials.js';
 import { makeLine } from './trail/make.js';
+import { parkPois } from './trail/park/places.js';
 import { GRATHANG } from './trail/courses/grathang.js';
 import { Race, offCourse } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
@@ -104,17 +105,17 @@ const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
 const specials = new Specials();
 const sound = new BikeSound();
-loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
+loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); if (park) park.event(e); };
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
 let dtMap = 0;   // echte Bildzeit für die Karte (läuft auch, wenn das Rad steht)
-const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow }) : null;
+const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow, camera }) : null;
 // Trailkarte auf M: hängt an der Kamera; Bild im Leerlauf vorbereiten, sobald die Schriften da sind
-const pmap = PARK ? new MapView(camera, line, terrain.lifts()) : null;
+const pmap = PARK ? new MapView(camera, line, terrain.lifts(), parkPois()) : null;
 if (pmap) {
   scene.add(camera);
   Promise.all(['800 60px "Big Shoulders Stencil Display"', '600 20px "Instrument Sans"', '700 20px "Instrument Sans"'].map((f) => document.fonts.load(f).catch(() => {})))
-    .then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => pmap.build()), 2500));
+    .then(() => { park.props.signs(); setTimeout(() => (window.requestIdleCallback || setTimeout)(() => pmap.build()), 2500); });
 }
 const youDir = { x: 0, z: 0, dx: 0, dz: -1 };
 loop.onZone = (z) => {

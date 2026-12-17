@@ -10,6 +10,10 @@ import { paletteAt } from '../trail/biome.js';
 import { axisY, plazaFlat } from '../trail/park/park.js';
 import { PLAZAS, INNER, HALF } from '../trail/park/plan.js';
 import { LIFTS, STATIONS, buildLift, liftDist } from '../trail/park/lifts.js';
+import { skillAt, skillBoxK } from '../trail/park/skillpark.js';
+import { HOUSES, toWorld, terrace } from '../trail/park/places.js';
+import { Crew } from '../trail/park/crew.js';
+import { DORF } from './forms.js';
 
 const BLEND = 2.5, CLEAR = 2.5, EDGE = 8;
 const CELL = 16, BUCKET = 8, FAR = 40;
@@ -19,6 +23,8 @@ const PL = Object.values(PLAZAS);
 const SESSEL = (() => { const A = STATIONS.sesselTal, B = STATIONS.sesselLichtung, dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz); return { ax: A.x, az: A.z, ux: dx / len, uz: dz / len, len }; })();
 const SL = Object.values(STATIONS);
 const nearStation = (x, z, pad) => SL.some((S) => Math.abs(x - S.x) < S.w + pad && Math.abs(z - S.z) < S.l + pad);
+const HOUSE_R = HOUSES.map((H) => { const D = DORF[H.m], c = toWorld(H, 0, (D.z0 + D.z1 + (H.tables ? 6 : 0)) / 2); return { x: c.x, z: c.z, r: Math.hypot(D.hx, (D.z1 - D.z0 + (H.tables ? 6 : 0)) / 2) }; });
+const nearHouse = (x, z, pad = 0) => HOUSE_R.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + pad);
 const inLane = (x, z, pad = 0) => Math.abs(x) < LIFT + pad || liftDist(SESSEL, x, z) < 7 + pad || nearStation(x, z, 4 + pad);
 // Bäume je m² nach Bereich der Achse (ParkLine.zones), dazu Felsbrocken je Stück auf der Gipfel-Alm
 const DENS = { Gipfel: 1 / 2600, Bergwald: 1 / 40, Mittelstation: 1 / 500, Talwald: 1 / 36, Tal: 1 / 420 };
@@ -85,14 +91,14 @@ export function makeParkTerrain(line) {
     return plazaFlat(x, s, axisY(s) + relief(x, s) * (1 - k) * smoothstep(3, 20, out)) + flank(x, z);
   };
   const heightAt = (x, z, W, F) => {
-    if (!W.path) return hill(x, z, 99);
+    if (!W.path) return hill(x, z, 99) + skillAt(x, -z).h;
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
     let h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
     // auf dem Platz eben: Trail läuft weich in die Fläche aus
     const s = -z, Q = onPlaza(x, s, 4);
     if (Q) h += (Q.y - h) * (1 - smoothstep(Q.r - 4, Q.r + 4, Math.hypot(x - Q.x, s - Q.s)));
-    return h;
+    return h + skillAt(x, s).h;   // Pumptrack und Übungslinie im Tal
   };
   const height = (x, z) => { const W = where(x, z); return heightAt(x, z, W, W.path ? featureDy(W.path, W.s, W.u) : null); };
   const ground = (x, z, y) => {
@@ -136,7 +142,7 @@ export function makeParkTerrain(line) {
     const n = Math.round(CELL * 2 * HALF * (DENS[zone.name] || 1 / 60) * pal.trees);
     for (let k = 0; k < n; k++) {
       const s = s0 + rnd() * CELL, x = (rnd() * 2 - 1) * (HALF - 2), z = -s, keep = rnd(), hr = rnd(), rr = rnd();
-      if (inLane(x, z) || onPlaza(x, s, 8)) continue;
+      if (inLane(x, z) || onPlaza(x, s, 8) || nearHouse(x, z, 3)) continue;
       // Lichtungen im Wald, Baumgruppen auf den Wiesen
       const f = fbm(x / 110 + 40, s / 110 - 9);
       if (zone.kind === 'wald' ? f < 0.36 && keep < 0.85 : f < 0.55) continue;
@@ -149,7 +155,7 @@ export function makeParkTerrain(line) {
     const rr = mulberry32(line.seed * 6151 + c * 7919 + 5);
     const addRock = (x, z, v, sc, R) => {
       const W = where(x, z);
-      if (W.out < R + 0.3 || (W.path && W.out < R + 2 && nearFeature(W.path, W.s, 8)) || onPlaza(x, -z, R + 3) || inLane(x, z, R - 4)) return;
+      if (W.out < R + 0.3 || (W.path && W.out < R + 2 && nearFeature(W.path, W.s, 8)) || onPlaza(x, -z, R + 3) || inLane(x, z, R - 4) || nearHouse(x, z, R + 2)) return;
       for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; if (where(x + Math.cos(a) * R, z + Math.sin(a) * R).out < 0.3) return; }
       const y = height(x, z), r = { m: ROCKS[v], v, x, z, y, rot: rr() * Math.PI * 2, scale: sc, R, cr: R * 0.75, top: y + ROCK_TOP[v] * sc * 0.9 };
       rocks.push(r); put(rBuckets, r);
@@ -165,12 +171,41 @@ export function makeParkTerrain(line) {
         addRock(p.x + Math.cos(p.heading) * u, p.z + Math.sin(p.heading) * u, v, sc, R);
       }
     }
+    housesGet();
     // Gipfel-Alm: verstreute Felsbrocken
     if (zone.name === 'Gipfel') for (let k = 0; k < 7; k++) {
       const v = Math.floor(rr() * 6), sc = 0.5 + rr() * 1.1, R = ROCK_R[v] * sc;
       addRock((rr() * 2 - 1) * (HALF - 5), -(s0 + rr() * CELL), v, sc, R);
     }
   }
+  // Hütten (places.js): auf die tiefste Ecke gestellt (der Sockel reicht nach unten), Kern als Kreise wie in village.js
+  let houses = null;
+  const hBuckets = new Map();
+  function housesGet() {
+    if (houses) return houses;
+    houses = [];
+    for (const H of HOUSES) {
+      const D = DORF[H.m], b = D.body || D, list = [];
+      let lo = Infinity;
+      for (const [lx, lz] of [[-D.hx, D.z0], [D.hx, D.z0], [-D.hx, D.z1], [D.hx, D.z1], [0, 0]]) { const p = toWorld(H, lx, lz); lo = Math.min(lo, height(p.x, p.z)); }
+      const c = toWorld(H, 0, 0), y = lo - 0.02, top = y + D.H;
+      list.push({ m: H.m, v: 0, x: c.x, z: c.z, y, rot: H.rot, scale: 1, R: Math.hypot(D.hx, Math.max(-D.z0, D.z1)), cr: 0, top, bld: true, type: 'haus', dorf: true });
+      const nx = Math.max(1, Math.ceil((2 * b.hx) / 6)), nz = Math.max(1, Math.ceil((b.z1 - b.z0) / 5));
+      const ax = b.hx / nx, az = (b.z1 - b.z0) / nz / 2, cr = Math.min(4.5, Math.hypot(ax, az));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const p = toWorld(H, -b.hx + ax * (2 * i + 1), b.z0 + az * (2 * j + 1));
+        list.push({ m: '', x: p.x, z: p.z, y, rot: 0, scale: 1, R: cr, cr, top, type: 'haus', hidden: true });
+      }
+      for (const T of terrace(H)) list.push({ m: '', x: T.x, z: T.z, y: height(T.x, T.z), rot: 0, scale: 1, R: 1.2, cr: 1.2, top: height(T.x, T.z) + 0.9, type: 'tisch', hidden: true });
+      houses.push({ H, s: H.s, list });
+      // bleiben immer stehen (prune lässt sie liegen), eigene Eimer für die Kollision
+      for (const r of list) { r.fixed = true; rocks.push(r); put(hBuckets, r); }
+    }
+    return houses;
+  }
+  // Arbeiter (crew.js): Zeit stellt ParkPlay weiter; in Node bleiben sie stehen
+  let crew = null;
+  const crewGet = () => crew || (crew = new Crew(line, (x, z) => height(x, z)));
   const treesNear = (z) => {
     const s = -z;
     for (let c = Math.max(0, Math.floor((s - 45) / CELL)); c <= Math.ceil((s + 45) / CELL); c++) cell(c);
@@ -186,6 +221,7 @@ export function makeParkTerrain(line) {
     return blocks;
   };
   const surfaceW = (W, x, z) => {
+    if (skillAt(x, -z).on > 0.5) return GROUND.erde;
     if (!W.path) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
     if (W.out > 0.3 && W.out <= 1) { const F = featureDy(W.path, W.s, W.u); if (F.deck !== null) return GROUND.holz; }
     if (W.out > 0.3) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
@@ -207,8 +243,9 @@ export function makeParkTerrain(line) {
     sample: (x, z) => {
       const dx = farFrom(x, z), plaza = !!onPlaza(x, -z);
       if (dx > FAR && !onPlaza(x, -z, 30)) { const d = dx - 10; return { h: hill(x, z, d), d, surf: GROUND.gras, wet: plaza ? 3 : 0, plaza }; }
-      const W = where(x, z), F = W.path ? featureDy(W.path, W.s, W.u) : null;
-      return { h: heightAt(x, z, W, F), d: plaza ? Math.max(W.out, 3) : W.out, surf: surfaceW(W, x, z), wet: plaza ? 3 : 0, plaza };
+      const W = where(x, z), F = W.path ? featureDy(W.path, W.s, W.u) : null, k = skillBoxK(x, -z);
+      const h = heightAt(x, z, W, F) - (k > 0 ? skillAt(x, -z).h + 0.08 * k : 0);
+      return { h, d: plaza ? Math.max(W.out, 3) : W.out, surf: surfaceW(W, x, z), wet: plaza ? 3 : 0, plaza };
     },
     colliders: (z, cb, x) => {
       treesNear(z);
@@ -218,9 +255,14 @@ export function makeParkTerrain(line) {
         if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
         const rl = rBuckets.get(j);
         if (rl) for (const r of rl) if (r.cr && Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
+        const hl = hBuckets.get(j);
+        if (hl) for (const r of hl) if (r.cr && Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type, top: r.top });
       }
       for (const b of blocksGet()) if (Math.abs(b.z - z) < b.r + 3 && Math.abs(b.x - x) < b.r + 3) cb(b);
+      crewGet().colliders(z, cb, x);
     },
+    crew: crewGet,
+    houses: () => housesGet().map((h) => h.H),
     lifts: liftsGet,
     bounds: () => ({ c: 0, u: HALF }),
     meshEnd: () => Infinity,
@@ -244,7 +286,7 @@ export function makeParkTerrain(line) {
       for (const t of trees) if (!far(t)) trees[n++] = t;
       trees.length = n;
       n = 0;
-      for (const r of rocks) if (!far(r)) rocks[n++] = r;
+      for (const r of rocks) if (!far(r) || r.fixed) rocks[n++] = r;
       rocks.length = n;
       for (const k of buckets.keys()) if (k * BUCKET > zBehind) buckets.delete(k);
       for (const k of rBuckets.keys()) if (k * BUCKET > zBehind) rBuckets.delete(k);
