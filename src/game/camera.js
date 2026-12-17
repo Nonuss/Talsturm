@@ -109,8 +109,8 @@ export class ChaseCam {
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== 0.05) { cam.fov = fov; cam.near = 0.05; cam.updateProjectionMatrix(); }
   }
 
-  /** Braucht die Kamera gerade einen Augenpunkt? (forceChase: Menühintergrund) */
-  wantsEye() { return this.mode === 'fahrer' && !this.forceChase; }
+  /** Braucht die Kamera gerade einen Augenpunkt? (forceChase: Menühintergrund, forceEye: Karte in der Hand) */
+  wantsEye() { return (this.mode === 'fahrer' || this.forceEye) && !this.forceChase; }
 
   /** sp: Spezialtrick-Kamera { mode, u, a0 } mit Gewicht w (0 bis 1), sonst null; eye: Augenpunkt für die Ego-Sicht,
    *  beim Sturz der Kopf der Puppe (Blickrichtung in headF) */

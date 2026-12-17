@@ -38,6 +38,7 @@ import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
 import { BikeSound } from './game/sound.js';
 import { ParkPlay } from './game/parkplay.js';
+import { MapView } from './render/mapview.js';
 
 const qs = new URLSearchParams(location.search);
 /** Grafikkarte, Kerne und Speicher für die Schätzung bei Auto (kurzer Blick über eine Wegwerf-Fläche). */
@@ -106,7 +107,16 @@ const sound = new BikeSound();
 loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
+let dtMap = 0;   // echte Bildzeit für die Karte (läuft auch, wenn das Rad steht)
 const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow }) : null;
+// Trailkarte auf M: hängt an der Kamera; Bild im Leerlauf vorbereiten, sobald die Schriften da sind
+const pmap = PARK ? new MapView(camera, line, terrain.lifts()) : null;
+if (pmap) {
+  scene.add(camera);
+  Promise.all(['800 60px "Big Shoulders Stencil Display"', '600 20px "Instrument Sans"', '700 20px "Instrument Sans"'].map((f) => document.fonts.load(f).catch(() => {})))
+    .then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => pmap.build()), 2500));
+}
+const youDir = { x: 0, z: 0, dx: 0, dz: -1 };
 loop.onZone = (z) => {
   if (!PARK) { hud.zone(z); return; }
   if (z.trail !== lastTrail) { lastTrail = z.trail; hud.zone({ name: z.trail.name, diff: z.trail.diff }); }
@@ -188,6 +198,12 @@ attachKeys(keys, (code) => {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
+  if (code === 'KeyM' && pmap && !(phys.crashed > 0)) {   // Karte raus oder weg; solange sie offen ist, steht das Rad
+    const open = pmap.toggle();
+    if (open) hud.toast('Trailkarte. M steckt sie wieder ein.', 3);
+    return;
+  }
+  if (pmap && pmap.open) return;
   if (park && park.ride) return;   // in der Kabine: nur Leertaste (aussteigen) und Esc
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
   else if (code === 'Space' && park && park.space()) { cam.init = false; cam.egoInit = false; }
@@ -235,7 +251,14 @@ resize();
 
 function view(dt) {
   // Lift: Kamera in der Kabine, Fahrer und Rad warten unsichtbar an der Talstation, die Welt lädt bergauf nach
-  bike.root.visible = !(park && park.ride);
+  bike.root.visible = !(park && park.ride) && !(pmap && pmap.shown && cam.egoOn);
+  if (pmap) {
+    if (park && park.ride) { const c = park.cabin(); Object.assign(youDir, { x: c.x, z: c.z, dx: c.dirX, dz: c.dirZ }); }
+    else Object.assign(youDir, { x: phys.pos.x, z: phys.pos.z, dx: Math.sin(phys.heading), dz: -Math.cos(phys.heading) });
+    pmap.update(dtMap, youDir);
+    const fe = pmap.open || pmap.shown;   // Ego-Sicht, solange die Karte in der Hand ist
+    if (fe !== !!cam.forceEye) { cam.forceEye = fe; cam.init = false; cam.egoInit = false; }
+  }
   if (park && park.ride) {
     const c = park.camera(camera);
     world.update(camera.position, -c.z, c, camera, true);
@@ -266,7 +289,7 @@ function view(dt) {
     dust.emit(rearP, phys.vel, dustRate(phys.speed, phys.skid, surf && surf.name, Q), dt, phys.skid);
   }
   // Ton: stumm in Pause, Menü und im Hintergrund
-  sound.mute(paused || menu.visible || document.hidden || !!auto);
+  sound.mute(paused || menu.visible || document.hidden || !!auto || !!(pmap && pmap.shown));
   const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
   sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name);
   dust.update(dt, camera, renderer.domElement.height);
@@ -297,7 +320,7 @@ function tune(dtReal) {
 function draw() {
   if (post.mode === 'voll') {
     riderP.set(phys.pos.x, phys.pos.y + 0.5, phys.pos.z);
-    post.frame({ rider: riderP, speed: phys.speed, dof: specials.camW, focus: camera.position.distanceTo(riderP) });
+    post.frame({ rider: riderP, speed: pmap && pmap.shown ? 0 : phys.speed, dof: specials.camW, focus: camera.position.distanceTo(riderP) });
   }
   post.render();
 }
@@ -323,7 +346,8 @@ function frame(dtReal) {
   const slow = auto ? 1 : 0.35 + 0.65 * Math.min(1, Math.max(0, (age - 0.1) / 0.8)) ** 2;
   const dts = dtReal * specials.scale * slow;
   if (park) park.tick(paused ? 0 : dtReal);
-  const n = paused || (race && race.state === 'countdown') || (park && park.ride) ? 0 : loop.frame(dts, input(dts));
+  dtMap = paused ? 0 : Math.min(dtReal, 0.1);
+  const n = paused || (race && race.state === 'countdown') || (park && park.ride) || (pmap && pmap.shown) ? 0 : loop.frame(dts, input(dts));
   loop.lerpView(() => { view(Math.min(dts, 0.25)); draw(); });
   return n;
 }
@@ -351,6 +375,7 @@ window.__game = {
     if (!noRender) draw();
   },
   frame,
+  pmap,
   /** Standbild als Daten-URL (Canvas-Export direkt nach dem Zeichnen) */
   shot(type = 'image/jpeg', q = 0.86) { for (let i = 0; i < 12; i++) world.update(camera.position, loop.s, phys.pos); draw(); return canvas.toDataURL(type, q); },
   /** Wartet, bis alle Stücke in Sichtweite fertig sind (Hintergrund-Bau), für Standbilder. */

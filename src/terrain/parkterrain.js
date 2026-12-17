@@ -51,6 +51,13 @@ export function parkHill(x, z) {
   return plazaFlat(x, s, axisY(s) + relief(x, s) * (1 - k)) + flank(x, z);
 }
 
+/** Für die Karte: Baumdichte (je m²) bei x, s nach Bereich und Lichtungen, ohne Rücksicht auf Trails. */
+export function forestDensity(line, x, s) {
+  const zone = line.zoneAt(s), f = fbm(x / 110 + 40, s / 110 - 9);
+  const keep = zone.kind === 'wald' ? (f < 0.36 ? 0.15 : 1) : (f < 0.55 ? 0 : 1);
+  return (DENS[zone.name] || 1 / 60) * paletteAt(line, s).trees * keep;
+}
+
 export function makeParkTerrain(line) {
   const trails = line.trails;
   const whereOn = (path, n) => {
