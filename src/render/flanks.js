@@ -11,7 +11,7 @@ import { HAZE, SUN_DIR } from './sky.js';
 import { paletteAt } from '../trail/biome.js';
 
 export const STRIP = 256;
-const INNER = 160, SETTLE = 190, TOP_STEP = 40;
+const INNER0 = 160, TOP_STEP = 40;   // innerer Rand (Bikepark: line.inner)
 const BACK = 300, AHEAD = 2000;
 
 // Farben linear wie die Fernberge in sky.js: Wald unten, Almen auf flachen Stellen, Fels mit Schichtung, Geröll oben
@@ -41,6 +41,7 @@ function flankColor(x, z, rise, ny, lit, d, P) {
 
 /** Flanke einer Seite zwischen z0 und z1 (Reihenfolge egal). far: bis an den Trail, dort 3 m unter dem Hang. */
 export function buildFlankStrip(line, z0, z1, side, q, far = false) {
+  const INNER = line.inner || INNER0, SETTLE = INNER + 30;
   const zA = Math.max(z0, z1), zB = Math.min(z0, z1);
   const a = q.flankStep, L = VALLEY.top - INNER, b = (TOP_STEP - a) / L;
   // Spaltenabstand wächst linear von a (am Fuß) bis TOP_STEP (oben): d(i) = a/b (e^(b i) - 1)

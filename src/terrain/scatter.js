@@ -1,6 +1,7 @@
 // Streuen je Trailstück [s0, s1]: Bäume (Positionen aus terrain.js, die auch die Kollision nutzt), Steine und Pflanzen.
 // Reine Funktion, gleich bei gleichem Startwert. Item = { m (Modellname), v (Variante), x, z, y, rot, scale }.
 import { mulberry32 } from '../mathutil.js';
+import { branchSpan } from '../render/terrainmesh.js';
 
 const FIRS = ['TreeA', 'TreeB', 'TreeC'], FIR_H = [11.6, 8.6, 14.6], FIR_R = [3.09, 2.75, 3.57];
 const BEECHES = ['BeechA', 'BeechB'], BEECH_H = [17, 14], BEECH_R = [7.94, 6.99];   // R: Kronenradius bei Größe 1
@@ -46,8 +47,10 @@ export function scatter(terrain, line, s0, s1, q) {
   for (const r of terrain.rocks) if (r.m && r.z <= zTop && r.z > zBot) rocks.push({ m: r.m, v: r.v, x: r.x, z: r.z, y: r.y, rot: r.rot, scale: r.scale, r: r.R, tint: terrain.palAt && !/^(Spire|Alm|Dorf)/.test(r.m) ? terrain.palAt(r.z).rock : null });
   rocks.sort((a, b) => b.z - a.z || a.x - b.x);
   const rnd = mulberry32(line.seed * 7919 + Math.round(s0) * 31 + 5);
+  // Pflanzen entlang des Wegs P von a bis b (Bikepark: jeder Trail auf dieser Höhe, sonst die Linie)
+  let P = line, a = s0, b = s1;
   const put = (list, m, v, u0, spread, min, sc) => {
-    const s = s0 + rnd() * (s1 - s0), p = line.at(s), side = rnd() < 0.5 ? -1 : 1;
+    const s = a + rnd() * (b - a), p = P.at(s), side = rnd() < 0.5 ? -1 : 1;
     const u = side * (p.width / 2 + u0 + Math.pow(rnd(), 1.5) * spread);
     const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
     const rot = rnd() * Math.PI * 2, scale = sc[0] + rnd() * (sc[1] - sc[0]);
@@ -55,16 +58,19 @@ export function scatter(terrain, line, s0, s1, q) {
     list.push({ m, v, x, z, y: terrain.height(x, z), rot, scale, tint: pp && pp.plant });
   };
   const pp = terrain.palAtS ? terrain.palAtS((s0 + s1) / 2) : null;
-  const kind = line.zoneAt((s0 + s1) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (s1 - s0) / 64 * (pp ? pp.plants : 1);
+  const paths = line.park ? line.trails.map((t) => [t, ...branchSpan(t, s0, s1)]).filter(([, A, B]) => B - A > 1) : [[line, s0, s1]];
+  for ([P, a, b] of paths) {
+  const kind = P.zoneAt((a + b) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (b - a) / 64 * (pp ? pp.plants : 1);
   if (q.plants > 0) {
     for (let i = 0; i < Math.round(nG * k); i++) { const v = rnd() < 0.5 ? 0 : 1; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.35, 3, 0.3, [0.8, 1.6]); }
     const sand = pp ? pp.sand : 0;   // Rotfels: statt Farnen Wüstenbüsche
     for (let i = 0; i < Math.round(nF * k * (1 - sand)); i++) put(plants, 'Fern', 0, 0.6, 6, 0.3, [0.7, 1.4]);
-    for (let i = 0; i < Math.round(16 * sand * (s1 - s0) / 64); i++) put(plants, 'Shrub', 0, 2, 16, 2, [0.6, 1.5]);
+    for (let i = 0; i < Math.round(16 * sand * (b - a) / 64); i++) put(plants, 'Shrub', 0, 2, 16, 2, [0.6, 1.5]);
     for (let i = 0; i < Math.round(nS * k); i++) put(plants, 'Stump', 0, 1.5, 10, 0.3, [0.8, 1.3]);
-    const [nM, nU] = MEADOW[kind] || MEADOW.flow, km = (s1 - s0) / 64 * (pp ? pp.meadow : 1) * Math.min(1.3, q.plants / 45), moss = pp ? pp.moss : 0;
+    const [nM, nU] = MEADOW[kind] || MEADOW.flow, km = (b - a) / 64 * (pp ? pp.meadow : 1) * Math.min(1.3, q.plants / 45), moss = pp ? pp.moss : 0;
     for (let i = 0; i < Math.round(nM * km); i++) { const v = rnd() < 0.34 ? 1 : 0; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.8, 14, 2, [0.9, 1.9]); }
     for (let i = 0; i < Math.round(nU * km * (1 + moss) * (1 - sand)); i++) put(plants, 'Fern', 0, 2, 18, 2, [0.8, 1.7]);
+  }
   }
   // Flüsse: grüner Saum aus Gras und Büschen am Ufer, Steine im Wasser (nur Bild, keine Kollision)
   if (terrain.rivers) for (const rb of terrain.rivers.ribbons(s0, s1)) {

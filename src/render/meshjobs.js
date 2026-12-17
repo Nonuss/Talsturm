@@ -29,7 +29,10 @@ export function buildPartArrays(terrain, line, k, part, q = null) {
   line.ensure(s1 + 20);
   let m;
   if (part === 'strip') m = buildStripWithBranches(terrain, line, s0, s1, q?.strip || 0.25);
-  else {
+  else if (line.park) {   // Bikepark: ganze Breite gleich fein (Trails liegen überall), etwas gröber als nah am Endlos-Trail
+    const [near, far] = q?.land || [1, 1], st = Math.max(near * 1.5, Math.min(far, 2));
+    m = buildTerrainChunk(terrain, line.at(s0).z, line.at(s1).z, 0, line.halfW, st);
+  } else {
     let xMin = Infinity, xMax = -Infinity;
     for (let s = s0; s <= s1; s += 4) { const x = line.at(s).x; xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); }
     const [near, far] = q?.land || [1, 1];

@@ -11,6 +11,7 @@ const MOSS = [0.25, 0.37, 0.13];   // Moospolster auf Waldboden und Fels
 const KIES = [0.58, 0.56, 0.52], KIES_R = [0.62, 0.52, 0.44], BETT = [0.26, 0.25, 0.21];
 // Sandsteinschichten an steilen Wänden in Rotfels: Creme, Orange, Rotbraun nach der Höhe
 const STRATA = [[0.9, 0.7, 0.52], [0.8, 0.45, 0.26], [0.56, 0.25, 0.15]];
+const PLATZ = [0.55, 0.5, 0.43];   // Kies auf den Plätzen des Bikeparks
 
 const NC = 57;          // Spalten quer über den Streifen
 const SIDE = 2.5;       // Böschung je Seite (wie terrain.js)
@@ -44,7 +45,7 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null
   let k = 0, q = 0;
   for (let r = 0; r < rows; r++) {
     const s = Math.min(s1, s0 + r * step), p = line.at(s), w = p.width / 2;
-    const edge = FOREST.has(p.zone.kind) ? 1 : 2;   // Böschung läuft im Wald in Waldboden aus, sonst in Gras
+    const edge = FOREST.has(terrain.park ? terrain.zoneKindAt(p.z) : p.zone.kind) ? 1 : 2;   // Böschung läuft im Wald in Waldboden aus, sonst in Gras
     const P = terrain.palAt ? terrain.palAt(p.z) : PAL0, sand = P.sand;   // Welt (biome.js)
     const b = bypassAt(line, s);
     let ul = Math.max(w, b ? b.left : 0) + SIDE, ur = Math.max(w, b ? b.right : 0) + SIDE;
@@ -61,7 +62,8 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null
       if (d <= 0) { mix[q] = W[0]; mix[q + 1] = W[1]; mix[q + 2] = W[2]; mix[q + 3] = W[3]; }
       else { const t = smoothstep(0, SIDE, d); mix[q] = 1 - t + (edge === 2 ? t * sand : 0); mix[q + 1] = edge === 1 ? t : 0; mix[q + 2] = edge === 2 ? t * (1 - sand) : 0; mix[q + 3] = 0; }
       q += 4;
-      if (d <= 0) {
+      if (S.plaza) { col = PLATZ.map((v) => v * (0.92 + 0.14 * vnoise(x * 0.8, z * 0.8))); mix[q - 4] = 0.75; mix[q - 3] = 0; mix[q - 2] = 0; mix[q - 1] = 0.25; }
+      else if (d <= 0) {
         const sh = 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);
         const tn = S.surf.name === 'Fels' ? P.fels.map((v, i) => v / COL.Fels[i]) : S.surf.name === 'Gras' ? P.grass.map((v, i) => v / GRASS[i]) : P.erde;
         col = col.map((v, i) => v * tn[i] * sh * (Math.abs(u) > w ? 1.12 : 1));
@@ -100,15 +102,19 @@ export function branchSpan(b, s0, s1) {
 
 /** Trail-Streifen der Hauptlinie von s0 bis s1 samt den Zweigen auf dieser Höhe. */
 export function buildStripWithBranches(terrain, line, s0, s1, step = 0.25) {
-  let m = buildTrailStrip(terrain, line, s0, s1, step);
+  // Bikepark: die Achse ist kein Trail; Streifen der Trails enden am Rand der Plätze
+  let m = line.virtual ? null : buildTrailStrip(terrain, line, s0, s1, step);
   for (const b of line.branches || []) {
     if (b.SM[b.end] < s0 || b.SM[0] >= s1) continue;
-    const [t0, t1] = branchSpan(b, s0, s1);
+    let [t0, t1] = branchSpan(b, s0, s1);
+    if (b.isPark) { t0 = Math.max(t0, b.stripA); t1 = Math.min(t1, b.stripB); }
+    if (t1 - t0 < 0.5) continue;
+    if (!m) { m = buildTrailStrip(terrain, b, t0, t1, step); continue; }
     if (t1 - t0 < 0.5) continue;
     const under = (x, z) => { const n = line.nearest(x, z); return Math.abs(n.u) < line.widthAt(n.s) / 2 + SIDE + 0.3; };
-    m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, step, under));
+    m = mergeMesh(m, buildTrailStrip(terrain, b, t0, t1, step, line.virtual ? null : under));
   }
-  return m;
+  return m || { positions: new Float32Array(9), colors: new Float32Array(9), mix: new Float32Array(12), index: new Uint32Array(0) };
 }
 
 /** Spalten quer: im Band [a, b] (rund um den Trail) mit step, außerhalb mit outer, Ränder genau bei xC ± halfW. */
@@ -140,7 +146,7 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1, opts = {
       const S = terrain.sample(x, z), h = S.h, d = S.d;
       const y = d < SIDE ? h - 0.3 * (1 - d / SIDE) : h;
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
-      dist[k / 3] = d; wet[k / 3] = S.wet || 0;
+      dist[k / 3] = d; wet[k / 3] = S.plaza ? 3 : S.wet || 0;
       k += 3;
     }
   }
@@ -178,7 +184,7 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1, opts = {
       // Kiesufer und Bett: Erdtextur mit Kieseln, eigene Farbe
       mix[i * 4] = 0.7; mix[i * 4 + 1] = 0; mix[i * 4 + 2] = 0; mix[i * 4 + 3] = 0.3;
       const nk = 0.88 + 0.24 * vnoise(x * 0.9, z * 0.9);
-      for (let j = 0; j < 3; j++) colors[o + j] = clamp((wet[i] === 2 ? BETT[j] : KIES[j] + (KIES_R[j] - KIES[j]) * P.sand) * nk, 0, 1);
+      for (let j = 0; j < 3; j++) colors[o + j] = clamp((wet[i] === 3 ? PLATZ[j] : wet[i] === 2 ? BETT[j] : KIES[j] + (KIES_R[j] - KIES[j]) * P.sand) * nk, 0, 1);
     }
   }
   return { positions, colors, mix, index: grid(nz, nx) };

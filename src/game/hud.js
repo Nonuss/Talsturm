@@ -1,5 +1,5 @@
 // Anzeige: Tempo, Strecke, Schild beim Eintritt in einen Abschnitt (Name und Schwierigkeit), Tricks und Punkte.
-const DIFF = { blau: ['#2F6FD6', 'Blau'], rot: ['#D33A2C', 'Rot'], schwarz: ['#1A1A1A', 'Schwarz'] };
+const DIFF = { gruen: ['#2E8B46', 'Grün'], blau: ['#2F6FD6', 'Blau'], rot: ['#D33A2C', 'Rot'], schwarz: ['#1A1A1A', 'Schwarz'] };
 
 export class Hud {
   constructor(root = document.getElementById('hud')) {

@@ -42,7 +42,7 @@ export class Menu {
     this.root.hidden = true;
     parent.append(this.root);
     this.view = null; this.prev = null;
-    this.onEndlos = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = this.onGrafik = null;
+    this.onEndlos = this.onPark = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = this.onGrafik = null;
     this.grafik = { choice: 'auto', tier: 'high' };   // von main.js gesetzt
     addEventListener('keydown', (e) => this._key(e));
   }
@@ -107,6 +107,7 @@ export class Menu {
     const nav = h('nav', 'm-list');
     nav.setAttribute('aria-label', 'Hauptmenü');
     this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
+    this._button('Scirotrail', 'Bikepark mit Gondel und sieben Trails', () => this.onPark?.(), nav);
     this._button('Rennen', `Grathang · ${best ? `Bestzeit ${formatTime(best)}` : 'noch keine Bestzeit'}`, () => this.onRennen?.(), nav);
     this._button('Steuerung', '', () => this.show('steuerung'), nav);
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);

@@ -13,6 +13,7 @@ import { Forest } from './forest.js';
 import { rockForms } from './rockforms.js';
 import { almForms } from './almforms.js';
 import { scatter } from '../terrain/scatter.js';
+import { branchSpan } from './terrainmesh.js';
 import { makeWaterMaterial, waterRibbon } from './water.js';
 import { Mist } from './mist.js';
 import { Meadow } from './meadow.js';
@@ -21,8 +22,8 @@ export { SUN_DIR };
 
 const BACK = 150;
 const GRASS0 = [0.36, 0.45, 0.3];   // Gras im Sommerwald (biome.js), Bezug für die Tönung der Halme
-const DIFF_COL = { blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
-const HARDER = { blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
+const DIFF_COL = { gruen: 0x2e8b46, blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
+const HARDER = { gruen: 'blau', blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 const PAPIER = '#eee9dd', SIGN_FONT = '800 82px "Big Shoulders Stencil Display", Impact, sans-serif';
 
 /** Was der Netzbau im Hintergrund von der Grafikstufe braucht (Q selbst lässt sich nicht verschicken). */
@@ -122,8 +123,11 @@ export class GreyWorld {
     fg.userData.part = 'forest';
     g.add(fg);
     fg.add(this.forest.build(scatter(this.terrain, this.line, s0, s1, Q)));
-    this._signs(fg, s0, s1);
-    this._decks(fg, s0, s1);
+    if (this.line.park) this._parkSigns(fg, s0, s1);
+    else this._signs(fg, s0, s1);
+    // Stege und Brücken: im Bikepark je Trail auf dieser Höhe
+    if (this.line.park) for (const t of this.line.trails) { const [a, b] = branchSpan(t, s0, s1); if (b - a > 0.01) this._decks(fg, a, b, t); }
+    else this._decks(fg, s0, s1);
   }
 
   /** Grafikstufe wurde zur Fahrt gesenkt (graphics.js): neue Stücke bauen mit dem neuen Gitter, Sicht voraus kürzer. */
@@ -199,6 +203,39 @@ export class GreyWorld {
     for (const b of line.branches || []) if (b.sFork >= s0 && b.sFork < s1) this._forkSign(g, b);
   }
 
+  /** Bikepark: am Anfang jedes Trails ein Wegweiser mit Name und Farbe, an Umfahrungen die kleinen Schilder wie im Endlos. */
+  _parkSigns(g, s0, s1) {
+    for (const t of this.line.trails) {
+      const [a, b] = branchSpan(t, s0, s1);
+      if (b - a < 0.01) continue;
+      const s = t.stripA + 4;
+      if (s >= a && s < b) {
+        const p = t.at(s), side = p.heading > 0 ? -1 : 1, u = side * (p.width / 2 + 1.2);
+        const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u, y = this.terrain.height(x, z);
+        const post = new THREE.Mesh(this.gBox, this.mPost);
+        post.scale.set(0.12, 2.1, 0.12); post.position.set(x, y + 1.05, z); post.castShadow = true;
+        const board = new THREE.Mesh(this.gBox, [this.mPost, this.mPost, this.mPost, this.mPost, this._signFace(t.name.toUpperCase(), -side, t.diff), this.mPost]);
+        board.scale.set(1.5, 0.34, 0.05); board.position.set(x - Math.cos(p.heading) * side * 0.4, y + 1.85, z - Math.sin(p.heading) * side * 0.4);
+        board.rotation.y = -p.heading; board.castShadow = true;
+        g.add(post, board);
+      }
+      for (const f of t.features) {
+        if (!f.bypass) continue;
+        const q = f.bypass.s0 - 8;
+        if (q < a || q >= b) continue;
+        const p = t.at(q), sd = f.bypass.side, diff = t.zoneAt(f.s0).diff;
+        for (const [u, d] of [[-sd * (p.width / 2 + 0.6), HARDER[diff]], [sd * (p.width / 2 + 0.6), 'blau']]) {
+          const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u, y = this.terrain.height(x, z);
+          const post = new THREE.Mesh(this.gBox, this.mPost), board = new THREE.Mesh(this.gBox, this.mSign[d]);
+          post.scale.set(0.1, 1.2, 0.1); post.position.set(x, y + 0.6, z);
+          board.scale.set(0.4, 0.28, 0.04); board.position.set(x, y + 1.06, z); board.rotation.y = -p.heading;
+          post.castShadow = board.castShadow = true;
+          g.add(post, board);
+        }
+      }
+    }
+  }
+
   /** Wegweiser an einer Gabel: oben die Sprunglinie mit Pfeil zu ihrer Seite, darunter die Hauptlinie mit ihrem Namen. */
   _forkSign(g, b) {
     const { line } = this;
@@ -250,8 +287,8 @@ export class GreyWorld {
     return m;
   }
 
-  _decks(g, s0, s1) {
-    const { line } = this, planks = [];
+  _decks(g, s0, s1, line = this.line) {
+    const planks = [];
     for (const f of line.features) if (f.type === 'sky' && f.s1 >= s0 && f.s0 < s1) buildSkyDeck(g, line, this.terrain, f, s0, s1, this.gBox, this.mPlank, this.mPost);
     for (const f of line.features) {
       if (f.type !== 'deck' || f.s1 < s0 || f.s0 >= s1) continue;
@@ -302,7 +339,7 @@ export class GreyWorld {
   _water(g, f) {
     if (!this.mWater) { this.mWater = makeWaterMaterial(this.scene, SUN_DIR); if (this.scene.fog) this.mWater.uniforms.uHz.value = this.scene.fog.color; }
     const G = f.gap, T = f.p.T;
-    if (!G.chasm) { for (const rb of this.terrain.rivers.ribbons(f.sLip - 0.01, f.sLip + 0.01)) g.add(waterRibbon(rb.rows, rb.flow, this.mWater)); return; }
+    if (!G.chasm) { if (this.terrain.rivers) for (const rb of this.terrain.rivers.ribbons(f.sLip - 0.01, f.sLip + 0.01)) g.add(waterRibbon(rb.rows, rb.flow, this.mWater)); return; }
     const p = this.line.at(f.sLip + T / 2), q = this.line.at(f.sLip + T / 2 + 1), cs = Math.cos(p.heading), sn = Math.sin(p.heading);
     if (G.fy === undefined) this.terrain.height(p.x, p.z);   // legt die Sohle fest
     const fl = Math.hypot(q.x - p.x, q.z - p.z), fx = (q.x - p.x) / fl, fz = (q.z - p.z) / fl, L = G.half + G.fade * 0.1, rows = [];

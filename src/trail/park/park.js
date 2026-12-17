@@ -28,7 +28,7 @@ export function profileGrade(s) {
 const AY = new Float64Array(END + 2);
 for (let s = 1; s <= END + 1; s++) AY[s] = AY[s - 1] - profileGrade(s - 0.5);
 export function axisY(s) {
-  if (s <= 0) return 0;
+  if (s <= 0) return -0.35 * Math.pow(Math.max(0, -s - 10), 1.15);   // hinter dem Gipfel fällt der Grat ab
   if (s >= END) return AY[END] - 0.03 * (s - END);
   const i = Math.floor(s), f = s - i;
   return AY[i] + (AY[i + 1] - AY[i]) * f;
@@ -121,6 +121,12 @@ export class ParkTrail {
     while (a < n - 1 && onPlaza(a, P0)) a++;
     while (b > 0 && onPlaza(b, P1)) b--;
     this.blocks = [[-50, a + 15], [b - 15, n + 50]];
+    // Trail-Streifen beginnen und enden 3 m im Platz (der Platz selbst ist Kies im Gelände)
+    const inP = (i, P) => Math.hypot(X[i] - P.x, S[i] - P.s) < P.r - 3;
+    let sa = 0, sb = n - 1;
+    while (sa < n - 1 && inP(sa, P0)) sa++;
+    while (sb > 0 && inP(sb, P1)) sb--;
+    this.stripA = sa; this.stripB = sb;
   }
 
   _bankRaw(i) {
@@ -180,7 +186,19 @@ export class ParkTrail {
     this._placing = true;
     while (this.featZone < zi) {
       const z = this.zones[++this.featZone];
-      this.features.push(...placeFeatures(this, z, this.blocks));
+      const fresh = placeFeatures(this, z, this.blocks);
+      // dicht folgende Umfahrungen auf dieselbe Seite und im selben Abschnitt zu einer verbinden (kein Zickzack am Drop)
+      let prev = null;
+      for (let k = this.features.length - 1; k >= 0 && !prev; k--) if (this.features[k].bypass) prev = this.features[k];
+      for (const f of fresh) {
+        if (!f.bypass) continue;
+        if (prev && f.bypass.s0 - prev.bypass.s1 < 20) {
+          f.bypass.side = prev.bypass.side;
+          if (fresh.includes(prev)) { prev.bypass.s1 = f.bypass.s0; f.bypass.offset = Math.max(f.bypass.offset, prev.bypass.offset); prev.bypass.offset = f.bypass.offset; }
+        }
+        prev = f;
+      }
+      this.features.push(...fresh);
     }
     this._placing = false;
   }

@@ -26,8 +26,9 @@ export class GameLoop {
   /** Auf den Trail an Strecke s setzen (Mitte, ohne Hindernis in der Nähe); rolling: mit Schwung statt im Stand. */
   place(s, rolling = false, ahead = false, path = this.line) {
     // auf dem Zweig nahe der Gabel: auf die Hauptlinie davor
-    if (path !== this.line && s < 3) { s = path.sFork + s; path = this.line; }
+    if (path !== this.line && path.sFork !== undefined && s < 3) { s = path.sFork + s; path = this.line; }
     let r = this.terrain.respawnAt(Math.max(0, s), ahead, path);
+    path = r.path || path;   // Bikepark: die Achse ist kein Weg, der Startplatz liegt auf einem Trail
     const next = (q) => path.features.find((f) => f.sLip !== undefined && f.sLip > q && f.sLip < q + 80);
     let lip = rolling ? next(r.s) : null;
     // vor die Gabelung zurück, außer beim Setzen hinter ein Hindernis (sonst landet man wieder davor)

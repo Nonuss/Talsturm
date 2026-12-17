@@ -4,7 +4,7 @@
 // Etappen: [Abschnittsart, Schwierigkeit, Ziele [[x, s], ...]]; die Linie folgt den Zielen mit begrenzter Richtung.
 
 export const PARK_W = 205;        // Trails bleiben innerhalb ±PARK_W
-export const INNER = 225;         // ab hier steigen die Bergflanken
+export const INNER = 238;         // ab hier steigen die Bergflanken (Gelände-Stücke enden bei HALF)
 export const HALF = 250;          // Gelände-Stücke reichen bis ±HALF
 
 // Gefälle der Achse: [bis s, Gefälle]; an den Grenzen über ±25 m weich. Steilstufen (0,36 bis 0,38) wechseln mit

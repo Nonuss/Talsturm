@@ -1,0 +1,241 @@
+// Gelände des Bikeparks Scirotrail (Entwurf 2026-12-17-scirotrail-design.md), gleiche Schnittstelle wie terrain.js.
+// Hang: Achsenhöhe (Profil des Bergs) bei gleichem s, dazu Relief abseits der Trails, ebene Plätze und ab INNER die Flanken.
+// Die Trails sind wie Zweige flach in den Hang geschnitten; es gilt immer der nächste Trail (wie an einer Gabel).
+// Wald über die ganze Breite nach Bereichen der Achse (Alm oben, Bergwald, Talwald, Wiesen im Tal), mit Lichtungen.
+import { clamp, smoothstep, fbm, mulberry32 } from '../mathutil.js';
+import { featureDy, bypassAt, nearFeature } from '../trail/features.js';
+import { GROUND } from '../bike/physics.js';
+import { valleyRise } from './valley.js';
+import { paletteAt } from '../trail/biome.js';
+import { axisY, plazaFlat } from '../trail/park/park.js';
+import { PLAZAS, INNER, HALF } from '../trail/park/plan.js';
+
+const BLEND = 2.5, CLEAR = 2.5, EDGE = 8;
+const CELL = 16, BUCKET = 8, FAR = 40;
+const LIFT = 14;   // Schneise der Gondel: keine Bäume
+const PL = Object.values(PLAZAS);
+// Bäume je m² nach Bereich der Achse (ParkLine.zones), dazu Felsbrocken je Stück auf der Gipfel-Alm
+const DENS = { Gipfel: 1 / 2600, Bergwald: 1 / 40, Mittelstation: 1 / 500, Talwald: 1 / 36, Tal: 1 / 420 };
+const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
+const ROCK_R = [1.47, 2.04, 1.09, 1.06, 1.65, 2.4], ROCK_TOP = [0.94, 1.45, 0.81, 1.53, 1.06, 1.02];
+const ROCK_N = { wald: 4, kehren: 6, drop: 8, platten: 14, holz: 3, flow: 2, sprung: 2, mega: 1, alm: 3 };   // je 64 m Trail
+
+/** Anteil eines Platzes an x, s (1 innen, 0 ab 25 m außerhalb) und der Platz selbst. */
+function plazaK(x, s) {
+  let k = 0, P = null;
+  for (const Q of PL) {
+    const d = Math.hypot(x - Q.x, s - Q.s);
+    if (d > Q.r + 25) continue;
+    const v = 1 - smoothstep(Q.r, Q.r + 25, d);
+    if (v > k) { k = v; P = Q; }
+  }
+  return { k, P };
+}
+const onPlaza = (x, s, pad = 0) => PL.find((Q) => Math.hypot(x - Q.x, s - Q.s) < Q.r + pad) || null;
+
+/** Relief abseits der Trails (m): sanfte Wellen und große Rücken, auf Plätzen keins. */
+const relief = (x, s) => 2.2 * (fbm(x / 50 + 100, s / 50) * 2 - 1) + 6 * (fbm(x / 230 + 7, s / 260 + 3) * 2 - 1);
+
+/** Flanken: am Gipfel niedrig (Rundblick), zum Tal hin volle Höhe. */
+const flank = (x, z) => valleyRise(x, z, 0, INNER) * (0.12 + 0.88 * smoothstep(250, 1600, -z));
+
+/** Hang weit weg von Trails (ohne Platz-Rücksicht auf Trails): für Flanken und Fernsicht. */
+export function parkHill(x, z) {
+  const s = -z, { k } = plazaK(x, s);
+  return plazaFlat(x, s, axisY(s) + relief(x, s) * (1 - k)) + flank(x, z);
+}
+
+export function makeParkTerrain(line) {
+  const trails = line.trails;
+  const whereOn = (path, n) => {
+    const p = path.at(n.s), w = p.width / 2;
+    let uL = -w, uR = w;
+    const b = bypassAt(path, n.s);
+    if (b) { uR = Math.max(w, b.right); uL = -Math.max(w, b.left); }
+    const out = n.u > uR ? n.u - uR : n.u < uL ? uL - n.u : 0;
+    return { s: n.s, u: n.u, p, uL, uR, out, path };
+  };
+  const NONE = { out: 99, path: null };
+  const where = (x, z) => {
+    let W = NONE;
+    for (const t of line.trailsAt(z, 25)) {
+      const n = t.nearest(x, z);
+      if (n.s < 0 || n.s > t.end) continue;
+      const B = whereOn(t, n);
+      if (B.out < W.out || (B.out === 0 && W.out === 0 && Math.abs(B.u) < Math.abs(W.u))) W = B;
+    }
+    return W;
+  };
+  // Hang an x, z mit Abstand out zum nächsten Trail: Relief erst ab 3 m, voll ab 20 m
+  const hill = (x, z, out) => {
+    const s = -z, { k } = plazaK(x, s);
+    return plazaFlat(x, s, axisY(s) + relief(x, s) * (1 - k) * smoothstep(3, 20, out)) + flank(x, z);
+  };
+  const heightAt = (x, z, W, F) => {
+    if (!W.path) return hill(x, z, 99);
+    const uc = clamp(W.u, W.uL, W.uR);
+    const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
+    let h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+    // auf dem Platz eben: Trail läuft weich in die Fläche aus
+    const s = -z, Q = onPlaza(x, s, 4);
+    if (Q) h += (Q.y - h) * (1 - smoothstep(Q.r - 4, Q.r + 4, Math.hypot(x - Q.x, s - Q.s)));
+    return h;
+  };
+  const height = (x, z) => { const W = where(x, z); return heightAt(x, z, W, W.path ? featureDy(W.path, W.s, W.u) : null); };
+  const ground = (x, z, y) => {
+    const W = where(x, z);
+    if (W.path && (W.out <= 0 || (W.out <= 1 && W.uR - W.uL > W.p.width + 0.01))) {
+      const f = featureDy(W.path, W.s, W.u);
+      if (f.deck !== null) { const top = W.p.y + f.deck; if (y >= top - 0.3) return top; }
+    }
+    return height(x, z);
+  };
+
+  // Schnellweg für Netze: je Zeile z die x-Bereiche der Trails in ±60 m; weiter als FAR davon gilt reiner Hang
+  let memoZ = NaN, spans = [];
+  const farFrom = (x, z) => {
+    if (z !== memoZ) {
+      memoZ = z; spans = [];
+      for (const t of line.trailsAt(z, 60)) {
+        const a = Math.max(0, Math.floor(t.sAtZ(z + 60))), b = Math.min(t.end, Math.ceil(t.sAtZ(z - 60)));
+        let lo = Infinity, hi = -Infinity;
+        for (let i = a; i <= b; i++) { lo = Math.min(lo, t.X[i]); hi = Math.max(hi, t.X[i]); }
+        spans.push(lo, hi);
+      }
+    }
+    let d = Infinity;
+    for (let i = 0; i < spans.length; i += 2) d = Math.min(d, Math.max(0, spans[i] - x, x - spans[i + 1]));
+    return d;
+  };
+
+  const trees = [], buckets = new Map(), cells = new Set(), rocks = [], rBuckets = new Map();
+  const put = (map, o) => { const key = Math.floor(o.z / BUCKET); if (!map.has(key)) map.set(key, []); map.get(key).push(o); };
+  const outAt = (x, z) => (farFrom(x, z) > FAR ? 99 : where(x, z).out);
+  const placeOk = (x, z, min) => {
+    const W = where(x, z);
+    return W.out >= min && (W.out >= 2 || !W.path || !nearFeature(W.path, W.s, 2)) && !onPlaza(x, -z, 2);
+  };
+  function cell(c) {
+    if (cells.has(c)) return;
+    cells.add(c);
+    const rnd = mulberry32(line.seed * 4099 + c * 2654435 + 11), s0 = c * CELL;
+    const zone = line.zoneAt(s0 + CELL / 2), pal = paletteAt(line, s0 + CELL / 2);
+    const n = Math.round(CELL * 2 * HALF * (DENS[zone.name] || 1 / 60) * pal.trees);
+    for (let k = 0; k < n; k++) {
+      const s = s0 + rnd() * CELL, x = (rnd() * 2 - 1) * (HALF - 2), z = -s, keep = rnd(), hr = rnd(), rr = rnd();
+      if (Math.abs(x) < LIFT || onPlaza(x, s, 8)) continue;
+      // Lichtungen im Wald, Baumgruppen auf den Wiesen
+      const f = fbm(x / 110 + 40, s / 110 - 9);
+      if (zone.kind === 'wald' ? f < 0.36 && keep < 0.85 : f < 0.55) continue;
+      const out = outAt(x, z);
+      if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out)) continue;
+      const t = { x, z, r: 0.18 + rr * 0.22, h: (14 + hr * 16) * pal.treeH * (zone.kind === 'alm' ? 0.75 : 1) };
+      trees.push(t); put(buckets, t);
+    }
+    // Steine neben den Trails, ganzer Umriss mindestens 0,3 m neben jedem Fahrbereich
+    const rr = mulberry32(line.seed * 6151 + c * 7919 + 5);
+    const addRock = (x, z, v, sc, R) => {
+      const W = where(x, z);
+      if (W.out < R + 0.3 || (W.path && W.out < R + 2 && nearFeature(W.path, W.s, 8)) || onPlaza(x, -z, R + 3) || Math.abs(x) < LIFT - 4) return;
+      for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; if (where(x + Math.cos(a) * R, z + Math.sin(a) * R).out < 0.3) return; }
+      const y = height(x, z), r = { m: ROCKS[v], v, x, z, y, rot: rr() * Math.PI * 2, scale: sc, R, cr: R * 0.75, top: y + ROCK_TOP[v] * sc * 0.9 };
+      rocks.push(r); put(rBuckets, r);
+    };
+    for (const t of line.trailsAt(-s0, 0)) {
+      const a = t.sAtZ(-s0), b = t.sAtZ(-s0 - CELL);
+      if (b - a < 1) continue;
+      const kind = t.zoneAt((a + b) / 2).kind, nR = (ROCK_N[kind] ?? 2) * (b - a) / 64;
+      const cnt = Math.floor(nR) + (rr() < nR % 1 ? 1 : 0);
+      for (let k = 0; k < cnt; k++) {
+        const v = Math.floor(rr() * 6), sc = 0.35 + rr() * 0.75, R = ROCK_R[v] * sc;
+        const p = t.at(a + rr() * (b - a)), u = (rr() < 0.5 ? -1 : 1) * (p.width / 2 + R + 0.5 + Math.pow(rr(), 1.5) * 7);
+        addRock(p.x + Math.cos(p.heading) * u, p.z + Math.sin(p.heading) * u, v, sc, R);
+      }
+    }
+    // Gipfel-Alm: verstreute Felsbrocken
+    if (zone.name === 'Gipfel') for (let k = 0; k < 7; k++) {
+      const v = Math.floor(rr() * 6), sc = 0.5 + rr() * 1.1, R = ROCK_R[v] * sc;
+      addRock((rr() * 2 - 1) * (HALF - 5), -(s0 + rr() * CELL), v, sc, R);
+    }
+  }
+  const treesNear = (z) => {
+    const s = -z;
+    for (let c = Math.max(0, Math.floor((s - 45) / CELL)); c <= Math.ceil((s + 45) / CELL); c++) cell(c);
+  };
+  const surfaceW = (W, x, z) => {
+    if (!W.path) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
+    if (W.out > 0.3 && W.out <= 1) { const F = featureDy(W.path, W.s, W.u); if (F.deck !== null) return GROUND.holz; }
+    if (W.out > 0.3) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
+    return GROUND[featureDy(W.path, W.s, W.u).surface];
+  };
+
+  return {
+    park: true,
+    height,
+    ground,
+    normal: (x, z, y, out) => {
+      const e = 0.1;
+      const hx = (ground(x + e, z, y) - ground(x - e, z, y)) / (2 * e), hz = (ground(x, z + e, y) - ground(x, z - e, y)) / (2 * e);
+      return out.set(-hx, 1, -hz).normalize();
+    },
+    surface: (x, z) => surfaceW(where(x, z), x, z),
+    edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
+    /** Höhe, Abstand zum Fahrbereich, Bodenart und ob auf einem Platz (für den Netzbau). */
+    sample: (x, z) => {
+      const dx = farFrom(x, z), plaza = !!onPlaza(x, -z);
+      if (dx > FAR && !onPlaza(x, -z, 30)) { const d = dx - 10; return { h: hill(x, z, d), d, surf: GROUND.gras, wet: plaza ? 3 : 0, plaza }; }
+      const W = where(x, z), F = W.path ? featureDy(W.path, W.s, W.u) : null;
+      return { h: heightAt(x, z, W, F), d: plaza ? Math.max(W.out, 3) : W.out, surf: surfaceW(W, x, z), wet: plaza ? 3 : 0, plaza };
+    },
+    colliders: (z, cb, x) => {
+      treesNear(z);
+      const k = Math.floor(z / BUCKET);
+      for (let j = k - 1; j <= k + 1; j++) {
+        const list = buckets.get(j);
+        if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
+        const rl = rBuckets.get(j);
+        if (rl) for (const r of rl) if (r.cr && Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
+      }
+    },
+    bounds: () => ({ c: 0, u: HALF }),
+    meshEnd: () => Infinity,
+    centerX: () => 0,
+    trees,
+    rocks,
+    villages: { flat: (x, z, y) => y, blocked: () => false },
+    rivers: null,
+    treesNear,
+    trailDist: (x, z) => outAt(x, z),
+    placeOk,
+    where,
+    plazaAt: (x, z, pad = 0) => onPlaza(x, -z, pad),
+    zoneKindAt: (z) => line.zoneAt(-z).kind,
+    palAt: (z) => paletteAt(line, -z),
+    palAtS: (s) => paletteAt(line, s),
+    /** Bäume und Steine weiter als 400 m entfernt freigeben (Lift fährt zurück nach oben: Stücke entstehen gleich neu). */
+    prune(zBehind) {
+      const far = (o) => o.z > zBehind;
+      let n = 0;
+      for (const t of trees) if (!far(t)) trees[n++] = t;
+      trees.length = n;
+      n = 0;
+      for (const r of rocks) if (!far(r)) rocks[n++] = r;
+      rocks.length = n;
+      for (const k of buckets.keys()) if (k * BUCKET > zBehind) buckets.delete(k);
+      for (const k of rBuckets.keys()) if (k * BUCKET > zBehind) rBuckets.delete(k);
+      for (const c of cells) if ((c + 1) * CELL < -zBehind) cells.delete(c);
+    },
+    /** Startplatz auf einem Trail: Mitte ohne Hindernis im Umkreis von 4 m, lieber zurück als vor. */
+    respawnAt(s, ahead = false, path = trails[0]) {
+      if (!path || path.virtual) { path = trails[0]; s = 5; }
+      path.ensure(s + 60);
+      const clear = (q) => !path.features.some((f) => q + 4.5 >= f.s0 && q - 4.5 <= f.s1);
+      let back = clamp(s, 0, path.end);
+      while (!ahead && back > Math.max(0, s - 80) && !clear(back)) back -= 0.5;
+      let r = back;
+      if (!clear(back)) { r = s; while (!clear(r) && r < path.end) r += 0.5; }
+      const p = path.at(r);
+      return { s: r, x: p.x, z: p.z, heading: p.heading, path };
+    },
+  };
+}

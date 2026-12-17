@@ -224,6 +224,7 @@ export function branchesAt(line, z, margin = 20) {
 
 /** Auf welchem Weg fährt man bei x, z? Hauptlinie oder Zweig; prev bleibt bei Gleichstand (0,5 m Spielraum). */
 export function locate(line, x, z, prev = line) {
+  if (line.virtual) return locatePark(line, x, z, prev);
   const n = line.nearest(x, z);
   // Maß: Abstand zur Mitte des Wegs (nicht zum Rand, sonst zöge ein breiter Zweig schon an der Gabel)
   let best = { path: line, s: n.s, u: n.u, sMain: n.s }, score = Math.abs(n.u) - (prev === line ? 0.5 : 0);
@@ -237,6 +238,19 @@ export function locate(line, x, z, prev = line) {
     }
   }
   return best;
+}
+
+/** Bikepark: nächster Trail (Mitte); vor Anfang oder hinter Ende zählt der Abstand zum Endpunkt (auf den Plätzen). */
+function locatePark(line, x, z, prev) {
+  let best = null, score = Infinity;
+  for (const t of line.trailsAt(z, 40)) {
+    const m = t.nearest(x, z), sc0 = m.s < 0 ? Math.hypot(t.X[0] - x, t.Z[0] - z) : m.s > t.end ? Math.hypot(t.X[t.end] - x, t.Z[t.end] - z) : Math.abs(m.u);
+    const sc = sc0 - (prev === t ? 0.5 : 0), s = clamp(m.s, 0, t.end);
+    if (sc < score) { score = sc; best = { path: t, s, u: m.u, sMain: t.mainS(s) }; }
+  }
+  if (best) return best;
+  const t = prev && !prev.virtual ? prev : line.trails[0], s = clamp(t.nearest(x, z).s, 0, t.end);
+  return { path: t, s, u: 0, sMain: t.mainS(s) };
 }
 
 /** Weg zum Lenken und Tempo: ab 40 m vor einer Gabel schon der gewünschte Weg (Sprunglinie oder nicht; Strecke ab der Gabel genähert). */

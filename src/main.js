@@ -55,8 +55,9 @@ const G = initialTier(store, qs.get('q'), hardware());
 setTier(G.tier);
 const tuner = new AutoTuner({ choice: G.fromUrl ? G.tier : G.choice, tier: G.tier, store });
 const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
-const MODE = qs.get('mode');   // 'rennen' | 'endlos' | null (Titelmenü)
-const RACE = MODE === 'endlos' ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
+const MODE = qs.get('mode');   // 'rennen' | 'endlos' | 'park' | null (Titelmenü)
+const PARK = MODE === 'park';   // Bikepark Scirotrail
+const RACE = MODE === 'endlos' || PARK ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
@@ -66,7 +67,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 20000);
 
-const line = RACE ? makeLine({ course: RACE.id }) : new TrailLine(seed);
+const line = PARK ? makeLine({ park: 'scirotrail' }) : RACE ? makeLine({ course: RACE.id }) : new TrailLine(seed);
 const terrain = makeTerrain(line);
 const phys = new BikePhysics(terrain);
 const world = new GreyWorld(scene, line, terrain);
@@ -102,12 +103,17 @@ const tricks = new Tricks();
 const specials = new Specials();
 const sound = new BikeSound();
 loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
-loop.onZone = (z) => hud.zone(z);
+// Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
+let lastTrail = null;
+loop.onZone = (z) => {
+  if (!PARK) { hud.zone(z); return; }
+  if (z.trail !== lastTrail) { lastTrail = z.trail; hud.zone({ name: z.trail.name, diff: z.trail.diff }); }
+};
 
 // Rennen: Uhr in den festen Schritten der Schleife, Zurücksetzen ab 3 m außerhalb des Absperrbands (Uhr läuft weiter)
 let race = null, rhud = null;
 // Endlos: Starttor mit Starthaus kurz vor dem Fahrer (er startet bei 5 m)
-if (!RACE) document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildStartProps(line, terrain, Q, 6.5)));
+if (!RACE && !PARK) document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildStartProps(line, terrain, Q, 6.5)));
 if (RACE) {
   race = new Race(RACE);
   rhud = new RaceHud();
@@ -149,11 +155,12 @@ const toMenu = () => {
   menu.show('titel', { best: race.best });
 };
 menu.onEndlos = () => { const u = new URL(location.href); u.searchParams.set('mode', 'endlos'); location.href = u; };
+menu.onPark = () => { const u = new URL(location.href); u.searchParams.set('mode', 'park'); location.href = u; };
 menu.onRennen = () => { menu.hide(); auto = null; paused = false; startRace(); };
 menu.onWeiter = () => { menu.hide(); paused = false; };
 menu.onNeustart = () => {
   menu.hide(); paused = false;
-  if (race) startRace(); else { loop.place(5); tricks.reset(); }
+  if (race) startRace(); else if (PARK) toSummit(); else { loop.place(5); tricks.reset(); }
 };
 menu.onMenu = toMenu;
 menu.grafik = { choice: G.fromUrl ? G.tier : G.choice, tier: Q.tier };
@@ -180,6 +187,7 @@ attachKeys(keys, (code) => {
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
+  else if (code === 'Space' && PARK && liftHere()) { toSummit(); hud.toast('Mit der Gondel auf den Gipfel.', 3); }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
   else if (code === 'KeyT') sound.toggle();
@@ -189,6 +197,22 @@ attachKeys(keys, (code) => {
     if (msg) tricks.flash = { text: msg, t: 1.4 };
   }
 });
+// Bikepark: Start auf dem Gipfel; an Tal und Mittelstation bringt die Gondel (vorerst ein Sprung) mit der Leertaste nach oben
+function toSummit() {
+  const t = line.trails.find((x) => x.id === 'kuhweide');
+  loop.place(0, false, false, t); tricks.reset(); specials.reset(); lastTrail = null;
+}
+let liftHint = null;
+function liftHere() {
+  if (phys.crashed > 0 || phys.speed > 3) return false;
+  const P = terrain.plazaAt(phys.pos.x, phys.pos.z, 4);
+  return !!P && P !== line.plazas.gipfel;
+}
+function parkTick() {
+  const P = terrain.plazaAt(phys.pos.x, phys.pos.z, 4);
+  if (P && P !== line.plazas.gipfel && P !== line.plazas.lichtung && P !== liftHint) { liftHint = P; hud.toast(`${P.name}: anhalten und Leertaste drücken, die Gondel bringt dich auf den Gipfel.`, 6); }
+  if (!P) liftHint = null;
+}
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
@@ -250,6 +274,7 @@ function view(dt) {
   hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys, phys.grounded));
   if (race) { rhud.update(dt); rhud.time(race.t); }
+  if (PARK) parkTick();
 }
 
 /** Auto zur Laufzeit: Auflösung, oder eine Stufe tiefer (Schatten, Nachbearbeitung, Pflanzen, neue Stücke gröber). */
@@ -304,6 +329,7 @@ function frame(dtReal) {
 
 if (MODE === 'rennen') startRace();
 else if (race) { auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
+else if (PARK) toSummit();
 else loop.place(5);
 view(0);
 let last = performance.now();

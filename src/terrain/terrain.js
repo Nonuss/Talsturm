@@ -14,6 +14,7 @@ import { FORMS, FORM_NAMES, ALM, ALM_K } from './forms.js';
 import { canyonRise } from './canyon.js';
 import { makeRivers } from './river.js';
 import { makeVillages } from './village.js';
+import { makeParkTerrain, parkHill } from './parkterrain.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -31,6 +32,7 @@ const ROCK_N = { wald: 4, kehren: 6, drop: 8, platten: 14, holz: 3, flow: 2, spr
 /** Relief des Hangs abseits des Trails über der Trailhöhe p.y (p = Trailpunkt auf Höhe z): sanfte Wellen
  *  (in Kehren schwächer, weich über ±20 m) plus Talflanken. Weit weg vom Trail ist die Höhe p.y + hillRelief. */
 export function hillRelief(line, p, x, z) {
+  if (line.park) return parkHill(x, z) - p.y;   // Bikepark: eigener Berg (parkterrain.js)
   const o = line.valleyOff || 0, pal = paletteAt(line, p.s);
   let v = valleyRise(x, z, o) * pal.flankH;
   // Rotfels (Noah, 10.12.): höhere Flanken, in Stufen wie Tafelberge (flache Bänke, steile Wände)
@@ -40,6 +42,7 @@ export function hillRelief(line, p, x, z) {
 const terrace = (v, S) => { const q = v / S, f = q - Math.floor(q); return (Math.floor(q) + smoothstep(0.55, 1, f)) * S; };
 
 export function makeTerrain(line) {
+  if (line.park) return makeParkTerrain(line);
   // Lage zum Trail: Strecke, seitlicher Abstand, Abstand außerhalb des Fahrbereichs (Trail plus Umfahrung)
   // Mit Gabelungen gilt der nähere Weg (Hauptlinie oder Zweig); W.path ist der Weg, s und u gelten auf ihm
   const whereOn = (path, n) => {
