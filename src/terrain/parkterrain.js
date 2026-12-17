@@ -9,11 +9,17 @@ import { valleyRise } from './valley.js';
 import { paletteAt } from '../trail/biome.js';
 import { axisY, plazaFlat } from '../trail/park/park.js';
 import { PLAZAS, INNER, HALF } from '../trail/park/plan.js';
+import { LIFTS, STATIONS, buildLift, liftDist } from '../trail/park/lifts.js';
 
 const BLEND = 2.5, CLEAR = 2.5, EDGE = 8;
 const CELL = 16, BUCKET = 8, FAR = 40;
 const LIFT = 14;   // Schneise der Gondel: keine Bäume
 const PL = Object.values(PLAZAS);
+// Sessellift: Schneise ohne Bäume (die Gondel fährt in der Schneise der Achse); Stationen ohne Bäume und Steine
+const SESSEL = (() => { const A = STATIONS.sesselTal, B = STATIONS.sesselLichtung, dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz); return { ax: A.x, az: A.z, ux: dx / len, uz: dz / len, len }; })();
+const SL = Object.values(STATIONS);
+const nearStation = (x, z, pad) => SL.some((S) => Math.abs(x - S.x) < S.w + pad && Math.abs(z - S.z) < S.l + pad);
+const inLane = (x, z, pad = 0) => Math.abs(x) < LIFT + pad || liftDist(SESSEL, x, z) < 7 + pad || nearStation(x, z, 4 + pad);
 // Bäume je m² nach Bereich der Achse (ParkLine.zones), dazu Felsbrocken je Stück auf der Gipfel-Alm
 const DENS = { Gipfel: 1 / 2600, Bergwald: 1 / 40, Mittelstation: 1 / 500, Talwald: 1 / 36, Tal: 1 / 420 };
 const ROCKS = ['RockA', 'RockB', 'RockC', 'RockD', 'RockE', 'RockF'];
@@ -123,7 +129,7 @@ export function makeParkTerrain(line) {
     const n = Math.round(CELL * 2 * HALF * (DENS[zone.name] || 1 / 60) * pal.trees);
     for (let k = 0; k < n; k++) {
       const s = s0 + rnd() * CELL, x = (rnd() * 2 - 1) * (HALF - 2), z = -s, keep = rnd(), hr = rnd(), rr = rnd();
-      if (Math.abs(x) < LIFT || onPlaza(x, s, 8)) continue;
+      if (inLane(x, z) || onPlaza(x, s, 8)) continue;
       // Lichtungen im Wald, Baumgruppen auf den Wiesen
       const f = fbm(x / 110 + 40, s / 110 - 9);
       if (zone.kind === 'wald' ? f < 0.36 && keep < 0.85 : f < 0.55) continue;
@@ -136,7 +142,7 @@ export function makeParkTerrain(line) {
     const rr = mulberry32(line.seed * 6151 + c * 7919 + 5);
     const addRock = (x, z, v, sc, R) => {
       const W = where(x, z);
-      if (W.out < R + 0.3 || (W.path && W.out < R + 2 && nearFeature(W.path, W.s, 8)) || onPlaza(x, -z, R + 3) || Math.abs(x) < LIFT - 4) return;
+      if (W.out < R + 0.3 || (W.path && W.out < R + 2 && nearFeature(W.path, W.s, 8)) || onPlaza(x, -z, R + 3) || inLane(x, z, R - 4)) return;
       for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; if (where(x + Math.cos(a) * R, z + Math.sin(a) * R).out < 0.3) return; }
       const y = height(x, z), r = { m: ROCKS[v], v, x, z, y, rot: rr() * Math.PI * 2, scale: sc, R, cr: R * 0.75, top: y + ROCK_TOP[v] * sc * 0.9 };
       rocks.push(r); put(rBuckets, r);
@@ -161,6 +167,16 @@ export function makeParkTerrain(line) {
   const treesNear = (z) => {
     const s = -z;
     for (let c = Math.max(0, Math.floor((s - 45) / CELL)); c <= Math.ceil((s + 45) / CELL); c++) cell(c);
+  };
+  // Lifte: Stützen nur neben den Trails und Plätzen; Stationen und Stützen sind Hindernisse
+  let lifts = null, blocks = null;
+  const liftsGet = () => lifts || (lifts = LIFTS.map((d) => buildLift(d, (x, z) => height(x, z), (S) => height(S.x, S.z), (x, z) => outAt(x, z) > 4 && !onPlaza(x, -z, 6))));
+  const blocksGet = () => {
+    if (blocks) return blocks;
+    blocks = [];
+    for (const S of SL) for (let o = -(S.l - S.w); o <= S.l - S.w + 0.01; o += Math.max(1, S.w * 0.8)) blocks.push({ x: S.x, z: S.z + o, r: S.w, type: 'haus' });
+    for (const L of liftsGet()) for (const T of L.towers) blocks.push({ x: T.x, z: T.z, r: L.def.kind === 'gondel' ? 0.6 : 0.45, type: 'mast' });
+    return blocks;
   };
   const surfaceW = (W, x, z) => {
     if (!W.path) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
@@ -196,7 +212,9 @@ export function makeParkTerrain(line) {
         const rl = rBuckets.get(j);
         if (rl) for (const r of rl) if (r.cr && Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
       }
+      for (const b of blocksGet()) if (Math.abs(b.z - z) < b.r + 3 && Math.abs(b.x - x) < b.r + 3) cb(b);
     },
+    lifts: liftsGet,
     bounds: () => ({ c: 0, u: HALF }),
     meshEnd: () => Infinity,
     centerX: () => 0,

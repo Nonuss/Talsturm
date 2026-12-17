@@ -668,7 +668,7 @@ export class BikePhysics {
       if (c.type === 'weich') { if (into > 0) { v.x += nx * into * 1.3; v.z += nz * into * 1.3; } v.multiplyScalar(0.8); return; }
       const limit = c.type === 'fels' || c.type === 'felswand' ? 2.6 : c.type === 'zaun' ? 2.4 : 3.5;
       if (this.crashed <= 0 && into > limit) {
-        const what = { baum: 'einen Baum', fels: 'einen Felsen', felswand: 'eine Felswand', zaun: 'einen Zaun' }[c.type] || 'ein Hindernis';
+        const what = { baum: 'einen Baum', fels: 'einen Felsen', felswand: 'eine Felswand', zaun: 'einen Zaun', haus: 'ein Gebäude', mast: 'eine Liftstütze' }[c.type] || 'ein Hindernis';
         this.events.push({ type: 'hit', what: c.type });
         this.crash(`Gegen ${what} gefahren`);
         v.multiplyScalar(0.3);

@@ -37,6 +37,7 @@ import { Menu } from './ui/menu.js';
 import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
 import { BikeSound } from './game/sound.js';
+import { ParkPlay } from './game/parkplay.js';
 
 const qs = new URLSearchParams(location.search);
 /** Grafikkarte, Kerne und Speicher für die Schätzung bei Auto (kurzer Blick über eine Wegwerf-Fläche). */
@@ -105,6 +106,7 @@ const sound = new BikeSound();
 loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); };
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
+const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow }) : null;
 loop.onZone = (z) => {
   if (!PARK) { hud.zone(z); return; }
   if (z.trail !== lastTrail) { lastTrail = z.trail; hud.zone({ name: z.trail.name, diff: z.trail.diff }); }
@@ -186,8 +188,9 @@ attachKeys(keys, (code) => {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
+  if (park && park.ride) return;   // in der Kabine: nur Leertaste (aussteigen) und Esc
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
-  else if (code === 'Space' && PARK && liftHere()) { toSummit(); hud.toast('Mit der Gondel auf den Gipfel.', 3); }
+  else if (code === 'Space' && park && park.space()) { cam.init = false; cam.egoInit = false; }
   else if (code === 'KeyC') cam.toggle();
   else if (code === 'KeyI') dbg.setVisible(!dbg.visible);
   else if (code === 'KeyT') sound.toggle();
@@ -197,21 +200,10 @@ attachKeys(keys, (code) => {
     if (msg) tricks.flash = { text: msg, t: 1.4 };
   }
 });
-// Bikepark: Start auf dem Gipfel; an Tal und Mittelstation bringt die Gondel (vorerst ein Sprung) mit der Leertaste nach oben
+// Bikepark: Start auf dem Gipfel (auch Neustart aus dem Menü); bergauf geht es mit den Liften (parkplay.js)
 function toSummit() {
   const t = line.trails.find((x) => x.id === 'kuhweide');
   loop.place(0, false, false, t); tricks.reset(); specials.reset(); lastTrail = null;
-}
-let liftHint = null;
-function liftHere() {
-  if (phys.crashed > 0 || phys.speed > 3) return false;
-  const P = terrain.plazaAt(phys.pos.x, phys.pos.z, 4);
-  return !!P && P !== line.plazas.gipfel;
-}
-function parkTick() {
-  const P = terrain.plazaAt(phys.pos.x, phys.pos.z, 4);
-  if (P && P !== line.plazas.gipfel && P !== line.plazas.lichtung && P !== liftHint) { liftHint = P; hud.toast(`${P.name}: anhalten und Leertaste drücken, die Gondel bringt dich auf den Gipfel.`, 6); }
-  if (!P) liftHint = null;
 }
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
@@ -242,6 +234,15 @@ addEventListener('resize', resize);
 resize();
 
 function view(dt) {
+  // Lift: Kamera in der Kabine, Fahrer und Rad warten unsichtbar an der Talstation, die Welt lädt bergauf nach
+  bike.root.visible = !(park && park.ride);
+  if (park && park.ride) {
+    const c = park.camera(camera);
+    world.update(camera.position, -c.z, c, camera, true);
+    sound.mute(true);
+    dust.update(dt, camera, renderer.domElement.height);
+    return;
+  }
   const sp = specials.pose();
   tricks.spec = specials.cur ? specials.cur.d.name : '';
   bike.update(phys, dt, lastInp, sp);
@@ -274,7 +275,6 @@ function view(dt) {
   hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys, phys.grounded));
   if (race) { rhud.update(dt); rhud.time(race.t); }
-  if (PARK) parkTick();
 }
 
 /** Auto zur Laufzeit: Auflösung, oder eine Stufe tiefer (Schatten, Nachbearbeitung, Pflanzen, neue Stücke gröber). */
@@ -322,7 +322,8 @@ function frame(dtReal) {
   const age = phys.crashed > 0 ? (phys.crashDur || 0) - phys.crashed : 9;
   const slow = auto ? 1 : 0.35 + 0.65 * Math.min(1, Math.max(0, (age - 0.1) / 0.8)) ** 2;
   const dts = dtReal * specials.scale * slow;
-  const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dts, input(dts));
+  if (park) park.tick(paused ? 0 : dtReal);
+  const n = paused || (race && race.state === 'countdown') || (park && park.ride) ? 0 : loop.frame(dts, input(dts));
   loop.lerpView(() => { view(Math.min(dts, 0.25)); draw(); });
   return n;
 }
@@ -367,5 +368,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, startRace, menu,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, startRace, menu, park,
 };

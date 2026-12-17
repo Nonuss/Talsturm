@@ -77,17 +77,20 @@ export class GreyWorld {
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
   }
 
-  update(camPos, d, riderPos = camPos, camera = null) {
-    const { drop, build } = this.queue.plan(d), kR = Math.floor(Math.max(0, d) / CHUNK);
+  /** up: Blick den Berg hinauf (Lift), dann wird das Fenster der Stücke und Flanken nach oben verschoben. */
+  update(camPos, d, riderPos = camPos, camera = null, up = false) {
+    const dq = up ? d - this.queue.ahead + BACK : d;
+    const { drop, build } = this.queue.plan(dq), kR = Math.floor(Math.max(0, dq) / CHUNK);
     for (const k of drop) { const c = this.chunks.get(k); if (c) { this._drop(c); this.chunks.delete(k); } }
     for (const { k, part } of build) {
       if (this.worker && part !== 'forest' && Math.abs(k - kR) > 1) { this.queue.pending(k, part); this.worker.postMessage({ k, part }); continue; }
       this._part(k, part); this.queue.done(k, part);
     }
-    this.flanks.update(riderPos.z, d);
+    this.flanks.update(up ? riderPos.z + 1700 : riderPos.z, up ? d - 1700 : d);
     this.forest.update(camPos);
     // Bäume weit hinter dem Fahrer aus dem Speicher (Kollision braucht sie nicht mehr)
-    if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
+    if (up) this.lastPrune = Math.min(this.lastPrune, d);
+    else if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
     if (this.mWater) this.mWater.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
