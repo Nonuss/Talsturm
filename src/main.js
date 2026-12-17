@@ -86,7 +86,8 @@ const dbg = new BikeHud();
 dbg.setVisible(false);
 const hud = new Hud();
 const dust = new Dust(scene, Q);
-const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3(), riderP = new THREE.Vector3();
+const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3(), riderP = new THREE.Vector3(), focusP = new THREE.Vector3(), hitV = new THREE.Vector3();
+let hitCool = 0;
 const cam = new ChaseCam(camera, terrain);
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
@@ -212,8 +213,15 @@ function view(dt) {
   const sp = specials.pose();
   tricks.spec = specials.cur ? specials.cur.d.name : '';
   bike.update(phys, dt, lastInp, sp);
-  const ego = cam.mode === 'fahrer' && phys.crashed <= 0 && specials.camW < 0.05;
-  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, cam.mode === 'fahrer' || bike.headHidden ? bike.eye(eyeP, ego) : null);
+  cam.focus = phys.crashed > 0 ? bike.ragCenter(focusP) : null;
+  // Sturz: Staubwolke bei jedem Aufschlag von Fahrer und Rad, dumpfer Schlag bei den stärksten
+  hitCool -= dt;
+  for (const h of bike.hits(phys)) {
+    dust.emit(hitV.set(h.x, h.y, h.z), phys.vel, 30 + 25 * Math.min(4, h.v), 0.1, h.v);
+    if (h.v > 3 && hitCool <= 0) { sound.event({ type: 'land', impact: h.v }); hitCool = 0.18; }
+  }
+  cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, cam.mode === 'fahrer' ? bike.eye(eyeP) : null);
+  bike.egoClip(camera.position, cam.egoOn ? 0.5 : 0);   // Ego: Schultern, Hals und Helm nicht im Bild
   world.update(camera.position, loop.s, phys.pos, camera);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
@@ -275,7 +283,10 @@ function frame(dtReal) {
   if (RACE && auto === autopilot && loop.s > RACE.finish + 30) loop.place(RACE.start, true);
   // Zeitlupe beim Spezialtrick: die Welt läuft langsamer, Kamera und Fahrer mit
   if (!paused) specials.frame(dtReal);
-  const dts = dtReal * specials.scale;
+  // Sturz: kurz Zeitlupe (0,35), in 0,8 s zurück auf normal; nicht im Menühintergrund
+  const age = phys.crashed > 0 ? (phys.crashDur || 0) - phys.crashed : 9;
+  const slow = auto ? 1 : 0.35 + 0.65 * Math.min(1, Math.max(0, (age - 0.1) / 0.8)) ** 2;
+  const dts = dtReal * specials.scale * slow;
   const n = paused || (race && race.state === 'countdown') ? 0 : loop.frame(dts, input(dts));
   loop.lerpView(() => { view(Math.min(dts, 0.25)); draw(); });
   return n;

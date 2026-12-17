@@ -1,6 +1,7 @@
 // Fahrradphysik: Rad plus Fahrer, zwei Radkontakte, zwei Teilschritte je 1/120 s, in Node lauffähig.
 // heading 0 ist -z.
 import * as THREE from 'three';
+import { Tumble, crashKind } from './crash.js';
 
 const G = 9.81;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -113,7 +114,7 @@ export class BikePhysics {
     this.lean = 0; this.leanT = 0; this.leanF = 0; this.leanB = 0; this.aF = undefined;
     this.yawRate = 0;
     this.weight = 0;       // geglättete Gewichtsverlagerung -1 hinten bis +1 vorn
-    this.crashed = 0;
+    this.crashed = 0; this.tumble = null; this.crashKind = '';
     this.crashWhy = '';
     this.crashPose = 0;
     this.grounded = true;
@@ -706,33 +707,27 @@ export class BikePhysics {
     if ((wf.bottom || wr.bottom) && this.landT < 0.3 && this.lastLand && this.lastLand.impact > 4.2 && this.hard <= 0) { this.hard = 0.4; this.vel.multiplyScalar(0.92); this.events.push({ type: 'hardland' }); }
   }
 
-  /** Gestürzt: Rad und Fahrer rutschen aus, danach Respawn. Das Rad legt sich um seine Aufstandslinie
-   *  (H + r unter dem Schwerpunkt), die auf dem Boden bleibt. */
+  /** Gestürzt: das Rad überschlägt sich als eigener Körper (crash.js), danach Respawn. */
   subCrashed(dt) {
-    const T = this.T, p = this.pos, v = this.vel, B = this.B;
+    const tb = this.tumble || this.startTumble();
     this.crashed -= dt;
-    v.y -= G * dt;
-    p.addScaledVector(v, dt);
-    // Rahmen legt sich längs auf den Boden
-    const fx = Math.sin(this.heading), fz = -Math.cos(this.heading);
-    const slope = Math.atan2(T.ground(p.x + fx * 0.6, p.z + fz * 0.6, p.y) - T.ground(p.x - fx * 0.6, p.z - fz * 0.6, p.y), 1.2);
-    this.pitch += wrap(slope - this.pitch) * Math.min(1, dt * 5);
-    this.pitchV = 0;
-    this.frame();
-    const k = B.H + B.r - 0.01, cx = p.x - FU.x * k, cz = p.z - FU.z * k;
-    const g = T.ground(cx, cz, p.y) + FU.y * k;
-    // Spielraum 5 cm gegen Gleiten knapp über dem Boden
-    if (p.y <= g + 0.05) {
-      if (p.y < g) { p.y = g; if (v.y < 0) v.y = 0; }
-      const sp = Math.hypot(v.x, v.z);
-      if (sp > 1e-3) { const k = Math.max(0, sp - (8 + 0.35 * sp) * dt) / sp; v.x *= k; v.z *= k; }
-      this.grounded = true;
-    }
+    tb.step(dt, this.T);
+    tb.anchor(this.pos); this.vel.copy(tb.v);
+    FF.set(0, 0, -1).applyQuaternion(tb.q); FU.set(0, 1, 0).applyQuaternion(tb.q);
+    this.frameFwd.copy(FF); this.frameUp.copy(FU);
+    if (Math.hypot(FF.x, FF.z) > 0.2) this.heading = Math.atan2(FF.x, -FF.z);
+    this.pitch = Math.asin(clamp(FF.y, -1, 1)); this.pitchV = 0;
+    this.grounded = tb.rest > 0;
     this.crashPose = Math.min(1, this.crashPose + dt * 2.5);
-    this.lean += ((this.lean >= 0 ? 1 : -1) * 80 * DEG - this.lean) * Math.min(1, dt * 4);
     for (const W of this.w) { W.contact = false; W.N = 0; W.Fx = 0; W.Fy = 0; W.util = 0; W.utilS = 0; }
     this.aLat = 0; this.skid = 0;
     if (this.crashed <= 0) this.events.push({ type: 'respawn' });
+  }
+  startTumble() {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch, -this.heading, -this.lean, 'YXZ'));
+    this.tumble = new Tumble(this, q, this.crashKind || 'side', Math.floor(Math.abs(this.pos.x * 7 + this.pos.z * 13))).unsink(this.T);
+    this.tumble.anchor(this.pos);
+    return this.tumble;
   }
 
   /** Zustand für das Zurückspulen (tiefe Kopie, Räder eingeschlossen). */
@@ -740,7 +735,7 @@ export class BikePhysics {
     const r = {};
     for (const k in this) {
       const v = this[k];
-      if (k === 'events' || k === 'gs' || k === 'T' || k === 'B' || typeof v === 'function') continue;
+      if (k === 'events' || k === 'gs' || k === 'T' || k === 'B' || k === 'tumble' || typeof v === 'function') continue;
       if (v && v.isVector3) r[k] = v.clone();
       else if (k === 'w') r.w = v.map((W) => ({ ...W }));
       else if (Array.isArray(v)) r[k] = v.slice();
@@ -762,12 +757,12 @@ export class BikePhysics {
 
   crash(why = 'Sturz') {
     if (this.crashed > 0) return;
-    this.crashed = clamp(2.0 + this.speed * 0.045, 2.2, 3.3);
+    this.crashed = this.crashDur = clamp(2.6 + this.speed * 0.06, 2.8, 4.0);
     this.crashWhy = why;
     this.crashPose = 0;
-    // Federung entspannt sich beim Umfallen
-    const B = this.B, p = this.pos, k = B.H + B.r - 0.01, g = this.T.ground(p.x - FU.x * k, p.z - FU.z * k, p.y) + FU.y * k;
-    if (p.y < g) p.y = g;
-    this.events.push({ type: 'crash', why });
+    this.crashKind = crashKind(why); this.crashV0 = this.vel.clone();
+    this.tumble = null; this.startTumble();
+    this.events.push({ type: 'crash', why, kind: this.crashKind });
   }
+
 }

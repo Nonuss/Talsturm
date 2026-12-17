@@ -13,6 +13,7 @@ import { paletteAt } from '../trail/biome.js';
 import { FORMS, FORM_NAMES, ALM, ALM_K } from './forms.js';
 import { canyonRise } from './canyon.js';
 import { makeRivers } from './river.js';
+import { makeVillages } from './village.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
 const FAR = 60;          // ab hier quer zum Trail kein Suchen mehr (sample)
@@ -65,14 +66,21 @@ export function makeTerrain(line) {
     return W;
   };
   // Hang: Trailhöhe als Funktion von z, dazu Relief abseits des Trails (in steilen Kehren schwächer) und Canyonwände
-  const hill = (x, z, out) => {
+  const rawHill = (x, z, out) => {
     const p = line.at(line.sAtZ(z)), c = canyonRise(line, p.s, out, x - p.x, x, z);
     if (out < 3) return p.y + c;
     return p.y + hillRelief(line, p, x, z) * smoothstep(3, 15, out) + c;
   };
-  const rivers = makeRivers(line, where, hill);
+  // unter Dorfgebäuden wird der Hang eben (village.js); Flüsse rechnen mit dem Hang ohne Dörfer
+  const hill = (x, z, out) => villages.flat(x, z, rawHill(x, z, out));
+  const rivers = makeRivers(line, where, rawHill);
   /** Steht x, z an oder auf einer Canyonwand oder im Fluss? (dort keine Bäume, Steine, Türme) */
   const onWall = (x, z, out) => { const p = line.at(line.sAtZ(z)); return canyonRise(line, p.s, out, x - p.x, x, z) > 0.3 || rivers.inside(x, z); };
+  const villages = makeVillages(line, {
+    rawHill, where, onWall,
+    wet: (x, z, out) => { rivers.carve(x, z, 0, out); return rivers.out.wet > 0; },
+    addRock: (r) => addRock(r),
+  });
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
@@ -108,7 +116,7 @@ export function makeTerrain(line) {
   /** Freier Platz für Bäume, Steine, Pflanzen: min Meter außerhalb des Fahrbereichs, an Hindernissen mindestens 2 m. */
   const placeOk = (x, z, min) => {
     const W = where(x, z);
-    return W.out >= min && (W.out >= 2 || !nearFeature(W.path, W.s, 2)) && !onWall(x, z, W.out);
+    return W.out >= min && (W.out >= 2 || !nearFeature(W.path, W.s, 2)) && !onWall(x, z, W.out) && !villages.blocked(x, z, 0.5);
   };
   let memoZ = NaN, memoX = 0;
   /** Hochpfad, dessen Steg bei s liegt (Hauptlinie), sonst null. */
@@ -133,7 +141,7 @@ export function makeTerrain(line) {
       // Abstand zum ganzen Fahrbereich (auch zu anderen Kehrenschenkeln und Umfahrungen), Waldrand licht
       const out = where(x, z).out;
       if (out < CLEAR || keep > 0.1 + 0.9 * smoothstep(CLEAR, EDGE, out) || onWall(x, z, out)) continue;
-      if (inBuilding(x, z)) continue;
+      if (inBuilding(x, z) || villages.blocked(x, z, 9)) continue;   // Höfe stehen auf einer Lichtung
       const t = { x, z, r: 0.18 + rnd() * 0.22, h: (14 + rnd() * 16) * pal.treeH };
       const sk = skyAt(s);
       if (sk) {   // Hochpfad: daneben junge Bäume, deren Kronen unter dem Steg bleiben, weiter weg wieder höhere
@@ -158,7 +166,7 @@ export function makeTerrain(line) {
       const W = where(x, z);
       // nahe Hindernissen und Umfahrungs-Ausfahrten sowie in und 30 m nach Mega-Linien (schnell) 2 m Platz
       const fast = kind === 'mega' || line.zoneAt(s).kind === 'mega' || line.zoneAt(Math.max(0, s - 30)).kind === 'mega';
-      if (W.out < R + 0.3 || (W.out < R + 2 && (fast || nearFeature(W.path, W.s, 8))) || onWall(x, z, W.out)) continue;
+      if (W.out < R + 0.3 || (W.out < R + 2 && (fast || nearFeature(W.path, W.s, 8))) || onWall(x, z, W.out) || villages.blocked(x, z, R + 0.5)) continue;
       let ok = true;
       for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(x + Math.cos(a) * R, z + Math.sin(a) * R).out >= 0.3; }
       if (!ok) continue;
@@ -229,7 +237,7 @@ export function makeTerrain(line) {
     };
     const free = (x, z, R, min) => {
       const W = where(x, z);
-      if (W.out < R + min || onWall(x, z, W.out) || inBuilding(x, z)) return false;
+      if (W.out < R + min || onWall(x, z, W.out) || inBuilding(x, z) || villages.blocked(x, z, R + 1)) return false;
       for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; if (where(x + Math.cos(a) * R, z + Math.sin(a) * R).out < min) return false; }
       return true;
     };
@@ -238,15 +246,9 @@ export function makeTerrain(line) {
       for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + 0.6; m = Math.min(m, height(x + Math.cos(a) * R * 0.7, z + Math.sin(a) * R * 0.7)); }
       return (y + m) / 2 - 0.1;
     };
-    if (ra() < 0.2 * ak) {   // Heustadel oder (seltener) Almhütte
-      const m = ra() < 0.3 ? 'AlmHuette' : 'AlmStadel', A = ALM[m], P = spot(A.R, 6, 30);
-      if (free(P.x, P.z, A.R, 4)) {
-        const y = ground0(P.x, P.z, A.R);
-        clearTrees(P.x, P.z, A.R);
-        addRock({ m, v: 0, x: P.x, z: P.z, y, rot: Math.PI / 2 - P.p.heading + (ra() - 0.5) * 0.5 + (P.side < 0 ? Math.PI : 0), scale: 1, R: A.R, cr: A.cr, top: y + A.H, bld: true, type: 'huette' });
-      }
-    }
-    if (ra() < 0.22 * ak) {   // zwei bis vier Heumandl beieinander
+    // Heustadel und Almhütten stehen seit 16.12. nur noch in den Dörfern (village.js, Noah: „vereinzelt“)
+    ra(); ra();
+    if (ra() < 0.15 * ak) {   // zwei bis vier Heumandl beieinander
       const A = ALM.AlmHeu, P = spot(1, 4, 22), n = 2 + Math.floor(ra() * 3);
       for (let k = 0; k < n; k++) {
         const x = P.x + (ra() - 0.5) * 6, z = P.z + (ra() - 0.5) * 6;
@@ -256,7 +258,7 @@ export function makeTerrain(line) {
         addRock({ m: 'AlmHeu', v: 0, x, z, y, rot: ra() * 6.28, scale: 0.85 + ra() * 0.3, R: A.R, cr: A.cr, top: y + A.H, bld: true, type: 'huette' });
       }
     }
-    if (ra() < 0.16 * ak) {   // Schrägzaun entlang des Trails, Stück für Stück zu 3 m
+    if (ra() < 0.1 * ak) {   // Schrägzaun entlang des Trails, Stück für Stück zu 3 m
       const side = ra() < 0.5 ? -1 : 1, off = 3.5 + ra() * 2, n = 3 + Math.floor(ra() * 5);
       let s = s0 + ra() * CELL;
       for (let k = 0; k < n; k++, s += 3) {
@@ -303,7 +305,7 @@ export function makeTerrain(line) {
         const list = buckets.get(j);
         if (list) for (const t of list) if (Math.abs(t.z - z) < 3 && Math.abs(t.x - x) < 3) cb({ x: t.x, z: t.z, r: t.r, type: 'baum' });
         const rl = rBuckets.get(j);
-        if (rl) for (const r of rl) if (Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
+        if (rl) for (const r of rl) if (r.cr && Math.abs(r.z - z) < r.cr + 3 && Math.abs(r.x - x) < r.cr + 3) cb({ x: r.x, z: r.z, r: r.cr, type: r.type || 'fels', top: r.top });
       }
     },
     bounds: (d) => ({ c: line.at(line.sAtZ(-d)).x, u: 120 }),
@@ -311,6 +313,7 @@ export function makeTerrain(line) {
     centerX: (d) => line.at(line.sAtZ(-d)).x,
     trees,
     rocks,
+    villages,
     treesNear,
     trailDist,
     placeOk,

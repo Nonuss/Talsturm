@@ -29,9 +29,8 @@ function ride(seed, runs) {
       P.events.length = 0;
       if (respawn) { const q = L.at(Math.max(0, L.nearest(P.pos.x, P.pos.z).s - 10)); P.reset(-q.z, q.x, q.heading); continue; }
       if (P.crashed > 0) {
-        // liegendes Rad: Darstellung kippt um die Aufstandslinie, die muss auf dem Boden liegen
-        const k = P.B.H + P.B.r, x = P.pos.x - P.frameUp.x * k, y = P.pos.y - P.frameUp.y * k, z = P.pos.z - P.frameUp.z * k;
-        low.lying = Math.min(low.lying, y - T.ground(x, z, y + 1));
+        // überschlagendes Rad: tiefster Kontaktpunkt (Felgen, Lenker, Pedale, Sattel) auf dem Boden
+        if (P.tumble) low.lying = Math.min(low.lying, P.tumble.lowest(T));
       } else {
         if (T.trailDist(P.pos.x, P.pos.z) > 3) low.offTrail++;
         for (const W of P.w) low.wheel = Math.min(low.wheel, W.ay - P.B.r - T.ground(W.ax, W.az, W.ay));

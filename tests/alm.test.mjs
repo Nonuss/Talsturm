@@ -1,4 +1,5 @@
-// Almen (15.12.): Heustadel, Hütten, Heumandl und Zäune neben dem Trail, als Hindernisse, nie in Rotfels.
+// Almen (15.12.): Heumandl und Zäune neben dem Trail, als Hindernisse, nie in Rotfels.
+// Heustadel und Almhütten stehen seit 16.12. nur noch in den Dörfern (tests/village.test.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TrailLine } from '../src/trail/line.js';
@@ -9,12 +10,12 @@ import { almForms } from '../src/render/almforms.js';
 const runs = [3, 7, 12].map((seed) => {
   const L = new TrailLine(seed), T = makeTerrain(L);
   for (let s = 0; s < 6000; s += 20) T.treesNear(L.at(s).z);
-  return { L, T, alm: T.rocks.filter((r) => r.m.startsWith('Alm')) };
+  return { L, T, alm: T.rocks.filter((r) => r.m && r.m.startsWith('Alm')) };
 });
 
-test('Almen kommen vor: Gebäude, Heumandl und Zäune auf 18 km', () => {
+test('Almen kommen vor: Heumandl und Zäune auf 18 km, keine freien Almgebäude mehr', () => {
   const all = runs.flatMap((r) => r.alm), n = (m) => all.filter((r) => r.m === m).length;
-  assert.ok(n('AlmStadel') + n('AlmHuette') >= 10, `Gebäude ${n('AlmStadel') + n('AlmHuette')}`);
+  assert.equal(n('AlmStadel') + n('AlmHuette'), 0);
   assert.ok(n('AlmHeu') >= 20, `Heumandl ${n('AlmHeu')}`);
   assert.ok(n('AlmZaun') >= 15, `Zaunstücke ${n('AlmZaun')}`);
 });

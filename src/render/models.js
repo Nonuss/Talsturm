@@ -19,6 +19,8 @@ export async function loadModels(base = import.meta.env.BASE_URL) {
     summerize(m);
     take(trail);
     take(trees);
+    // Dorf (tools/blender_dorf.py): eigene Datei, fehlt sie, gibt es eben keine Dörfer
+    try { take(await loader.loadAsync(base + 'models/dorf.glb')); } catch (e) { console.warn('Dorf nicht geladen:', e.message || e); }
     // Halme und Wedel wie den Boden darunter beleuchten (Normalen fast nach oben), sonst sind sie von hinten schwarz
     for (const name of ['GrassTuft', 'GrassTuftF', 'Fern']) {
       const g = m[name];

@@ -84,6 +84,10 @@ export class DebugBike {
     this.root.position.copy(p.pos).addScaledVector(V.a.set(0, 1, 0).applyQuaternion(this.root.quaternion), -hC);
     this.eu.set(p.pitch, -p.heading, -p.lean);
     this.root.quaternion.setFromEuler(this.eu);
+    if (p.crashed > 0 && p.tumble) {   // Sturz: Lage aus dem Überschlag (crash.js)
+      this.root.quaternion.copy(p.tumble.q);
+      this.root.position.copy(p.pos).addScaledVector(V.a.set(0, 1, 0).applyQuaternion(this.root.quaternion), -hC);
+    }
     this.inner.position.set(0, hC, 0);
     const a = B.com + B.shift * (p.weight || 0);
     const xs = [B.wheelbase - a, -a];

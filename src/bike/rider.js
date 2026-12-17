@@ -7,8 +7,22 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DebugBike } from './debugbike.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
-/** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall) */
-function riderMaterial() {
+// Ego-Sicht: Fahrerteile in einer Kugel um das Auge werden weggeschnitten (Schultern, Hals, Helm), Hände und Unterarme
+// bleiben. Nur im Bild: der Schatten zeichnet mit eigenem Material und bleibt ganz. w = 0 schaltet ab.
+const EGO_CLIP = { value: new THREE.Vector4(0, 0, 0, 0) };
+function egoClip(sh) {
+  sh.uniforms.uEgo = EGO_CLIP;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvEgoW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;\nuniform vec4 uEgo;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uEgo.w > 0.0 && distance(vEgoW, uEgo.xyz) < uEgo.w) discard;');
+}
+
+/** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall);
+ *  clip: Ego-Schnitt (nur für den Fahrer) */
+function riderMaterial(clip = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -18,8 +32,9 @@ function riderMaterial() {
       .replace('#include <common>', '#include <common>\nvarying float vRm;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.92, 0.32, smoothstep(0.0, 1.0, vRm));')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.55, 1.0, vRm) * 0.6;');
+    if (clip) egoClip(sh);
   };
-  m.customProgramCacheKey = () => 'talsturm-rider';
+  m.customProgramCacheKey = () => (clip ? 'talsturm-rider-ego' : 'talsturm-rider');
   return m;
 }
 
@@ -44,12 +59,26 @@ function clothMaterial() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += diffuseColor.rgb * rim * 0.12;`);
+    egoClip(sh);
   };
   m.customProgramCacheKey = () => 'talsturm-cloth';
   return m;
 }
 
 const V = (a) => new THREE.Vector3().fromArray(a);
+
+/** Abwurf je Sturzart: über den Lenker mit Salto nach vorn, nach hinten vom Rad, seitlich mit Abrollen */
+function launch(p, c) {
+  const v0 = p.crashV0 || p.vel, sp = v0.length(), h = Math.hypot(v0.x, v0.z);
+  const f = h > 0.5 ? [v0.x / h, 0, v0.z / h] : [Math.sin(p.heading), 0, -Math.cos(p.heading)];
+  const r = [-f[2], 0, f[0]], sg = (p.lean || 0) >= 0 ? 1 : -1, k = Math.min(1, sp / 12);
+  const V = (a, b, cc, d) => [v0.x * a + r[0] * cc + f[0] * d, v0.y * a + b, v0.z * a + r[2] * cc + f[2] * d];
+  let vel, w;
+  if (p.crashKind === 'over') { vel = V(0.92, 1.4 + 1.6 * k, 0, 0.5); w = r.map((x) => -x * (3 + 4 * k)); }
+  else if (p.crashKind === 'back') { vel = V(0.55, 0.7, 0, -0.4); w = r.map((x) => x * (2.5 + 1.5 * k)); }
+  else { vel = V(0.8, 0.8 + 0.8 * k, 1.4 * sg, 0); w = f.map((x) => x * sg * (2.5 + 3 * k)); }
+  return { vel, spin: { c, w } };
+}
 const EYE = [0, 0.11, 0.13];   // Ego-Sicht: über und hinter dem Kopfgelenk (Modellraum, -z vorn)
 const smoothTo = (cur, tgt, dt, tau) => cur + (tgt - cur) * (1 - Math.exp(-dt / tau));
 
@@ -91,11 +120,11 @@ export class RiderBike {
     const get = (n) => scene.getObjectByName(n);
     const P = {};
     scene.traverse((o) => { if (o.name.startsWith('P_')) P[o.name.slice(2)] = o.position.clone(); });
-    const mat = riderMaterial(), cloth = clothMaterial();
+    const mat = riderMaterial(), body = riderMaterial(true), cloth = clothMaterial();
     const isCloth = (o) => /Jersey|Shorts/.test(o.name) || (o.parent && /Jersey|Shorts/.test(o.parent.name));
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = isCloth(o) && o.geometry.attributes.uv ? cloth : mat;
+      o.material = isCloth(o) && o.geometry.attributes.uv ? cloth : o.isSkinnedMesh ? body : mat;
       o.castShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
     });
@@ -238,18 +267,18 @@ export class RiderBike {
   }
 
   /** Kamerapunkt für die Ego-Sicht (Welt): knapp über und hinter dem Kopfgelenk. Der Kopf liegt fast genau über
-   *  den Händen, so sind Hände, Lenker und Vorderrad unten im Bild, die Schultern bleiben darunter.
-   *  hide blendet Hals und Kopf aus, damit der Helm nie ins Bild ragt. */
-  eye(out, hide) {
+   *  den Händen, so sind Hände, Lenker und Vorderrad unten im Bild, die Schultern bleiben darunter. */
+  eye(out) {
     if (!this.ready) return null;
-    this.bones.Neck.scale.setScalar(hide ? 0.001 : 1);
-    this.headHidden = !!hide;
     this.mg.updateWorldMatrix(true, true);
     this.bones.Head.getWorldPosition(out);
     const q = this.debug.root.quaternion, T = this.tmp;
     out.add(T.v.set(0, EYE[1], EYE[2]).applyQuaternion(q));
     return out;
   }
+
+  /** Ego-Schnitt um den Kamerapunkt p mit Radius r (0 aus) */
+  egoClip(p, r) { EGO_CLIP.value.set(p.x, p.y, p.z, r); }
 
   /** aktuelle Griff- und Pedalpunkte im Modellraum */
   bikeNow(whip = 0) {
@@ -270,6 +299,16 @@ export class RiderBike {
     }
   }
 
+  /** Mitte des Körpers beim Sturz (Welt), sonst null */
+  ragCenter(out) { return this.rag ? out.fromArray(this.rag.p[0]) : null; }
+
+  /** Aufschläge seit dem letzten Aufruf (Fahrer und Rad): { x, y, z, v } */
+  hits(p) {
+    const h = this.rag ? this.rag.hits.splice(0) : [];
+    if (p.tumble) h.push(...p.tumble.hits.splice(0));
+    return h;
+  }
+
   /** Sturz: Fahrer fliegt als Puppe weiter, Punkte in Weltkoordinaten, Knochen im Modellraum */
   crashPose(p, dt) {
     const T = this.tmp;
@@ -279,8 +318,8 @@ export class RiderBike {
       const sol = this.sol || solveRide(this.rest, this.bikeRest, this.bikeNow(), bodyPose({}));
       const J = ragJoints(sol), Jw = {};
       for (const k in J) Jw[k] = T.v.fromArray(J[k]).applyMatrix4(M).toArray();
-      const vel = [p.vel.x * 0.9, p.vel.y * 0.9 + 1.2, p.vel.z * 0.9];
-      this.rag = new Ragdoll(Jw, vel);
+      const { vel, spin } = launch(p, Jw.HipC);
+      this.rag = new Ragdoll(Jw, vel, spin);
       this.ragT = 0;
     }
     const ground = (x, z, y) => this.T.ground(x, z, y);

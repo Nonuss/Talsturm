@@ -301,20 +301,43 @@ export function ragJoints(sol) {
   };
 }
 
-/** Punkte mit festen Abständen (Verlet), Boden mit Reibung. ground(x, z, y) liefert die Bodenhöhe. */
+/** Punkte mit festen Abständen (Verlet), Boden mit Reibung. ground(x, z, y) liefert die Bodenhöhe.
+ *  spin { c, w }: Drehung beim Abwurf (rad/s um die Achse w, Mitte c), damit sich der Körper überschlägt oder abrollt.
+ *  Knie beugen nur nach vorn, Ellbogen nicht nach vorn durch; der Rumpf gibt etwas nach. hits: Aufschläge für Staub und Ton. */
 export class Ragdoll {
-  constructor(joints, vel) {
+  constructor(joints, vel, spin = null) {
     this.p = RAG.map((n) => joints[n].slice());
-    this.o = this.p.map((p) => sub(p, mul(vel, 1 / 120)));
+    this.o = this.p.map((p) => {
+      const v = spin ? add(vel, cross(spin.w, sub(p, spin.c))) : vel;
+      return sub(p, mul(v, 1 / 120));
+    });
     this.idx = Object.fromEntries(RAG.map((n, i) => [n, i]));
     this.c = [];
     const link = (a, b, k) => this.c.push([this.idx[a], this.idx[b], dist(joints[a], joints[b]), k]);
-    for (let i = 0; i < TORSO.length; i++) for (let j = i + 1; j < TORSO.length; j++) link(TORSO[i], TORSO[j], 1);
+    const lo = ['HipL', 'HipR', 'HipC'], hi = ['ShL', 'ShR', 'Neck'];
+    for (let i = 0; i < TORSO.length; i++) for (let j = i + 1; j < TORSO.length; j++) {
+      const a = TORSO[i], b = TORSO[j], bend = (lo.includes(a) && hi.includes(b)) || (hi.includes(a) && lo.includes(b));
+      link(a, b, bend && !(a === 'HipC' && b === 'Neck') ? 0.3 : 1);   // Rumpf biegt und dreht sich etwas
+    }
     for (const [a, b] of LIMBS) link(a, b, 1);
     // weiche Grenzen gegen Durchknicken: Hand nicht durch die Schulter, Fuß nicht durch die Hüfte
     for (const [a, b] of [['ShL', 'WrL'], ['ShR', 'WrR'], ['HipL', 'AnL'], ['HipR', 'AnR']]) this.c.push([this.idx[a], this.idx[b], dist(joints[a], joints[b]) * 0.55, -1]);
     this.rad = RAG.map((n) => (n === 'HeadT' ? 0.12 : n === 'HipC' ? 0.11 : 0.06));
     this.rest = 0;
+    this.hits = [];
+    const I = this.idx;
+    this.hinges = [[I.HipL, I.KnL, I.AnL, 1], [I.HipR, I.KnR, I.AnR, 1], [I.ShL, I.ElL, I.WrL, -1], [I.ShR, I.ElR, I.WrR, -1]];
+  }
+  /** Knie nach vorn, Ellbogen nach hinten (s = 1 Knie, -1 Ellbogen), vorn aus dem Becken */
+  _hinges() {
+    const P = this.p, I = this.idx;
+    const r = norm(sub(P[I.HipR], P[I.HipL])), u = norm(sub(P[I.Neck], P[I.HipC])), f = cross(u, r);
+    for (const [ia, ib, ic, s] of this.hinges) {
+      const A = P[ia], K = P[ib], C = P[ic], ac = sub(C, A), l2 = dot(ac, ac) || 1e-6;
+      const t = Math.max(0, Math.min(1, dot(sub(K, A), ac) / l2)), off = sub(K, add(A, mul(ac, t))), d = dot(off, f) * s;
+      const min = s > 0 ? 0.03 : -0.02;
+      if (d < min) { const m = (min - d) * s * 0.7, O = this.o[ib]; K[0] += f[0] * m; K[1] += f[1] * m; K[2] += f[2] * m; O[0] += f[0] * m; O[1] += f[1] * m; O[2] += f[2] * m; }   // ohne Schwung zu erzeugen
+    }
   }
   step(dt, ground) {
     const P = this.p, O = this.o, n = P.length, g = 9.81 * dt * dt;
@@ -331,16 +354,18 @@ export class Ragdoll {
         const pa = P[a], pb = P[b];
         const dx = pb[0] - pa[0], dy = pb[1] - pa[1], dz = pb[2] - pa[2], d = Math.hypot(dx, dy, dz) || 1e-6;
         if (k < 0 && d >= L) continue;                    // Mindestabstand
-        const f = (d - L) / d * 0.5;
+        const f = (d - L) / d * 0.5 * (k > 0 ? k : 1);
         pa[0] += dx * f; pa[1] += dy * f; pa[2] += dz * f;
         pb[0] -= dx * f; pb[1] -= dy * f; pb[2] -= dz * f;
       }
+      if (it % 3 === 0) this._hinges();
       for (let i = 0; i < n; i++) {
         const p = P[i], gy = ground(p[0], p[2], p[1] + 1) + this.rad[i];
         if (p[1] < gy) {
           p[1] = gy;
+          const o = O[i], vy = (o[1] - p[1]) / dt;   // Fallgeschwindigkeit (positiv nach unten)
+          if (!touch[i] && it === 0 && vy > 2.5 && (i === 0 || i === 2 || i > 8)) this.hits.push({ x: p[0], y: gy - this.rad[i], z: p[2], v: vy });
           touch[i] = 1;
-          const o = O[i];
           if (o[1] < p[1] - 1e-4) o[1] += (p[1] - o[1]) * 0.6;   // Aufprall schluckt den Großteil
         }
       }
