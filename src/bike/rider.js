@@ -38,6 +38,32 @@ function riderMaterial(clip = false) {
   return m;
 }
 
+/** Reifen: dunkles Gummi, auf der Lauffläche und den Stollen fleckig Staub, Flanken sauberer (Rauheit nach Staub).
+ *  c: Mitte, r: Außenradius, w: halbe Breite des Reifens im Modellraum */
+function tireMaterial(c, r, w) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
+  const uni = { uTC: { value: c }, uTR: { value: r }, uTW: { value: w } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vTP;
+uniform vec3 uTC; uniform float uTR; uniform float uTW;
+float tHash(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.71))) * 43758.55); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 tq = vTP - uTC;
+float tRel = uTR - length(tq.yz);
+float tTread = 1.0 - smoothstep(0.01, 0.04, tRel);
+float tN = 0.55 * tHash(vTP * 160.0) + 0.45 * tHash(vTP * 37.0);
+float tDust = clamp((tTread * 0.55 + (1.0 - smoothstep(0.03, 0.09, tRel)) * 0.15) * (0.5 + tN), 0.0, 0.85);
+diffuseColor.rgb = mix(vec3(0.03, 0.029, 0.028), vec3(0.36, 0.28, 0.2), tDust);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.68, 0.97, tDust);');
+  };
+  m.customProgramCacheKey = () => 'talsturm-tire';
+  return m;
+}
+
 /** Stoff für Trikot und Shorts: beidseitig (Saum und Ärmel offen), feines Strickmuster als Normalen aus den UV,
  *  weicher Glanz am Rand wie bei Funktionsstoff */
 function clothMaterial() {
@@ -127,6 +153,11 @@ export class RiderBike {
       o.material = isCloth(o) && o.geometry.attributes.uv ? cloth : o.isSkinnedMesh ? body : mat;
       o.castShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
+      if (/^Tire/.test(o.name)) {   // eigenes Gummi je Reifen (Mitte und Radius aus dem Modell)
+        o.geometry.computeBoundingBox();
+        const b = o.geometry.boundingBox, c = b.getCenter(new THREE.Vector3());
+        o.material = tireMaterial(c, (b.max.y - b.min.y) / 2, (b.max.x - b.min.x) / 2);
+      }
     });
     this.P = P;
     const mg = new THREE.Group();

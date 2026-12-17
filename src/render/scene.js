@@ -135,6 +135,8 @@ export class GreyWorld {
   /** Modelle sind geladen: Wald, Steine, Pflanzen (und mit ihnen Schilder und Stege) neu bauen. */
   /** Bodentexturen nachreichen (aus loadGroundTextures). */
   setGroundTextures(t) {
+    this.groundTex = t;
+    if (this.ultra) t = { ...(t || {}), ...this.ultra.ground };   // Ultra: Fotos für Erde, Waldboden, Gras und Fels
     if (!t) return;
     for (const m of [this.mStrip, this.mLand]) if (m.userData.ground) m.userData.ground.setTextures(t);
     if (t) { this.flanks.setRock(t.fels); this.skyBox.setRock(t.fels.col, this.flanks.rockMean()); }
@@ -144,13 +146,26 @@ export class GreyWorld {
     old.dispose();
   }
 
-  setModels(models) {
-    this.forest.models = models && { ...models, ...(this.forms || (this.forms = { ...rockForms(), ...almForms() })) };   // Rotfels-Formen aus Code
+  /** Ultra-Materialien und Himmelslicht (ultra.js) */
+  setUltra(u) {
+    if (!u) return;
+    this.ultra = u;
+    this.forest.setUltra(u, SUN_DIR);
+    this.setGroundTextures(this.groundTex || null);
+    if (this.forest.models) this._rebuildForest();   // Kartenbäume auch in schon gebauten Stücken
+  }
+
+  _rebuildForest() {
     for (const [k, g] of this.chunks) {
       const fg = g.children.find((o) => o.userData.part === 'forest');
       if (fg) { g.remove(fg); this._dispose(fg); }
       this.queue.map.get(k)?.delete('forest');
     }
+  }
+
+  setModels(models) {
+    this.forest.models = models && { ...models, ...(this.forms || (this.forms = { ...rockForms(), ...almForms() })) };   // Rotfels-Formen aus Code
+    this._rebuildForest();
   }
 
   // Pfosten mit Brett; u = Abstand von der Trailmitte, Brett zeigt zum Fahrer

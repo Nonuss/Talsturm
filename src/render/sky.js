@@ -50,7 +50,7 @@ export class Sky {
     this.sky.material.uniforms.uHzK.value = P.skyHaze;
     this.peaks.scale.y = 1 + (P.flankH - 1) * 0.5;   // Rotfels: Fernberge höher (Noah, 10.12.)
     // Nebelwald: gedämpfte Sonne, mehr Himmelslicht (bedeckt)
-    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun));
+    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun)) * (this.hemiScale ?? 1);
   }
 
   update(camPos, riderPos, time = 0) {
@@ -205,7 +205,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
     mat.customProgramCacheKey = () => 'mount2' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
     const light = SUN_DIR;
     const peak = (x, z, baseY, R, H, seed, haze) => {
-      const seg = Math.round(90 * (this.q.sky ?? 1));   // Sparsam: gröber
+      const seg = Math.round(90 * (this.q.ultra ? 2.8 : this.q.sky ?? 1));   // Sparsam: gröber, Ultra: rund 11 m Gitter
       const g = new THREE.PlaneGeometry(2 * R, 2 * R, seg, seg);
       g.rotateX(-Math.PI / 2);
       const p = g.attributes.position;
@@ -216,7 +216,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
         const ridge = 1 - Math.abs(2 * vnoise((px / R) * 2.6 + seed, (pz / R) * 2.6 + seed * 1.7) - 1);
         const n = fbm((px / R) * 6 + seed * 3, (pz / R) * 6);
         const er = 1 - Math.abs(2 * vnoise((px / R) * 17 + seed * 2.3, (pz / R) * 17 + seed) - 1);   // feine Grate und Rinnen gegen glatte Riesenflächen
-        p.setY(i, H * base * (0.45 + 0.5 * ridge + 0.35 * n + 0.07 * er * Math.min(1, base * 3)));
+        let hy = 0.45 + 0.5 * ridge + 0.35 * n + 0.07 * er * Math.min(1, base * 3);
+        if (this.q.ultra) {   // Ultra: feinere Grate, Rinnen und Rippen wie verwitterter Fels
+          const e2 = 1 - Math.abs(2 * vnoise((px / R) * 43 + seed * 5.1, (pz / R) * 43 + seed) - 1);
+          const e3 = 1 - Math.abs(2 * vnoise((px / R) * 97 + seed, (pz / R) * 97 + seed * 3.3) - 1);
+          hy += (0.045 * e2 * e2 + 0.018 * e3) * Math.min(1, base * 4) * (0.4 + 0.6 * ridge);
+        }
+        p.setY(i, H * base * hy);
       }
       g.computeVertexNormals();
       const nrm = g.attributes.normal;

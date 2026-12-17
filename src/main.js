@@ -10,6 +10,7 @@ import './ui/ui.css';
 import * as THREE from 'three';
 import { Q, setTier, NAMES } from './quality.js';
 import { initialTier, saveChoice, AutoTuner } from './graphics.js';
+import { loadUltra } from './render/ultra.js';
 import { Post } from './render/post.js';
 import { TrailLine } from './trail/line.js';
 import { makeTerrain } from './terrain/terrain.js';
@@ -77,6 +78,13 @@ Promise.all([
   loadModels().then((m) => { if (m) world.setModels(m); }),
   loadGroundTextures(import.meta.env.BASE_URL, renderer).then((t) => world.setGroundTextures(t)),
   bikeReady,
+  // Ultra: Fotomaterialien und Himmelslicht aus dem HDRI; das Halbkugellicht tritt dafür zurück
+  Q.ultra ? loadUltra(renderer).then((u) => {
+    if (!u) return;
+    world.setUltra(u);
+    scene.environment = u.env; scene.environmentIntensity = 0.5;
+    world.skyBox.hemiScale = 0.55;
+  }) : null,
 ]).then(() => { modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
