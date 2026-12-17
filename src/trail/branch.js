@@ -74,7 +74,7 @@ export class Branch {
 }
 
 /** Nächster Punkt auf einem Weg (gleiches Verfahren wie TrailLine.nearest, ohne nachzuerzeugen). */
-function nearestOn(P, x, z) {
+export function nearestOn(P, x, z) {
   const R = 15, sA = Math.max(0, Math.floor(P.sAtZ(z + R))), sB = Math.min(P.fin, Math.ceil(P.sAtZ(z - R)));
   let best = sA, bd = Infinity;
   for (let i = sA; i <= sB; i++) { const dx = P.X[i] - x, dz = P.Z[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
