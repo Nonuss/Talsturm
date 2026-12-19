@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), S = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3();
 const FOV = 70, UP = new THREE.Vector3(0, 1, 0);
+const QG = new THREE.Quaternion(), QF = new THREE.Quaternion(), QP = new THREE.Quaternion(), MB = new THREE.Matrix4(), XA = new THREE.Vector3(1, 0, 0), ZB = new THREE.Vector3();
 
 export class ChaseCam {
   constructor(camera, terrain) {
@@ -17,7 +18,7 @@ export class ChaseCam {
     this.init = false;
     this.zoom = 0; this.side = 0;
     this.dir = new THREE.Vector3(0, 0, -1); this.y = 0; this.dip = 0; this.dipV = 0; this.roll = 0; this.landT = 9;
-    this.egoL = new THREE.Vector3(); this.egoDir = new THREE.Vector3(0, 0, -1); this.egoAir = 0; this.egoY = 0; this.flipHold = 0;
+    this.egoL = new THREE.Vector3(); this.egoDir = new THREE.Vector3(0, 0, -1); this.egoAir = 0; this.egoY = 0; this.egoTw = 0;
   }
   /** Lage der Trick-Kamera: orbit fährt halb herum, side von der Seite, hero tief von vorn, bullet ganz herum */
   special(out, sp, p, F) {
@@ -104,6 +105,18 @@ export class ChaseCam {
     const rl = phys.crashed <= 0 ? (phys.lean || 0) * 0.5 * (1 - ka) : 0;
     this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 6));
     cam.rotateZ(-this.roll);
+    // Saltos und Drehungen wie bei Gipfelsturm: ab rund 20 Grad Drehung dreht der Blick voll mit dem Rad
+    // (Rahmen vorn, leicht nach unten), der Horizont kippt mit; nach der Landung weich zurück.
+    const turn = air ? Math.max(Math.abs(phys.airFlip || 0), Math.abs(phys.airSpin || 0)) : 0;
+    const tw = Math.min(1, Math.max(0, (turn - 0.35) / 0.5));
+    this.egoTw += (tw - this.egoTw) * (1 - Math.exp(-dt * (tw > this.egoTw ? 10 : 5)));
+    if (this.egoTw > 0.002) {
+      QG.copy(cam.quaternion);
+      ZB.copy(fw).negate();
+      MB.makeBasis(R, up, ZB);
+      QF.setFromRotationMatrix(MB).multiply(QP.setFromAxisAngle(XA, -0.3));
+      cam.quaternion.slerpQuaternions(QG, QF, this.egoTw);
+    }
     const ks = Math.min(1, Math.max(0, (phys.speed - 6) / 10));
     const fov = 88 + 6 * ks;   // weit wie eine Actionkamera
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== 0.05) { cam.fov = fov; cam.near = 0.05; cam.updateProjectionMatrix(); }
@@ -117,15 +130,13 @@ export class ChaseCam {
   update(dt, phys, line, sp = null, eye = null) {
     let p = phys.pos;
     const cam = this.cam;
-    // Ego-Sicht, auch beim Sturz (Auge im Kopf der Puppe); bei Spezialtricks und bei Flips (ab 110 Grad, bis kurz
-    // nach der Landung) übernimmt die Verfolgerkamera, damit die Sicht nicht kopfüber geht
-    const flip = !phys.grounded && Math.abs(phys.airFlip || 0) > 1.9;
-    this.flipHold = flip ? 0.35 : Math.max(0, this.flipHold - (phys.grounded ? dt : 0));
+    // Ego-Sicht, auch beim Sturz (Auge im Kopf der Puppe) und bei Saltos; nur bei Spezialtricks (1 bis 0) übernimmt die
+    // Verfolgerkamera.
     const ego = this.wantsEye();
     const crashEgo = ego && phys.crashed > 0 && !!eye;
     if (crashEgo !== this.wasCrashEgo) this.egoInit = false;   // Wechsel Fahren und Sturz: neu ansetzen
     this.wasCrashEgo = crashEgo;
-    this.egoOn = ego && (crashEgo || (phys.crashed <= 0 && !(sp && sp.w > 0.05) && this.flipHold <= 0));
+    this.egoOn = ego && (crashEgo || (phys.crashed <= 0 && !(sp && sp.w > 0.05)));   // Saltos bleiben in Ego, nur Spezialtricks außen
     if (this.egoOn) { if (crashEgo) this.egoCrash(dt, phys, eye); else this.ego(dt, phys, eye); this.init = false; return; }
     this.egoInit = false;
     if (cam.near !== 0.3) { cam.near = 0.3; cam.updateProjectionMatrix(); }

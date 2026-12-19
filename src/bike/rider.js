@@ -9,15 +9,16 @@ import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints
 
 // Ego-Sicht: Fahrerteile in einer Kugel um das Auge werden weggeschnitten (Schultern, Hals, Helm), Hände und Unterarme
 // bleiben. Nur im Bild: der Schatten zeichnet mit eigenem Material und bleibt ganz. w = 0 schaltet ab.
-const EGO_CLIP = { value: new THREE.Vector4(0, 0, 0, 0) };
+// Zweite Kugel um den Kopf selbst: der Helm fehlt auch, wenn die Kamera beim Einfedern oder bei Tempo vom Kopf abweicht.
+const EGO_CLIP = { value: new THREE.Vector4(0, 0, 0, 0) }, EGO_HEAD = { value: new THREE.Vector4(0, 0, 0, 0) };
 function egoClip(sh) {
-  sh.uniforms.uEgo = EGO_CLIP;
+  sh.uniforms.uEgo = EGO_CLIP; sh.uniforms.uEgoH = EGO_HEAD;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvEgoW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;\nuniform vec4 uEgo;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uEgo.w > 0.0 && distance(vEgoW, uEgo.xyz) < uEgo.w) discard;');
+    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;\nuniform vec4 uEgo;\nuniform vec4 uEgoH;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uEgo.w > 0.0 && (distance(vEgoW, uEgo.xyz) < uEgo.w || distance(vEgoW, uEgoH.xyz) < uEgoH.w)) discard;');
 }
 
 /** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall);
@@ -308,8 +309,8 @@ export class RiderBike {
     return out;
   }
 
-  /** Ego-Schnitt um den Kamerapunkt p mit Radius r (0 aus) */
-  egoClip(p, r) { EGO_CLIP.value.set(p.x, p.y, p.z, r); }
+  /** Ego-Schnitt um den Kamerapunkt p mit Radius r (0 aus), dazu um den Kopfpunkt h mit Radius rh */
+  egoClip(p, r, h = null, rh = 0) { EGO_CLIP.value.set(p.x, p.y, p.z, r); if (h) EGO_HEAD.value.set(h.x, h.y, h.z, rh); else EGO_HEAD.value.w = 0; }
 
   /** aktuelle Griff- und Pedalpunkte im Modellraum */
   bikeNow(whip = 0) {

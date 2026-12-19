@@ -280,7 +280,7 @@ function view(dt) {
   cam.forceChase = menu.visible && !!auto;   // Menühintergrund von außen
   const eye = !cam.wantsEye() ? null : phys.crashed > 0 ? (bike.ragHead(eyeP, cam.headF) || bike.eye(eyeP)) : bike.eye(eyeP);
   cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, eye);
-  bike.egoClip(camera.position, cam.egoOn ? 0.5 : 0);   // Ego: Schultern, Hals und Helm nicht im Bild
+  bike.egoClip(camera.position, cam.egoOn ? 0.5 : 0, cam.egoOn ? eye : null, 0.55);   // Ego: Schultern, Hals, Helm und Schirm nicht im Bild
   world.update(camera.position, loop.s, phys.pos, camera);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
