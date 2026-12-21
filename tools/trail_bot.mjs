@@ -10,6 +10,7 @@ import { makeTerrain } from '../src/terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from '../src/bike/physics.js';
 import { GameLoop, STEP } from '../src/game/loop.js';
 import { steerPath } from '../src/trail/branch.js';
+import { isMainThread, serve, runAll } from './pool.mjs';
 
 const TRACE = process.env.TRACE ? process.env.TRACE.split(',').map((x, i) => (i < 2 ? Number(x) : x)) : null;
 const SEEDS = Number(process.argv[2]) || 20, KM = Number(process.argv[3]) || 3;
@@ -122,7 +123,7 @@ function ride(seed, style) {
     if (slowT > 8) { r.stuck = true; r.bad.push(`steckt bei ${Math.round(loop.s)} m fest`); break; }
   }
   if (loop.s < end && !r.stuck) r.bad.push(`nur ${Math.round(loop.s)} m in ${Math.round(t)} s`);
-  r.zones = line.zones.filter((z) => z.s0 < end);
+  r.zones = line.zones.filter((z) => z.s0 < end).map((z) => ({ kind: z.kind, diff: z.diff }));
   r.forks = forks.size; r.onBranch = seenB.size;
   r.forksJ = [...forks].filter((b) => b.jumps).length;
   r.onJ = [...seenB].filter((b) => b.jumps).length; r.onF = r.onBranch - r.onJ;
@@ -130,11 +131,13 @@ function ride(seed, style) {
   return r;
 }
 
-if (COURSE) {
+// Fahrten laufen auf mehreren Kernen (tools/pool.mjs), die Auswertung bleibt im Hauptthread
+if (!isMainThread) serve(([seed, style]) => ride(seed, style));
+else if (COURSE) {
   const fmt = (t) => (t === null ? '-' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
-  const res = {};
+  const res = {}, runs = await runAll(new URL(import.meta.url), [[0, 'vorsichtig'], [0, 'hart']]);
   for (const style of ['vorsichtig', 'hart']) {
-    const r = (res[style] = ride(0, style));
+    const r = (res[style] = runs[style === 'hart' ? 1 : 0]);
     console.log(`\nStil ${style}: Ziel ${fmt(r.time)}, Stürze ${r.crashes}`);
     for (const w of r.why) console.log(`  Sturz: ${w}`);
     console.log('  Art       Kante   Kante gemessen/Auslegung   Luft     sauber  Fenster');
@@ -156,14 +159,18 @@ if (COURSE) {
   console.log(`Zielzeit hart ${fmt(H.time)}, vorsichtig ${fmt(V.time)}`);
   process.exit(bad ? 1 : 0);
 }
+else {
 let fail = false;
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)} %` : '-');
 const all = { vorsichtig: [], hart: [] };
+const S0 = Number(process.env.SEED0 || 1), jobs = [];
+for (const style of ['vorsichtig', 'hart']) for (let seed = S0; seed <= SEEDS; seed++) jobs.push([seed, style]);
+const runs = await runAll(new URL(import.meta.url), jobs);
 for (const style of ['vorsichtig', 'hart']) {
   console.log(`\nStil ${style}`);
   console.log('Seed  Stürze  Flüge  gerollt  sauber  im Fenster  Anlauf ±25 %  Gabeln  gefahren  Sprunglinie sauber');
-  for (let seed = Number(process.env.SEED0 || 1); seed <= SEEDS; seed++) {
-    const r = ride(seed, style);
+  for (let seed = S0; seed <= SEEDS; seed++) {
+    const r = runs.shift();
     all[style].push(r);
     console.log(`${String(seed).padStart(4)}  ${String(r.crashes).padStart(6)}  ${String(r.flights).padStart(5)}  ${String(r.rolled).padStart(7)}  ${pct(r.clean, r.flights).padStart(6)}  ${pct(r.inWin, r.flights).padStart(10)}  ${pct(r.lipOk, r.lips).padStart(12)}  ${String(r.forks).padStart(6)}  ${String(r.onBranch).padStart(8)}  ${`${r.branchClean}/${r.branchFlights}`.padStart(18)}`);
     for (const w of r.why) console.log(`        Sturz: ${w}`);
@@ -206,3 +213,4 @@ for (const [name, ok, info] of checks) { console.log(`${ok ? 'ok  ' : 'FEHL'}  $
 const bad = H.flatMap((r) => r.bad.map((b) => `Seed ${r.seed}: ${b}`));
 if (bad.length) { console.log('\nAuffälligkeiten hart (erste 25)'); for (const b of bad.slice(0, 25)) console.log('  ' + b); }
 process.exit(fail ? 1 : 0);
+}

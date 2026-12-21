@@ -10,7 +10,7 @@ export const BLEND = 300;   // Länge des Übergangs (m), halb vor, halb nach de
 export const BIOMES = {
   sommer: {
     name: 'Sommerwald',
-    grass: [0.36, 0.45, 0.3], wald: [0.33, 0.29, 0.21], fels: [0.63, 0.63, 0.61], erde: [1, 1, 1],
+    grass: [0.36, 0.45, 0.3], wald: [0.33, 0.29, 0.21], fels: [0.43, 0.42, 0.39], erde: [1, 1, 1],
     flankWood: [0.045, 0.09, 0.05], flankMeadow: [0.2, 0.28, 0.08], flankDry: [0.34, 0.33, 0.14], flankScree: [0.4, 0.37, 0.3],
     flankRock: [0.3, 0.27, 0.23],
     rock: [1, 1, 1], crown: [1, 1, 1], plant: [1, 1, 1],

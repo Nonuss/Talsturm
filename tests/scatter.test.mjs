@@ -25,7 +25,9 @@ test('nichts im Fahrbereich', () => {
       assert.ok(d >= min, `Seed ${seed}: ${it.m} bei ${d.toFixed(2)} m am Fahrbereich`);
       const n = L.nearest(it.x, it.z);
       const f = L.features.find((f) => n.s >= f.s0 - 2 && n.s <= f.s1 + 2);
-      if (f) assert.ok(d >= 2, `Seed ${seed}: ${it.m} ${d.toFixed(2)} m neben ${f.type}`);
+      // Felsbrocken an Kanten und Steinfeldern rahmen das Hindernis gewollt ein (v25)
+      const frame = /^Rock/.test(it.m) && ['drop', 'step', 'chute', 'rocks'].includes(f?.type);
+      if (f && !frame) assert.ok(d >= 2, `Seed ${seed}: ${it.m} ${d.toFixed(2)} m neben ${f.type}`);
     }
   }
 });

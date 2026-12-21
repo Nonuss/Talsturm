@@ -14,6 +14,7 @@ import { FORMS, FORM_NAMES, ALM, ALM_K } from './forms.js';
 import { canyonRise } from './canyon.js';
 import { makeRivers } from './river.js';
 import { makeVillages } from './village.js';
+import { featureRocks } from './ledgerocks.js';
 import { makeParkTerrain, parkHill } from './parkterrain.js';
 
 const BLEND = 2.5;        // Böschung: Übergang vom Trail in den Hang (m)
@@ -87,7 +88,8 @@ export function makeTerrain(line) {
   const heightAt = (x, z, W, F) => {
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
-    const h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+    // Kanten (Drops, Stufen, Rinnen) tragen den Hang daneben mit (F.hdy), so entsteht ein Felsband statt eines Grabens
+    const h = W.out <= 0 ? P : P + (hill(x, z, W.out) + (F.hdy || 0) - P) * smoothstep(0, BLEND, W.out);
     const hr = rivers.carve(x, z, h, W.out);   // Flussbett abseits der Wege
     return F.cut ? Math.min(hr, h - F.cut * Math.max(0, h - F.fy)) : hr;   // Schlucht oder Fluss unter einer Lücke
   };
@@ -179,6 +181,17 @@ export function makeTerrain(line) {
       const key = Math.floor(z / BUCKET);
       if (!rBuckets.has(key)) rBuckets.set(key, []);
       rBuckets.get(key).push(r);
+    }
+    // Felsen an Kanten und Steinfeldern (eigener Zufall, die übrigen Steine bleiben gleich)
+    const rq = mulberry32(line.seed * 7333 + c * 31337 + 21);
+    for (const q of featureRocks(line, s0, s0 + CELL, rq, height, ROCK_R, ROCK_TOP)) {
+      const W = where(q.x, q.z);
+      if (W.out < q.R * 0.75 + 0.3 || onWall(q.x, q.z, W.out) || villages.blocked(q.x, q.z, q.R + 0.5)) continue;
+      let ok = true;
+      for (let j = 0; j < 8 && ok; j++) { const a = j * Math.PI / 4; ok = where(q.x + Math.cos(a) * q.R, q.z + Math.sin(a) * q.R).out >= 0.15; }
+      if (!ok) continue;
+      const y = height(q.x, q.z) - (q.ledge ? 0.15 * q.sc : 0);
+      addRock({ m: ROCKS[q.v], v: q.v, x: q.x, z: q.z, y, rot: rq() * Math.PI * 2, scale: q.sc, R: q.R, cr: q.R * 0.75, top: y + ROCK_TOP[q.v] * q.sc * 0.9 });
     }
     // Rotfels: Sandsteintürme und Tafelblöcke abseits des Trails (eigener Zufall, Steine bleiben gleich), Hindernis wie Fels
     if (pal.sand > 0.3) {
@@ -288,7 +301,8 @@ export function makeTerrain(line) {
     surface: (x, z) => {
       const W = where(x, z);
       if (W.out > 0.3 && W.out <= 1) { const F = featureDy(W.path, W.s, W.u); if (F.deck !== null) return GROUND.holz; }   // breiter Steg
-      return W.out > 0.3 ? GROUND.gras : GROUND[featureDy(W.path, W.s, W.u).surface];
+      const F = featureDy(W.path, W.s, W.u);
+      return W.out > 0.3 && !F.face ? GROUND.gras : GROUND[F.surface];
     },
     edge: (x, z) => (where(x, z).out > 0 ? 1 : 0),
     /** Höhe, Abstand außerhalb des Fahrbereichs und Bodenart mit einer einzigen Suche (für den Netzbau). */
@@ -299,7 +313,7 @@ export function makeTerrain(line) {
       const dx = Math.abs(x - memoX);
       if (dx > FAR) { const d = dx / 2 - 12; return { h: rivers.carve(x, z, hill(x, z, d), d), d, surf: GROUND.gras, wet: rivers.out.wet }; }
       const W = where(x, z), F = featureDy(W.path, W.s, W.u), h = heightAt(x, z, W, F);
-      return { h, d: W.out, surf: F.cut > 0.5 ? GROUND.fels : W.out > 0.3 ? GROUND.gras : GROUND[F.surface], wet: rivers.out.wet };
+      return { h, d: W.out, surf: F.cut > 0.5 || F.face ? GROUND.fels : W.out > 0.3 ? GROUND.gras : GROUND[F.surface], wet: rivers.out.wet };
     },
     colliders: (z, cb, x) => {
       treesNear(z);

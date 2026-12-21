@@ -14,6 +14,7 @@ import { skillAt, skillBoxK } from '../trail/park/skillpark.js';
 import { HOUSES, toWorld, terrace } from '../trail/park/places.js';
 import { Crew } from '../trail/park/crew.js';
 import { DORF } from './forms.js';
+import { featureRocks } from './ledgerocks.js';
 
 const BLEND = 2.5, CLEAR = 2.5, EDGE = 8;
 const CELL = 16, BUCKET = 8, FAR = 40;
@@ -46,7 +47,10 @@ function plazaK(x, s) {
 const onPlaza = (x, s, pad = 0) => PL.find((Q) => Math.hypot(x - Q.x, s - Q.s) < Q.r + pad) || null;
 
 /** Relief abseits der Trails (m): sanfte Wellen und große Rücken, auf Plätzen keins. */
-const relief = (x, s) => 2.2 * (fbm(x / 50 + 100, s / 50) * 2 - 1) + 6 * (fbm(x / 230 + 7, s / 260 + 3) * 2 - 1);
+// Rücken (1) und Rinnen (0) entlang der Falllinie: in s gestreckt, wie Wasser einen Hang formt (v25, wilder Berg)
+const ridge = (x, s) => 1 - Math.abs(fbm(x / 62 + 31, s / 420 + 9) * 2 - 1);
+const WIDE_ROCK = [1, 4, 5, 0, 2];
+const relief = (x, s) => 2.2 * (fbm(x / 50 + 100, s / 50) * 2 - 1) + 6 * (fbm(x / 230 + 7, s / 260 + 3) * 2 - 1) + 5 * (ridge(x, s) * 2 - 1);
 
 /** Flanken: am Gipfel niedrig (Rundblick), zum Tal hin volle Höhe. */
 const flank = (x, z) => valleyRise(x, z, 0, INNER) * (0.12 + 0.88 * smoothstep(250, 1600, -z));
@@ -94,7 +98,7 @@ export function makeParkTerrain(line) {
     if (!W.path) return hill(x, z, 99) + skillAt(x, -z).h;
     const uc = clamp(W.u, W.uL, W.uR);
     const P = W.p.y + W.p.xs * clamp(uc, -W.p.width / 2, W.p.width / 2) + F.dy;
-    let h = W.out <= 0 ? P : P + (hill(x, z, W.out) - P) * smoothstep(0, BLEND, W.out);
+    let h = W.out <= 0 ? P : P + (hill(x, z, W.out) + (F.hdy || 0) - P) * smoothstep(0, BLEND, W.out);   // Kante als Felsband
     // auf dem Platz eben: Trail läuft weich in die Fläche aus
     const s = -z, Q = onPlaza(x, s, 4);
     if (Q) h += (Q.y - h) * (1 - smoothstep(Q.r - 4, Q.r + 4, Math.hypot(x - Q.x, s - Q.s)));
@@ -171,6 +175,32 @@ export function makeParkTerrain(line) {
         addRock(p.x + Math.cos(p.heading) * u, p.z + Math.sin(p.heading) * u, v, sc, R);
       }
     }
+    // Felsen an Kanten und Steinfeldern der Trails (eigener Zufall)
+    const rq = mulberry32(line.seed * 7333 + c * 31337 + 21);
+    for (const t of line.trailsAt(-s0, 0)) {
+      const a = t.sAtZ(-s0), b = t.sAtZ(-s0 - CELL);
+      if (b - a < 1) continue;
+      for (const q of featureRocks(t, a, b, rq, height, ROCK_R, ROCK_TOP)) {
+        const W = where(q.x, q.z);
+        if (W.out < q.R * 0.75 + 0.3 || onPlaza(q.x, -q.z, q.R + 3) || inLane(q.x, q.z, q.R - 4) || nearHouse(q.x, q.z, q.R + 2)) continue;
+        let ok = true;
+        for (let j = 0; j < 8 && ok; j++) { const an = j * Math.PI / 4; ok = where(q.x + Math.cos(an) * q.R, q.z + Math.sin(an) * q.R).out >= 0.15; }
+        if (!ok) continue;
+        const y = height(q.x, q.z) - (q.ledge ? 0.15 * q.sc : 0);
+        const r = { m: ROCKS[q.v], v: q.v, x: q.x, z: q.z, y, rot: rq() * Math.PI * 2, scale: q.sc, R: q.R, cr: q.R * 0.75, top: y + ROCK_TOP[q.v] * q.sc * 0.9 };
+        rocks.push(r); put(rBuckets, r);
+      }
+    }
+    // Felsgruppen auf den Rücken des Hangs (eigener Zufall), nicht am Gipfel und nicht im Talboden
+    const ro = mulberry32(line.seed * 9173 + c * 4421 + 33);
+    if (s0 > 120 && s0 < 3380) for (let k = 0; k < 6; k++) {
+      const x = (ro() * 2 - 1) * (HALF - 8), s = s0 + ro() * CELL, n = 2 + Math.floor(ro() * 3);
+      if (ridge(x, s) < 0.8 || ro() < 0.35) continue;
+      for (let j = 0; j < n; j++) {
+        const v = WIDE_ROCK[Math.floor(ro() * WIDE_ROCK.length)], sc = 0.7 + ro() * 1.3, R = ROCK_R[v] * sc;
+        addRock(x + (ro() * 2 - 1) * 4, -(s + (ro() * 2 - 1) * 6), v, sc, R);
+      }
+    }
     housesGet();
     // Gipfel-Alm: verstreute Felsbrocken
     if (zone.name === 'Gipfel') for (let k = 0; k < 7; k++) {
@@ -224,8 +254,10 @@ export function makeParkTerrain(line) {
     if (skillAt(x, -z).on > 0.5) return GROUND.erde;
     if (!W.path) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
     if (W.out > 0.3 && W.out <= 1) { const F = featureDy(W.path, W.s, W.u); if (F.deck !== null) return GROUND.holz; }
+    const F = featureDy(W.path, W.s, W.u);
+    if (F.face) return GROUND.fels;   // Stirn eines Felsbands
     if (W.out > 0.3) return onPlaza(x, -z) ? GROUND.lose : GROUND.gras;
-    return GROUND[featureDy(W.path, W.s, W.u).surface];
+    return GROUND[F.surface];
   };
 
   return {

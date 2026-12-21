@@ -359,7 +359,7 @@ else if (PARK) toSummit();
 else loop.place(5);
 view(0);
 let last = performance.now();
-renderer.setAnimationLoop((now) => { const dt = (now - last) / 1000; last = now; frame(dt); });
+renderer.setAnimationLoop((now) => { const dt = Math.max(0, (now - last) / 1000); last = now; frame(dt); });
 
 window.__game = {
   dust,

@@ -14,14 +14,30 @@ const HMAX = { alm: 66, flow: 62, sprung: 50, mega: 44, wald: 60, kehren: 62, pl
 const RAD = { alm: 18, flow: 13, sprung: 22, mega: 30, wald: 8, kehren: 7, platten: 12, drop: 12, holz: 14 };
 const WIDTH = { alm: 3.2, flow: 2.6, sprung: 3.0, mega: 3.6, wald: 1.5, kehren: 2.2, platten: 2.4, drop: 1.8, holz: 1.3 };
 
-/** Gefälle der Achse bei s, an den Grenzen weich über ±25 m. */
-export function profileGrade(s) {
+/** Gefälle der Achse bei s. Zwischen Steilstufe und Bank fließt es über ±75 m und mit weniger Gegensatz
+ *  (Noah, 19.12.: ein wilder Berg, der gezähmt wurde, nicht steil, gerade, steil); an Plätzen bleibt der Übergang kurz.
+ *  Jedes Teilstück zwischen zwei Plätzen fällt so viel wie vorher, damit Plätze und Lifte ihre Höhe behalten. */
+const soft = (g) => (g >= 0.15 ? 0.25 + (g - 0.25) * 0.6 : g);   // 0,38 wird 0,33, 0,17 wird 0,2 (danach je Teilstück skaliert)
+function rawGrade(s, tame) {
   let i = 0;
   while (s > PROFILE[i][0]) i++;
-  const g = PROFILE[i][1];
-  if (i > 0 && s < PROFILE[i - 1][0] + 25) return PROFILE[i - 1][1] + (g - PROFILE[i - 1][1]) * smoothstep(PROFILE[i - 1][0] - 25, PROFILE[i - 1][0] + 25, s);
-  if (i < PROFILE.length - 1 && s > PROFILE[i][0] - 25) return g + (PROFILE[i + 1][1] - g) * smoothstep(PROFILE[i][0] - 25, PROFILE[i][0] + 25, s);
+  const val = (k) => (tame ? soft(PROFILE[k][1]) : PROFILE[k][1]);
+  const hw = (a, b) => (tame && PROFILE[a][1] >= 0.15 && PROFILE[b][1] >= 0.15 ? 75 : 25);
+  const g = val(i);
+  if (i > 0) { const w = hw(i - 1, i), e = PROFILE[i - 1][0]; if (s < e + w) return val(i - 1) + (g - val(i - 1)) * smoothstep(e - w, e + w, s); }
+  if (i < PROFILE.length - 1) { const w = hw(i, i + 1), e = PROFILE[i][0]; if (s > e - w) return g + (val(i + 1) - g) * smoothstep(e - w, e + w, s); }
   return g;
+}
+const LEGS = [PLAZAS.gipfel.s, PLAZAS.mittel.s, PLAZAS.lichtung.s, PLAZAS.tal.s];
+const LEGK = LEGS.slice(1).map((b, k) => {
+  let o = 0, n = 0;
+  for (let s = LEGS[k]; s < b; s += 0.5) { o += rawGrade(s, false); n += rawGrade(s, true); }
+  return o / n;
+});
+export function profileGrade(s) {
+  let k = 0;
+  while (k < LEGK.length - 1 && s >= LEGS[k + 1]) k++;
+  return rawGrade(s, true) * (s >= LEGS[0] && s < LEGS[3] ? LEGK[k] : 1);
 }
 
 // Höhe der Achse je Meter (s = 0 ist der Gipfel, Höhe 0)

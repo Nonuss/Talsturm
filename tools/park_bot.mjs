@@ -5,11 +5,12 @@ import { bypassAt, vEq } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from '../src/bike/physics.js';
 import { GameLoop, STEP } from '../src/game/loop.js';
+import { isMainThread, serve, runAll } from './pool.mjs';
 
 const CRUISE = { flow: 8, sprung: 9, wald: 4.6, drop: 6, holz: 6, kehren: 4.5, platten: 6, alm: 9, mega: 10 };
 const line = makeLine({ park: 'scirotrail' }), T = makeTerrain(line);
-let bad = 0;
-for (const tr of line.trails) {
+function ride(i) {
+  const tr = line.trails[i];
   const P = new BikePhysics(T), loop = new GameLoop(P, line, T);
   const end = tr.stripB ?? tr.X.length - 1;
   tr.ensure?.(end);
@@ -38,7 +39,12 @@ for (const tr of line.trails) {
   }
   const s = tr.nearest(P.pos.x, P.pos.z).s, done = s >= end - 3;
   const ok = done && crashes === 0;
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FEHL'} ${tr.name.padEnd(18)} ${tr.diff.padEnd(8)} ${Math.round(end - (tr.stripA ?? 0))} m in ${t.toFixed(0)} s, bis ${Math.round(vmax * 3.6)} km/h, Stürze ${crashes}, fremder Weg ${off.toFixed(1)} s${why.length ? '  ' + why.join('; ') : ''}`);
+  return { ok, text: `${ok ? 'ok  ' : 'FEHL'} ${tr.name.padEnd(18)} ${tr.diff.padEnd(8)} ${Math.round(end - (tr.stripA ?? 0))} m in ${t.toFixed(0)} s, bis ${Math.round(vmax * 3.6)} km/h, Stürze ${crashes}, fremder Weg ${off.toFixed(1)} s${why.length ? '  ' + why.join('; ') : ''}` };
 }
-process.exit(bad ? 1 : 0);
+// jeder Trail auf einem eigenen Kern (tools/pool.mjs)
+if (!isMainThread) serve(ride);
+else {
+  const R = await runAll(new URL(import.meta.url), line.trails.map((t, i) => i));
+  for (const r of R) console.log(r.text);
+  process.exit(R.every((r) => r.ok) ? 0 : 1);
+}

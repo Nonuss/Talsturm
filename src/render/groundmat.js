@@ -55,13 +55,14 @@ vec3 gLayer(sampler2D T, vec2 uv) {
 `;
 const FRAG_COLOR = `{
   vec2 gp = vGPos.xz;
+  vec2 gf = gp + vGPos.y * vec2(0.83, 0.61);   // Fels auch an senkrechten Stirnen ohne Streifen
   float gFade = uAmt * (1.0 - smoothstep(45.0, 140.0, length(vGPos - cameraPosition)));
   vec4 w = vGMix / max(1e-3, vGMix.x + vGMix.y + vGMix.z + vGMix.w);
   vec3 det = vec3(0.0);
   if (w.x > 0.01) det += w.x * gLayer(tErde, gp / uTile.x);
   if (w.y > 0.01) det += w.y * gLayer(tWald, gp / uTile.y);
   if (w.z > 0.01) det += w.z * gLayer(tGras, gp / uTile.z);
-  if (w.w > 0.01) det += w.w * gLayer(tFels, gp / uTile.w);
+  if (w.w > 0.01) det += w.w * gLayer(tFels, gf / uTile.w);
   det += (1.0 - (w.x > 0.01 ? w.x : 0.0) - (w.y > 0.01 ? w.y : 0.0) - (w.z > 0.01 ? w.z : 0.0) - (w.w > 0.01 ? w.w : 0.0)) * vec3(1.0);
   diffuseColor.rgb *= mix(vec3(1.0), det, gFade);
 #ifdef GROUND_NRM
@@ -69,7 +70,7 @@ const FRAG_COLOR = `{
   if (w.x > 0.01) dn += w.x * (texture2D(nErde, gp / uTile.x).xy * 2.0 - 1.0);
   if (w.y > 0.01) dn += w.y * (texture2D(nWald, gp / uTile.y).xy * 2.0 - 1.0);
   if (w.z > 0.01) dn += w.z * (texture2D(nGras, gp / uTile.z).xy * 2.0 - 1.0);
-  if (w.w > 0.01) dn += w.w * (texture2D(nFels, gp / uTile.w).xy * 2.0 - 1.0);
+  if (w.w > 0.01) dn += w.w * (texture2D(nFels, gf / uTile.w).xy * 2.0 - 1.0);
   gDn = dn * gFade;
 #endif
 }

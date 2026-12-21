@@ -67,7 +67,8 @@ test('neben dem Trail: höchstens 45 Grad, keine tiefen Löcher (dichtes Raster)
     const d = T.trailDist(x, z);
     if (d <= 3 || d > 25) continue;
     // Canyonwände und Schluchten unter Lücken sind gewollt steil (Rotfels)
-    if (canyonAt(L, L.sAtZ(z)) || L.features.some((f) => f.gap && s >= f.s0 - 2 && s <= f.s1 + 2)) continue;
+    // ebenso die Felsbänder an Drops, Stufen und Rinnen (v25)
+    if (canyonAt(L, L.sAtZ(z)) || L.features.some((f) => (f.gap || ['drop', 'step', 'chute'].includes(f.type)) && s >= f.s0 - 2 && s <= f.s1 + 2)) continue;
     assert.ok(grad(T, x, z) <= 1, `Steigung ${grad(T, x, z).toFixed(2)} s=${s.toFixed(1)} u=${u.toFixed(1)}`);
     const h = T.height(x, z), m = (T.height(x + 2, z) + T.height(x - 2, z) + T.height(x, z + 2) + T.height(x, z - 2)) / 4;
     assert.ok(h >= m - 1.5, 'Loch');
@@ -110,7 +111,9 @@ test('Bodenarten', () => {
   for (const f of L.features) {
     const s = (f.s0 + f.s1) / 2, [x, z] = pt(L, s, 0);
     const want = { roots: 'wurzel', slab: 'fels', deck: 'holz' }[f.type] || 'erde';
-    assert.equal(T.surface(x, z), GROUND[want], f.type);
+    // Steinfelder, Drops und Stufen zeigen je nach Stelle Erde oder Fels (v25)
+    if (['rocks', 'drop', 'step', 'chute'].includes(f.type)) assert.ok([GROUND.erde, GROUND.fels].includes(T.surface(x, z)), f.type);
+    else assert.equal(T.surface(x, z), GROUND[want], f.type);
   }
   const [x, z] = pt(L, 500, 12);
   assert.equal(T.surface(x, z), GROUND.gras);

@@ -68,7 +68,8 @@ test('Oberfläche nach Hindernis', () => {
   for (const L of lines) for (const f of L.features) {
     const r = featureDy(L, (f.s0 + f.s1) / 2, 0);
     const want = { roots: 'wurzel', slab: 'fels', deck: 'holz', sky: 'holz' }[f.type] || 'erde';   // Hochpfad: Mitte auf dem Steg
-    assert.equal(r.surface, want, f.type);
+    if (f.type === 'rocks' || f.type === 'drop' || f.type === 'step') assert.ok(['erde', 'fels'].includes(r.surface), f.type);   // Brocken und Kantenstirn sind Fels
+    else assert.equal(r.surface, want, f.type);
   }
   assert.equal(featureDy(lines[0], lines[0].features[0].s0 - 5, 0).surface, 'erde');
 });

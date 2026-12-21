@@ -18,7 +18,7 @@ const NC = 57;          // Spalten quer über den Streifen
 const SIDE = 2.5;       // Böschung je Seite (wie terrain.js)
 const COL = {
   'Erde fest': [0.46, 0.39, 0.31], 'Erde lose': [0.5, 0.43, 0.34], Wurzeln: [0.3, 0.24, 0.18],
-  Fels: [0.63, 0.63, 0.61], Holz: [0.5, 0.33, 0.18], Gras: [0.36, 0.45, 0.3],
+  Fels: [0.43, 0.42, 0.39], Holz: [0.5, 0.33, 0.18], Gras: [0.36, 0.45, 0.3],
 };
 const GRASS = COL.Gras;
 // Bodengewichte [erde, wald, gras, fels] je Bodenart auf der Fahrlinie
@@ -60,12 +60,13 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null
       positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
       let col = COL[S.surf.name] || COL['Erde fest'];
       const W = MIX[S.surf.name] || MIX['Erde fest'];
-      if (d <= 0) { mix[q] = W[0]; mix[q + 1] = W[1]; mix[q + 2] = W[2]; mix[q + 3] = W[3]; }
+      const rock = d > 0 && S.surf.name === 'Fels';   // Stirn eines Felsbands reicht über die Böschung hinaus
+      if (d <= 0 || rock) { mix[q] = W[0]; mix[q + 1] = W[1]; mix[q + 2] = W[2]; mix[q + 3] = W[3]; }
       else { const t = smoothstep(0, SIDE, d); mix[q] = 1 - t + (edge === 2 ? t * sand : 0); mix[q + 1] = edge === 1 ? t : 0; mix[q + 2] = edge === 2 ? t * (1 - sand) : 0; mix[q + 3] = 0; }
       q += 4;
       if (S.plaza) { col = PLATZ.map((v) => v * (0.92 + 0.14 * vnoise(x * 0.8, z * 0.8))); mix[q - 4] = 0.75; mix[q - 3] = 0; mix[q - 2] = 0; mix[q - 1] = 0.25; }
-      else if (d <= 0) {
-        const sh = 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);
+      else if (d <= 0 || rock) {
+        const sh = S.surf.name === 'Fels' ? 0.72 + 0.5 * vnoise(x * 1.3 + y * 0.9, z * 1.3 + y * 1.4) : 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);   // Fels fleckig, auch an der Stirn
         const tn = S.surf.name === 'Fels' ? P.fels.map((v, i) => v / COL.Fels[i]) : S.surf.name === 'Gras' ? P.grass.map((v, i) => v / GRASS[i]) : P.erde;
         col = col.map((v, i) => v * tn[i] * sh * (Math.abs(u) > w ? 1.12 : 1));
       } else {
