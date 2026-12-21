@@ -3,6 +3,7 @@
 import { formatTime } from '../game/race.js';
 import { formatDelta } from '../game/racehud.js';
 import { NAMES } from '../quality.js';
+import { EGGS } from '../trail/eggs.js';
 
 // Grafikstufen im Menü: Auto passt sich an, jede andere Wahl bleibt fest
 const GRAFIK = [
@@ -14,6 +15,8 @@ const GRAFIK = [
   ['minimal', 'Für sehr schwache Rechner'],
 ];
 
+const SUB = new Set(['steuerung', 'grafik', 'rennen', 'funde']);   // Unteransichten mit Zurück
+const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
   ['W', 'Treten'],
@@ -51,8 +54,7 @@ export class Menu {
 
   /** view: 'titel' | 'pause' | 'ergebnis' | 'steuerung' | 'grafik'; data: { best } für den Titel, Ergebnis aus race.result(). */
   show(view, data = {}) {
-    const sub = view === 'steuerung' || view === 'grafik';
-    if (sub && this.view !== 'steuerung' && this.view !== 'grafik') this.prev = { view: this.view, data: this.data };
+    if (SUB.has(view) && !SUB.has(this.view)) this.prev = { view: this.view, data: this.data };
     this.view = view; this.data = data;
     const R = this.root;
     R.replaceChildren();
@@ -72,7 +74,7 @@ export class Menu {
 
   /** Esc: Steuerung und Grafik zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
   back() {
-    if (this.view === 'steuerung' || this.view === 'grafik') this.show(this.prev?.view || 'titel', this.prev?.data);
+    if (SUB.has(this.view)) this.show(this.prev?.view || 'titel', this.prev?.data);
     else if (this.view === 'pause') this.onWeiter?.();
     else if (this.view === 'ergebnis') this.onMenu?.();
   }
@@ -107,8 +109,10 @@ export class Menu {
     const nav = h('nav', 'm-list');
     nav.setAttribute('aria-label', 'Hauptmenü');
     this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
-    this._button('Scirotrail', 'Bikepark mit Gondel und sieben Trails', () => this.onPark?.(), nav);
-    this._button('Rennen', `Grathang · ${best ? `Bestzeit ${formatTime(best)}` : 'noch keine Bestzeit'}`, () => this.onRennen?.(), nav);
+    this._button('Scirotrail', 'Bikepark mit Gondel, Rennen und vielen Fundstücken', () => this.onPark?.(), nav);
+    const L = this.rennen?.() || [], n = L.filter((x) => x.best).length + (best ? 1 : 0);
+    this._button('Rennen', n ? `${L.length + 1} Strecken · ${n} mit Bestzeit` : `${L.length + 1} Strecken gegen die Uhr`, () => this.show('rennen', { best }), nav);
+    this._button('Fundstücke', `${this.funde?.().size ?? 0} von ${EGGS.length} gefunden`, () => this.show('funde'), nav);
     this._button('Steuerung', '', () => this.show('steuerung'), nav);
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     box.append(brand, nav);
@@ -121,6 +125,8 @@ export class Menu {
     const nav = h('nav', 'm-list');
     this._button('Weiter', '', () => this.onWeiter?.(), nav);
     this._button('Neustart', '', () => this.onNeustart?.(), nav);
+    if (this.park) this._button('Rennen', 'Trail wählen und am Startbogen losfahren', () => this.show('rennen', { park: true }), nav);
+    this._button('Fundstücke', `${this.funde?.().size ?? 0} von ${EGGS.length} gefunden`, () => this.show('funde'), nav);
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
     box.append(nav);
@@ -151,6 +157,37 @@ export class Menu {
     this._button('Menü', '', () => this.onMenu?.(), nav);
     card.append(nav);
     this.root.append(card);
+  }
+
+  /** Alle Rennen mit Bestzeit und Medaille: Grathang und die Trails im Scirotrail. */
+  _rennen({ best, park }) {
+    const box = h('div', 'm-panel m-rennen');
+    box.append(h('h2', 'm-head', 'Rennen'));
+    const nav = h('nav', 'm-list m-grid');
+    nav.setAttribute('aria-label', 'Rennen');
+    const row = (name, b, M, diff, act) => {
+      const medal = b && M ? (b <= M.gold ? 'gold' : b <= M.silber ? 'silber' : b <= M.bronze ? 'bronze' : '') : '';
+      const e = this._button(name, b ? `${formatTime(b)}${medal ? ` · ${MEDAL[medal]}` : ''}` : M ? `Gold ab ${formatTime(M.gold)}` : 'noch keine Bestzeit', act, nav);
+      const dot = h('i', 'm-dot'); dot.style.background = DIFF[diff]; e.querySelector('.m-lbl').prepend(dot);
+    };
+    if (!park) row('Grathang', best, this.grathang, 'rot', () => this.onRennen?.());
+    for (const t of this.rennen?.() || []) row(t.name, t.best, t.medals, t.diff, () => this.onParkRennen?.(t.id));
+    const nav2 = h('nav', 'm-list m-row');
+    this._button('Zurück', '', () => this.back(), nav2);
+    box.append(nav, nav2);
+    this.root.append(box);
+  }
+
+  /** Sammlung der Fundstücke: gefundene mit Namen, die anderen als Lücke. */
+  _funde() {
+    const box = h('div', 'm-panel m-funde'), F = this.funde?.() || new Set();
+    box.append(h('h2', 'm-head', 'Fundstücke'), h('p', 'm-info', F.size === EGGS.length ? 'Alle gefunden. Du kennst jeden Stein.' : `${F.size} von ${EGGS.length} gefunden. Sie stehen neben den Trails im Scirotrail und im Endlos.`));
+    const ul = h('ul', 'm-eggs');
+    for (const e of EGGS) ul.append(h('li', F.has(e.id) ? 'on' : '', F.has(e.id) ? e.name : 'noch versteckt'));
+    const nav = h('nav', 'm-list');
+    this._button('Zurück', '', () => this.back(), nav);
+    box.append(ul, nav);
+    this.root.append(box);
   }
 
   _steuerung() {

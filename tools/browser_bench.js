@@ -11,6 +11,8 @@ export async function free(name, trail, s, cx, cs, up, tx, ts, tup, W = window) 
   G.paused = false; G.loop.place(s, false, false, trail === null ? undefined : G.line.trails[trail]); G.frame(1 / 60); G.paused = true;
   const set = () => { G.camera.position.set(cx, G.terrain.height(cx, -cs) + up, -cs); G.camera.lookAt(tx, G.terrain.height(tx, -ts) + tup, -ts); G.camera.updateMatrixWorld(); };
   set(); await G.ready(9000); set();
+  for (let i = 0; i < 500 && G.park?.guestView; i++) G.park.guestView.update(0.01, G.camera, null);   // Menschen fertig bauen
+  G.park?.crewView?.update(G.camera);
   return send(name, await G.shot());
 }
 

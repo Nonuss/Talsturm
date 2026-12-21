@@ -5,22 +5,35 @@ import { STATIONS, stationNear, cabinAt } from '../trail/park/lifts.js';
 import { LiftView, liftU } from '../render/lifts.js';
 import { CrewView } from '../render/crew.js';
 import { ParkProps } from '../render/parkprops.js';
+import { loadPeople } from '../render/people.js';
+import { GuestView } from '../render/guests.js';
+import { Riders } from '../trail/park/riders.js';
+import { GUEST_ID } from '../trail/park/guests.js';
 
 // Einstieg je Station: welcher Lift fährt von hier bergauf
 const BOARD = { gondelTal: 'gondel1', gondelMittel: 'gondel2', sesselTal: 'sessel' };
 const DEST = { gondel1: 'Mittelstation', gondel2: 'Gipfel', sessel: 'Waldlichtung' };
 
 export class ParkPlay {
-  constructor({ scene, terrain, line, loop, phys, hud, shadow, camera }) {
+  constructor({ scene, terrain, line, loop, phys, hud, shadow, camera, Q }) {
     Object.assign(this, { terrain, line, loop, phys, hud, camera });
     this.lifts = terrain.lifts();
     this.view = new LiftView(this.lifts, terrain, shadow);
     scene.add(this.view.group);
     // Stufe 4: Arbeiter mit festen Wegen, Terrassen vor den Hütten
     this.crew = terrain.crew();
-    this.crewView = new CrewView(this.crew, shadow);
+    this.guests = terrain.guests();
+    this.crewView = this.guestView = null;
+    // Menschen kommen nach dem Laden des Modells dazu (fehlt es, bleibt der Park leer, das Spiel läuft)
+    this.ready = loadPeople().then((parts) => {
+      if (!parts) return;
+      this.crewView = new CrewView(parts, this.crew, shadow, !!Q.lowq);
+      this.riders = new Riders(line, terrain.ground, Q.lowq ? 8 : 14);
+      this.guestView = new GuestView(parts, this.guests, this.riders, this.lifts, Q, shadow);
+      scene.add(this.crewView.group, this.guestView.group);
+    });
     this.props = new ParkProps(terrain, shadow);
-    scene.add(this.crewView.group, this.props.group);
+    scene.add(this.props.group);
     this.time = 0;
     this.ride = null;   // { li, L, i, t }
     this.hintAt = null;
@@ -31,6 +44,7 @@ export class ParkPlay {
   /** Ereignis der Physik: wer einen Arbeiter umfährt, wirft ihn um. */
   event(e) {
     if (e.type !== 'hit' || e.what !== 'person') return;
+    if (e.id >= GUEST_ID) { this.guests.knock(e.id - GUEST_ID, e.vx ?? 0, e.vz ?? 1); return; }
     const w = e.id !== undefined ? this.crew.list[e.id] : this.crew.nearest(this.phys.pos.x, this.phys.pos.z);
     if (w) this.crew.knock(w.id, e.vx ?? 0, e.vz ?? 1);
   }
@@ -68,7 +82,12 @@ export class ParkPlay {
     if (this.ride) { const c = this.cabin(); if (!c.up || c.t >= this.ride.L.len - 2) this.finish(); }
     this.view.update(this.time);
     this.crew.update(dt);
-    this.crewView.update(this.camera);
+    this.guests.update(dt);
+    this.crewView?.update(this.camera);
+    if (this.guestView) {
+      const P = this.phys, L = this.loop, me = this.ride ? null : { x: P.pos.x, z: P.pos.z, path: L.path, s: L.ps, u: 0 };
+      this.guestView.update(dt, this.camera, me);
+    }
     if (!this.ride) this.hints();
   }
 

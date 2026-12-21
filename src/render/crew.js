@@ -1,137 +1,98 @@
-// Scirotrail Stufe 4: Arbeiter als Figuren aus Grundkörpern (Lage und Zustand aus trail/park/crew.js).
-// Gehen mit schwingenden Armen und Beinen, an den Enden rechen, schaufeln, bedienen oder schauen; angefahren fallen sie um.
+// Arbeiter im Scirotrail (Lage und Zustand aus trail/park/crew.js), seit v26 als Menschen mit Skelett (render/people.js):
+// gehen mit schwingenden Armen und Beinen, rechen, schaufeln, bedienen oder schauen; angefahren fallen sie um.
 import * as THREE from 'three';
+import { skinnedPerson } from './people.js';
 
-const CLOTH = {
-  bau: { top: 0xff6a13, shirt: 0x34413a, legs: 0x3a3f3c, hat: 0xf2c230, stripe: 0xd9dcd6 },     // Warnweste, Bauhelm
-  lift: { top: 0x1d3a28, shirt: 0x1d3a28, legs: 0x2b2f2d, hat: 0xc6d64a, stripe: 0xc6d64a },    // Jacke des Parks in Farnlicht
-  kellner: { top: 0xeeeae0, shirt: 0xeeeae0, legs: 0x1e1f21, hat: null, stripe: 0x2a2623 },     // weißes Hemd, Schürze
-};
-const SKIN = 0xc99a78, BOOT = 0x2a2420, WOOD = 0x8a6a45, METAL = 0x8e9396;
+const WOOD = 0x8a6a45, METAL = 0x8e9396;
+
+/** Rechen, Schaufel oder Tablett; Ursprung in der Hand. */
+function toolFor(act, shadow) {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+  const mats = {}, part = (geo, c, r, sx, sy, sz, x, y, z) => {
+    const o = new THREE.Mesh(geo, mats[c] ||= new THREE.MeshStandardMaterial({ color: c, roughness: r }));
+    o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = shadow; g.add(o);
+  };
+  if (act === 'rechen' || act === 'schaufeln') {
+    part(cyl, WOOD, 0.8, 0.034, 1.55, 0.034, 0, -0.12, 0);
+    if (act === 'rechen') { part(box, METAL, 0.4, 0.5, 0.035, 0.04, 0, -0.88, 0); for (let i = -4; i <= 4; i++) part(box, METAL, 0.4, 0.014, 0.09, 0.014, i * 0.055, -0.93, 0.02); }
+    else part(box, METAL, 0.35, 0.23, 0.3, 0.025, 0, -0.98, 0.03);
+  } else {
+    part(cyl, METAL, 0.3, 0.38, 0.014, 0.38, 0, 0.03, 0.12);
+    for (const [dx, dz] of [[-0.09, 0.16], [0.08, 0.07]]) { part(cyl, 0xe0a53c, 0.2, 0.07, 0.14, 0.07, dx, 0.11, dz); part(cyl, 0xf4f0e4, 0.6, 0.072, 0.03, 0.072, dx, 0.19, dz); }
+  }
+  return g;
+}
 
 export class CrewView {
-  /** crew: Crew aus trail/park/crew.js; shadow: Schatten werfen. */
-  constructor(crew, shadow = true) {
+  constructor(parts, crew, shadow = true, low = false) {
     this.crew = crew;
     this.group = new THREE.Group();
     this.group.name = 'Arbeiter';
-    const mat = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    const M = {}; const m = (c, r) => (M[c + '|' + r] ??= mat(c, r));
-    const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10), ball = new THREE.SphereGeometry(0.5, 14, 10);
-    const cap = new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const part = (g, c, sx, sy, sz, x, y, z, parent, r) => {
-      const o = new THREE.Mesh(g, m(c, r)); o.scale.set(sx, sy, sz); o.position.set(x, y, z);
-      o.castShadow = shadow; parent.add(o); return o;
-    };
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
     this.figs = crew.list.map((w) => {
-      const C = CLOTH[w.kind];
-      const root = new THREE.Group(), body = new THREE.Group();
-      root.add(body);
-      // Beine: Drehpunkt an der Hüfte
-      const legs = [-1, 1].map((sd) => {
-        const hip = new THREE.Group(); hip.position.set(sd * 0.1, 0.92, 0); body.add(hip);
-        part(box, C.legs, 0.15, 0.86, 0.17, 0, -0.43, 0, hip);
-        part(box, BOOT, 0.15, 0.11, 0.28, 0, -0.87, 0.05, hip, 0.7);
-        return hip;
-      });
-      // Rumpf mit Weste oder Jacke, Streifen
-      const torso = new THREE.Group(); torso.position.set(0, 0.92, 0); body.add(torso);
-      part(box, C.shirt, 0.36, 0.62, 0.22, 0, 0.31, 0, torso);
-      part(box, C.top, 0.39, 0.5, 0.25, 0, 0.33, 0, torso, w.kind === 'bau' ? 0.55 : 0.85);
-      if (w.kind !== 'kellner') { part(box, C.stripe, 0.4, 0.045, 0.26, 0, 0.22, 0, torso, 0.3); part(box, C.stripe, 0.4, 0.045, 0.26, 0, 0.38, 0, torso, 0.3); }
-      else part(box, C.stripe, 0.34, 0.5, 0.02, 0, 0.0, 0.12, torso);   // Schürze
-      // Kopf, Helm oder Kappe
-      const head = new THREE.Group(); head.position.set(0, 0.68, 0); torso.add(head);
-      part(cyl, SKIN, 0.1, 0.1, 0.1, 0, 0.0, 0, head);
-      part(ball, SKIN, 0.21, 0.24, 0.22, 0, 0.14, 0, head);
-      if (C.hat) {
-        part(cap, C.hat, 0.25, 0.2, 0.26, 0, 0.2, 0, head, 0.5);
-        part(cyl, C.hat, w.kind === 'bau' ? 0.3 : 0.14, 0.02, w.kind === 'bau' ? 0.31 : 0.12, 0, 0.2, w.kind === 'bau' ? 0 : 0.12, head, 0.5);
-      } else part(cap, 0x3b2a1f, 0.22, 0.12, 0.23, 0, 0.21, -0.01, head);   // Haare
-      // Arme: Drehpunkt an der Schulter
-      const arms = [-1, 1].map((sd) => {
-        const sh = new THREE.Group(); sh.position.set(sd * 0.24, 0.56, 0); torso.add(sh);
-        part(box, w.kind === 'kellner' ? C.shirt : C.top, 0.11, 0.34, 0.12, 0, -0.17, 0, sh);
-        const fore = new THREE.Group(); fore.position.set(0, -0.34, 0); sh.add(fore);
-        part(box, w.kind === 'bau' ? C.shirt : C.top, 0.1, 0.3, 0.1, 0, -0.15, 0, fore);
-        part(ball, SKIN, 0.09, 0.1, 0.09, 0, -0.33, 0, fore);
-        return { sh, fore };
-      });
-      // Werkzeug in der rechten Hand: Rechen, Schaufel oder Tablett
-      let tool = null;
-      if (w.act === 'rechen' || w.act === 'schaufeln') {
-        tool = new THREE.Group(); tool.position.set(0, -0.33, 0); arms[1].fore.add(tool);
-        part(cyl, WOOD, 0.035, 1.5, 0.035, 0, 0, 0, tool, 0.8);
-        if (w.act === 'rechen') { part(box, METAL, 0.5, 0.04, 0.05, 0, -0.75, 0, tool, 0.4); for (let i = -4; i <= 4; i++) part(box, METAL, 0.015, 0.1, 0.015, i * 0.055, -0.8, 0.02, tool, 0.4); }
-        else part(box, METAL, 0.24, 0.3, 0.03, 0, -0.85, 0.04, tool, 0.35);
-      } else if (w.act === 'bedienen') {
-        tool = new THREE.Group(); tool.position.set(0, -0.33, 0.12); arms[1].fore.add(tool);
-        part(cyl, METAL, 0.36, 0.015, 0.36, 0, 0, 0, tool, 0.3);
-        for (const [dx, dz] of [[-0.08, 0.04], [0.08, -0.03]]) part(cyl, 0xe8b850, 0.07, 0.16, 0.07, dx, 0.08, dz, tool, 0.2);   // zwei Gläser
-      }
-      this.group.add(root);
-      return { w, root, body, legs, torso, head, arms, tool };
+      const { mesh, bones } = skinnedPerson(parts, w.kind, 900 + w.id, mat, low), root = new THREE.Group(), body = new THREE.Group();
+      mesh.castShadow = shadow; mesh.receiveShadow = true;
+      body.add(mesh); root.add(body); this.group.add(root);
+      const tool = w.act === 'schauen' ? null : toolFor(w.act, shadow);
+      if (tool) { tool.position.set(0, -0.06, 0.04); bones.HandR.add(tool); }
+      return { w, root, body, B: bones, tool };
     });
   }
 
   /** Haltung je Bild; cam: Kamera (fern nicht zeichnen). */
   update(cam) {
     const t = performance.now() / 1000;
-    for (const F of this.figs) {
-      const { w, root, body, legs, torso, head, arms, tool } = F;
+    for (const { w, root, body, B, tool } of this.figs) {
       const far = cam && Math.hypot(cam.position.x - w.x, cam.position.z - w.z) > 220;
       root.visible = !far;
       if (far) continue;
       root.position.set(w.x, w.y, w.z);
       root.rotation.y = w.heading;
-      // zurücksetzen
-      torso.rotation.set(0, 0, 0); head.rotation.set(0, 0, 0); body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
-      for (const L of legs) L.rotation.set(0, 0, 0);
-      for (const A of arms) { A.sh.rotation.set(0, 0, 0); A.fore.rotation.set(0, 0, 0); }
-      if (tool) tool.rotation.set(0, 0, 0);
+      body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
+      for (const n in B) B[n].rotation.set(0, 0, 0);
+      const set = (n, x, y = 0, z = 0) => B[n].rotation.set(x, y, z), arms = (l, lf, r, rf) => { set('UpperArmL', l, 0, 0.08); set('ForeArmL', lf); set('UpperArmR', r, 0, -0.08); set('ForeArmR', rf); };
+      /** Werkzeug unabhängig von der Armhaltung kippen: Winkel gegen die Senkrechte. */
+      const tilt = (a) => { if (tool) tool.rotation.x = a - B.UpperArmR.rotation.x - B.ForeArmR.rotation.x - B.Spine.rotation.x - B.Chest.rotation.x; };
       if (w.down > 0 || w.fall >= 0) {
-        // umfallen in Fahrtrichtung des Rads: um die Füße kippen, Arme hoch
-        const rel = Math.atan2(w.fx, w.fz) - w.heading, fwd = Math.cos(rel), side = Math.sin(rel), a = w.down * Math.PI / 2 * 0.97;
-        body.rotation.x = a * fwd; body.rotation.z = -a * side;
-        body.position.y = 0.06 * w.down;
-        for (const A of arms) { A.sh.rotation.x = -2.2 * w.down; A.sh.rotation.z = (A === arms[0] ? 0.6 : -0.6) * w.down; }
-        legs[0].rotation.x = -0.4 * w.down; legs[1].rotation.x = 0.25 * w.down;
+        // umfallen in Fahrtrichtung des Rads: um die Füße kippen, Arme hoch, Knie leicht gebeugt
+        const rel = Math.atan2(w.fx, w.fz) - w.heading, a = w.down * Math.PI / 2 * 0.97;
+        body.rotation.x = a * Math.cos(rel); body.rotation.z = -a * Math.sin(rel);
+        body.position.y = 0.1 * w.down;
+        arms(-2.1 * w.down, -0.5 * w.down, -1.7 * w.down, -0.8 * w.down);
+        set('ThighL', -0.45 * w.down); set('ShinL', 0.7 * w.down); set('ThighR', -0.15 * w.down); set('ShinR', 0.4 * w.down); set('Neck', -0.2 * w.down);
         continue;
       }
       if (w.moving) {
-        const p = Math.sin(w.gait * Math.PI), q = Math.abs(Math.cos(w.gait * Math.PI));
-        legs[0].rotation.x = 0.42 * p; legs[1].rotation.x = -0.42 * p;
-        arms[0].sh.rotation.x = -0.35 * p; arms[1].sh.rotation.x = 0.35 * p;
-        arms[0].fore.rotation.x = arms[1].fore.rotation.x = -0.25;
-        body.position.y = 0.025 * q;
-        if (w.act === 'bedienen') { arms[1].sh.rotation.x = -0.35; arms[1].fore.rotation.x = -1.35; }
-        else if (tool) { arms[1].sh.rotation.x = -0.2; arms[1].fore.rotation.x = -0.6; tool.rotation.x = 1.0; }   // Werkzeug geschultert
+        const p = Math.sin(w.gait * Math.PI), q = Math.cos(w.gait * Math.PI), knee = (x) => 0.12 + 0.75 * Math.max(0, x) ** 1.5;
+        set('ThighL', 0.46 * p - 0.08); set('ThighR', -0.46 * p - 0.08);
+        set('ShinL', knee(-q)); set('ShinR', knee(q));
+        set('FootL', -0.12 * p); set('FootR', 0.12 * p);
+        B.Hips.rotation.y = 0.07 * p; B.Chest.rotation.y = -0.1 * p; B.Neck.rotation.y = 0.04 * p;
+        body.position.y = -0.02 + 0.022 * Math.abs(q);
+        arms(-0.4 * p, -0.3, 0.4 * p, -0.3);
+        if (w.act === 'bedienen') { set('UpperArmR', -0.3, 0, -0.1); set('ForeArmR', -1.35); tilt(0); }
+        else if (tool) { set('UpperArmR', -0.15, 0, -0.1); set('ForeArmR', -1.5); tilt(-2.5); }   // Werkzeug geschultert
         continue;
       }
-      // Arbeit an den Enden
       const k = w.work;
       if (w.act === 'rechen') {
         const r = Math.sin(k * 2.4);
-        torso.rotation.x = 0.28;
-        arms[0].sh.rotation.x = -0.75 + 0.35 * r; arms[1].sh.rotation.x = -0.55 + 0.35 * r;
-        arms[0].fore.rotation.x = arms[1].fore.rotation.x = -0.5;
-        if (tool) tool.rotation.x = 0.75 - 0.2 * r;
+        set('Spine', 0.22); set('Chest', 0.18, 0.12 * r); set('Neck', 0.25);
+        arms(-1.0 + 0.3 * r, -0.55, -0.75 + 0.35 * r, -0.45); tilt(0.62 - 0.22 * r);
+        set('ThighL', -0.25); set('ShinL', 0.35); set('ThighR', 0.12); set('ShinR', 0.2); body.position.y = -0.03;
       } else if (w.act === 'schaufeln') {
         const r = 0.5 - 0.5 * Math.cos(k * 1.7);
-        torso.rotation.x = 0.2 + 0.45 * r;
-        arms[0].sh.rotation.x = arms[1].sh.rotation.x = -0.5 - 0.6 * r;
-        arms[0].fore.rotation.x = arms[1].fore.rotation.x = -0.4;
-        if (tool) tool.rotation.x = 0.9 - 0.5 * r;
-        legs[0].rotation.x = 0.25; legs[1].rotation.x = -0.1;
+        set('Spine', 0.15 + 0.3 * r); set('Chest', 0.1 + 0.2 * r, 0.25 * (1 - r)); set('Neck', 0.2);
+        arms(-0.75 - 0.35 * r, -0.65, -0.35 - 0.45 * r, -0.5); tilt(0.75 - 0.45 * r);
+        set('ThighL', -0.35 * r - 0.15); set('ShinL', 0.55 * r + 0.2); set('ThighR', -0.1 * r + 0.12); set('ShinR', 0.4 * r + 0.1); body.position.y = -0.02 - 0.05 * r;
       } else if (w.act === 'bedienen') {
-        arms[1].sh.rotation.x = -0.35; arms[1].fore.rotation.x = -1.35;
-        torso.rotation.x = 0.12 * Math.max(0, Math.sin(k * 1.3));
+        set('Spine', 0.14 * Math.max(0, Math.sin(k * 1.3))); set('Neck', 0.12, 0.35 * Math.sin(k * 0.7));
+        arms(-0.1, -0.35, -0.3, -1.35); tilt(0);
       } else {
         // schauen: Kopf dreht langsam, Arme verschränkt
-        head.rotation.y = 0.7 * Math.sin(k * 0.5 + w.id);
-        arms[0].sh.rotation.x = arms[1].sh.rotation.x = -0.35;
-        arms[0].fore.rotation.x = arms[1].fore.rotation.x = -1.5;
-        arms[0].fore.rotation.y = 0.4; arms[1].fore.rotation.y = -0.4;
+        set('Neck', 0, 0.75 * Math.sin(k * 0.5 + w.id)); set('Spine', -0.02, 0.1 * Math.sin(k * 0.5 + w.id));
+        set('UpperArmL', -0.55, 0.35, 0.05); set('ForeArmL', -1.35, -0.6, 0.6); set('UpperArmR', -0.62, -0.35, -0.05); set('ForeArmR', -1.35, 0.6, -0.6);
+        set('ThighR', 0, 0, -0.05); set('ThighL', 0, 0, 0.05);
       }
       body.position.y += 0.004 * Math.sin(t * 1.7 + w.id);   // atmen
     }

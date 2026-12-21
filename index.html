@@ -38,6 +38,12 @@
     #hud .race-split { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline;
       padding: 6px 12px; background: #eee9dd; color: #17211b; border-radius: 2px; opacity: 0; transition: opacity .25s; }
     #hud .race-split.on { opacity: 1; }
+    #hud .race-clock, #hud .race { visibility: hidden; } #hud.is-race .race-clock, #hud.is-race .race { visibility: visible; }
+    #hud .race-done { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; padding: 18px 30px; border-radius: 2px;
+      background: #eee9dd; color: #17211b; border-top: 6px solid #c6d64a; opacity: 0; transition: opacity .25s; text-shadow: none; }
+    #hud .race-done.on { opacity: 1; }
+    #hud .race-done[data-medal=gold] { border-top-color: #d9a52b; } #hud .race-done[data-medal=silber] { border-top-color: #9aa3a6; } #hud .race-done[data-medal=bronze] { border-top-color: #b5653a; }
+    #hud .race-done b { font: 700 44px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; } #hud .race-done small, #hud .race-done span { font: 600 15px/1.2 "Instrument Sans", system-ui, sans-serif; }
     #hud .race-split b, #hud .race-split em { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
     #hud .race-split .faster { color: #3f7a2e; } #hud .race-split .slower { color: #b8321f; }
     @media (prefers-reduced-motion: reduce) { #hud [data-sign], #hud .race-cd, #hud .race-split { transition: none; } }

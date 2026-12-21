@@ -9,14 +9,16 @@ export function formatDelta(d) {
 }
 
 export class RaceHud {
-  constructor(root = document.getElementById('hud')) {
+  constructor(always = true, root = document.getElementById('hud')) {
     const el = (cls, parent = root) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
     this.box = el('race');
     this.cd = el('race-cd', this.box);
     this.clock = el('race-clock', this.box);
     this.splitEl = el('race-split', this.box);
     this.splitT = 0; this.lastClock = ''; this.lastCd = null;
-    root.classList.add('is-race');
+    this.root = root;
+    this.done = el('race-done', root); this.doneT = 0;
+    if (always) root.classList.add('is-race');
   }
   /** n = verbleibende ganze Sekunden, 0 = Los, null = aus */
   countdown(n) {
@@ -45,5 +47,21 @@ export class RaceHud {
     this.splitT = 4;
   }
   clear() { this.splitEl.classList.remove('on'); this.countdown(null); this.time(0); }
-  update(dt) { if (this.splitT > 0 && (this.splitT -= dt) <= 0) this.splitEl.classList.remove('on'); }
+  /** Uhr nur während eines Zeitrennens zeigen (Scirotrail). */
+  show(on) { this.root.classList.toggle('is-race', on); if (!on) this.splitEl.classList.remove('on'); }
+  /** Ergebnis als Zettel, ohne das Spiel anzuhalten. */
+  finish(name, r) {
+    const mk = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+    const M = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' }[r.medal], info = [];
+    if (M) info.push(M);
+    if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
+    else info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
+    this.done.replaceChildren(mk('small', name), mk('b', formatTime(r.t)), mk('span', info.join(' · ')));
+    this.done.dataset.medal = r.medal || '';
+    this.done.classList.add('on'); this.doneT = 8;
+  }
+  update(dt) {
+    if (this.doneT > 0 && (this.doneT -= dt) <= 0) this.done.classList.remove('on');
+    if (this.splitT > 0 && (this.splitT -= dt) <= 0) this.splitEl.classList.remove('on');
+  }
 }

@@ -19,6 +19,7 @@ import { RiderBike } from './bike/rider.js';
 import { BikeHud } from './bike/debughud.js';
 import { GreyWorld } from './render/scene.js';
 import { loadModels } from './render/models.js';
+import { loadPeople } from './render/people.js';
 import { loadGroundTextures } from './render/groundmat.js';
 import { Dust, dustRate } from './render/dust.js';
 import { readInput, attachKeys, SteerRamp } from './game/input.js';
@@ -31,9 +32,13 @@ import { Specials, SPECIAL_KEYS } from './game/specials.js';
 import { makeLine } from './trail/make.js';
 import { parkPois } from './trail/park/places.js';
 import { GRATHANG } from './trail/courses/grathang.js';
-import { Race, offCourse } from './game/race.js';
+import { Race, offCourse, formatTime } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
-import { buildRaceProps, buildStartProps } from './render/raceprops.js';
+import { buildRaceProps, buildStartProps, buildParkArches } from './render/raceprops.js';
+import { ParkRaces, parkBests } from './game/parkraces.js';
+import { TRAILS } from './trail/park/plan.js';
+import { Eggs, EGGS, loadFound } from './trail/eggs.js';
+import { EggView } from './render/eggs.js';
 import { Menu } from './ui/menu.js';
 import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
@@ -82,6 +87,7 @@ Promise.all([
   loadModels().then((m) => { if (m) world.setModels(m); }),
   loadGroundTextures(import.meta.env.BASE_URL, renderer).then((t) => world.setGroundTextures(t)),
   bikeReady,
+  PARK ? loadPeople() : null,
   // Ultra: Fotomaterialien und Himmelslicht aus dem HDRI; das Halbkugellicht tritt dafür zurück
   Q.ultra ? loadUltra(renderer).then((u) => {
     if (!u) return;
@@ -109,13 +115,24 @@ loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); if (park)
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
 let dtMap = 0;   // echte Bildzeit für die Karte (läuft auch, wenn das Rad steht)
-const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow, camera }) : null;
+const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow, camera, Q }) : null;
 // Trailkarte auf M: hängt an der Kamera; Bild im Leerlauf vorbereiten, sobald die Schriften da sind
 const pmap = PARK ? new MapView(camera, line, terrain.lifts(), parkPois()) : null;
 if (pmap) {
   scene.add(camera);
   Promise.all(['800 60px "Big Shoulders Stencil Display"', '600 20px "Instrument Sans"', '700 20px "Instrument Sans"'].map((f) => document.fonts.load(f).catch(() => {})))
     .then(() => { park.props.signs(); setTimeout(() => (window.requestIdleCallback || setTimeout)(() => pmap.build()), 2500); });
+}
+// Fundstücke neben den Trails (nicht auf der Rennstrecke); sie sind auch Hindernisse
+const eggs = RACE ? null : new Eggs(line, terrain, store), eggView = eggs && new EggView(scene, eggs, world.sun.castShadow, Q.lowq ? 90 : 170);
+if (eggs) {
+  const base = terrain.colliders;
+  terrain.colliders = (z, cb, x) => { base(z, cb, x); eggs.colliders(z, cb, x); };
+  eggs.onFound = (e, n, neu) => {
+    if (auto) return;
+    hud.toast(neu ? `Fundstück: ${e.name}. ${n === EGGS.length ? 'Du hast alle gefunden!' : `${n} von ${EGGS.length} gefunden.`}` : `${e.name}. Kennst du schon.`, neu ? 5 : 2.5);
+    if (neu) { beep(784, 0.09); setTimeout(() => beep(1175, 0.2), 110); }
+  };
 }
 const youDir = { x: 0, z: 0, dx: 0, dz: -1 };
 loop.onZone = (z) => {
@@ -140,6 +157,20 @@ if (RACE) {
     if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
   };
 }
+// Scirotrail: Zeitrennen auf jedem Trail, Start fliegend am Bogen
+const races = PARK ? new ParkRaces(line, store) : null;
+let parkArches = null;
+if (races) {
+  rhud = new RaceHud(false);
+  document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => { parkArches = buildParkArches(races, terrain, Q); scene.add(parkArches); });
+  races.on = (what, q, d) => {
+    if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); }
+    else if (what === 'split') rhud.split(d.i, d.t, d.delta);
+    else if (what === 'ziel') { rhud.show(false); rhud.finish(q.plan.name, d); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
+    else { rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
+  };
+  loop.onTick = () => races.tick(STEP, loop.path, loop.ps, !(park && park.ride));
+}
 // Spezialtricks: Ablauf in den festen Schritten; fertig gedreht zählt in die Kombi, zu früh gelandet heißt Sturz
 const raceTick = loop.onTick;
 loop.onTick = (s, u) => {
@@ -162,18 +193,26 @@ const keys = new Set();
 let auto = null, paused = false, lastInp = null;
 const menu = new Menu();
 const toMenu = () => {
-  if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); location.href = u; return; }
+  if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('rennen'); location.href = u; return; }
   race.stop(); rhud.clear(); paused = false;
   auto = autopilot; loop.place(RACE.start, true); tricks.reset();
   menu.show('titel', { best: race.best });
 };
+menu.park = PARK;
+menu.grathang = GRATHANG.medals;
+menu.rennen = () => parkBests(TRAILS, store);
+menu.funde = () => (eggs ? eggs.found : loadFound(store));
+menu.onParkRennen = (id) => {
+  if (PARK) { menu.hide(); paused = false; toRace(id); return; }
+  const u = new URL(location.href); u.searchParams.set('mode', 'park'); u.searchParams.set('rennen', id); location.href = u;
+};
 menu.onEndlos = () => { const u = new URL(location.href); u.searchParams.set('mode', 'endlos'); location.href = u; };
-menu.onPark = () => { const u = new URL(location.href); u.searchParams.set('mode', 'park'); location.href = u; };
+menu.onPark = () => { const u = new URL(location.href); u.searchParams.set('mode', 'park'); u.searchParams.delete('rennen'); location.href = u; };
 menu.onRennen = () => { menu.hide(); auto = null; paused = false; startRace(); };
 menu.onWeiter = () => { menu.hide(); paused = false; };
 menu.onNeustart = () => {
   menu.hide(); paused = false;
-  if (race) startRace(); else if (PARK) toSummit(); else { loop.place(5); tricks.reset(); }
+  if (race) startRace(); else if (PARK) { if (!toRace(raceSel)) toSummit(); } else { loop.place(5); tricks.reset(); }
 };
 menu.onMenu = toMenu;
 menu.grafik = { choice: G.fromUrl ? G.tier : G.choice, tier: Q.tier };
@@ -218,7 +257,22 @@ attachKeys(keys, (code) => {
   }
 });
 // Bikepark: Start auf dem Gipfel (auch Neustart aus dem Menü); bergauf geht es mit den Liften (parkplay.js)
+let raceSel = null;   // gewähltes Zeitrennen: Neustart setzt wieder vor dessen Startbogen
+function toRace(id) {
+  const q = races.list.find((x) => x.plan.trail === id);
+  if (!q) return false;
+  raceSel = id;
+  if (races.cur) { races.cur.race.stop(); races.cur = null; rhud.show(false); }
+  if (park.ride) park.ride = null;
+  loop.place(Math.max(3, q.plan.start - 12), false, false, q.trail); races.last.path = null;
+  tricks.reset(); specials.reset(); lastTrail = null; cam.init = false; cam.egoInit = false;
+  const M = q.plan.medals;
+  hud.toast(`${q.plan.name}: Die Uhr startet am Bogen.${M ? ` Gold ab ${formatTime(M.gold)}.` : ''}`, 5);
+  return true;
+}
 function toSummit() {
+  raceSel = null;
+  if (races.cur) races.abort();
   const t = line.trails.find((x) => x.id === 'kuhweide');
   loop.place(0, false, false, t); tricks.reset(); specials.reset(); lastTrail = null;
 }
@@ -299,6 +353,8 @@ function view(dt) {
   hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys, phys.grounded));
   if (race) { rhud.update(dt); rhud.time(race.t); }
+  if (races) { rhud.update(dt); if (races.running) rhud.time(races.running.t); parkArches?.view(camera); }
+  if (eggs) { if (!auto) eggs.update(loop.s, phys.pos.x, phys.pos.z); eggView.update(dt, camera); }
 }
 
 /** Auto zur Laufzeit: Auflösung, oder eine Stufe tiefer (Schatten, Nachbearbeitung, Pflanzen, neue Stücke gröber). */
@@ -355,7 +411,7 @@ function frame(dtReal) {
 
 if (MODE === 'rennen') startRace();
 else if (race) { auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
-else if (PARK) toSummit();
+else if (PARK) { if (!toRace(qs.get('rennen'))) toSummit(); }
 else loop.place(5);
 view(0);
 let last = performance.now();
@@ -394,5 +450,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, startRace, menu, park,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, startRace, menu, park,
 };

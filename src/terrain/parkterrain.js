@@ -13,6 +13,7 @@ import { LIFTS, STATIONS, buildLift, liftDist } from '../trail/park/lifts.js';
 import { skillAt, skillBoxK } from '../trail/park/skillpark.js';
 import { HOUSES, toWorld, terrace } from '../trail/park/places.js';
 import { Crew } from '../trail/park/crew.js';
+import { Guests } from '../trail/park/guests.js';
 import { DORF } from './forms.js';
 import { featureRocks } from './ledgerocks.js';
 
@@ -236,6 +237,8 @@ export function makeParkTerrain(line) {
   // Arbeiter (crew.js): Zeit stellt ParkPlay weiter; in Node bleiben sie stehen
   let crew = null;
   const crewGet = () => crew || (crew = new Crew(line, (x, z) => height(x, z)));
+  let guests = null;
+  const guestsGet = () => guests || (guests = new Guests(line, api));
   const treesNear = (z) => {
     const s = -z;
     for (let c = Math.max(0, Math.floor((s - 45) / CELL)); c <= Math.ceil((s + 45) / CELL); c++) cell(c);
@@ -260,7 +263,7 @@ export function makeParkTerrain(line) {
     return GROUND[F.surface];
   };
 
-  return {
+  const api = {
     park: true,
     height,
     ground,
@@ -292,8 +295,10 @@ export function makeParkTerrain(line) {
       }
       for (const b of blocksGet()) if (Math.abs(b.z - z) < b.r + 3 && Math.abs(b.x - x) < b.r + 3) cb(b);
       crewGet().colliders(z, cb, x);
+      guestsGet().colliders(z, cb, x);
     },
     crew: crewGet,
+    guests: guestsGet,
     houses: () => housesGet().map((h) => h.H),
     lifts: liftsGet,
     bounds: () => ({ c: 0, u: HALF }),
@@ -337,4 +342,5 @@ export function makeParkTerrain(line) {
       return { s: r, x: p.x, z: p.z, heading: p.heading, path };
     },
   };
+  return api;
 }

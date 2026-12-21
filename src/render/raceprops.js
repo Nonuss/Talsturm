@@ -98,7 +98,7 @@ function tapeGeometry(rows) {
 }
 
 /** Bogen über den Trail: zwei Pfosten, Querbalken, Banner mit Schrift. */
-function arch(a, label, M, shadows) {
+export function arch(a, label, M, shadows) {
   const g = new THREE.Group();
   g.position.set(a.x, a.y, a.z);
   g.rotation.y = -a.heading;   // lokale x-Achse quer zum Trail
@@ -218,5 +218,23 @@ export function buildStartProps(line, terrain, Q, s) {
     cloth.rotation.y = Math.atan2(nx, nz);
     root.add(pole, cloth);
   }
+  return root;
+}
+
+/** Scirotrail: Start- und Zielbogen samt Zwischenzeiten je Trail; Gruppen werden nach Entfernung ein- und ausgeblendet. */
+export function buildParkArches(races, terrain, Q) {
+  const root = new THREE.Group(), shadows = Q.shadow > 0; root.name = 'parkbögen';
+  const M = { dark: new THREE.MeshLambertMaterial({ color: COL.dark }) };
+  for (const { trail, plan } of races.list) {
+    const add = (s, kind, label) => {
+      const half = Math.max(tapeOffset(trail, s, -1), tapeOffset(trail, s, 1)) + 0.2;
+      const g = arch({ ...at(trail, terrain, s, 0), kind, half }, label, M, shadows);
+      g.matrixAutoUpdate = false; g.updateMatrixWorld(true); g.updateMatrix(); root.add(g);
+    };
+    add(plan.start, 'start', plan.name.toUpperCase());
+    plan.splits.forEach((s, i) => add(s, 'split', `ZWISCHENZEIT ${i + 1}`));
+    add(plan.finish, 'finish', 'ZIEL');
+  }
+  root.view = (cam) => { for (const g of root.children) g.visible = Math.hypot(g.position.x - cam.position.x, g.position.z - cam.position.z) < 260; };
   return root;
 }
