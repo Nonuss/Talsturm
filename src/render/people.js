@@ -1,82 +1,44 @@
-// Menschen (v26): Gäste, Arbeiter und andere Radfahrer aus public/models/people.glb (tools/blender_people.py).
-// Das Modell besteht aus Teilen (Kopf, Hemd, Hose, Helm ...). Farben je Teil setzt dieses Modul, die Eckpunktfarbe des
-// Modells enthält nur Schatten (r), Maske Zweitfarbe (g) und Maske dunkel (b). Blick nach +z, Füße bei y = 0.
-// Wer sitzt oder steht, wird einmal im Rechner in zwei Haltungen gebracht (A und B), der Shader blendet dazwischen:
-// so bewegen sich viele Menschen mit einem Zeichenaufruf je Gruppe. Arbeiter bekommen ein echtes Skelett.
+// Menschen (v28): Gäste, Arbeiter und andere Radfahrer aus Microsoft Rocketbox (MIT, public/models/QUELLEN.md), umgewandelt
+// mit tools/blender_figuren.py: 24 Figuren nah und fern, alle Bilder in einem Bogen (public/models/menschen).
+// Blick nach +z, Füße bei y = 0, Arme hängen. Wer sitzt oder steht, wird einmal im Rechner in zwei Haltungen gebracht
+// (A und B), der Shader blendet dazwischen: so bewegen sich viele Menschen mit einem Zeichenaufruf je Gruppe.
+// Arbeiter und nahe Radfahrer bekommen ein echtes Skelett.
 import * as THREE from 'three';
-import { fabricOf, fabricPatch } from './fabric.js';
+import { FABRIC, fabricPatch } from './fabric.js';
+import { Q } from '../quality.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../mathutil.js';
 
-/** Gelenke im Stand (Spielachsen: x links positiv, y oben, z vorn) und Elternknochen. */
-const JOINT = { Hips: [0, 0.94, 0], Spine: [0, 1.02, 0], Chest: [0, 1.2, 0], Neck: [0, 1.465, -0.005], Head: [0, 1.53, 0.005] };
 const PARENT = { Hips: null, Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck' };
-for (const [s, x] of [['L', 1], ['R', -1]]) {
-  Object.assign(JOINT, {
-    [`UpperArm${s}`]: [x * 0.178, 1.415, 0], [`ForeArm${s}`]: [x * 0.226, 1.13, -0.012], [`Hand${s}`]: [x * 0.246, 0.878, 0.03],
-    [`Thigh${s}`]: [x * 0.09, 0.92, 0], [`Shin${s}`]: [x * 0.1, 0.5, 0.012], [`Foot${s}`]: [x * 0.105, 0.085, -0.015],
-  });
-  Object.assign(PARENT, { [`UpperArm${s}`]: 'Chest', [`ForeArm${s}`]: `UpperArm${s}`, [`Hand${s}`]: `ForeArm${s}`, [`Thigh${s}`]: 'Hips', [`Shin${s}`]: `Thigh${s}`, [`Foot${s}`]: `Shin${s}` });
-}
+for (const s of ['L', 'R']) Object.assign(PARENT, { [`UpperArm${s}`]: 'Chest', [`ForeArm${s}`]: `UpperArm${s}`, [`Hand${s}`]: `ForeArm${s}`, [`Thigh${s}`]: 'Hips', [`Shin${s}`]: `Thigh${s}`, [`Foot${s}`]: `Shin${s}` });
 export const BONES = Object.keys(PARENT);
-const INDEX = Object.fromEntries(BONES.map((n, i) => [n, i]));
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-const J = Object.fromEntries(Object.entries(JOINT).map(([k, v]) => [k, V3(v)]));
 
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };   // Hex nach linear
 const pick = (r, a) => a[Math.floor(r() * a.length)];
-const SKIN = ['#e3b596', '#d9a583', '#c98f6a', '#a86f4b', '#7d4f35', '#563424', '#ecc4a8'];
-const HAIR = ['#2a1d15', '#4a3120', '#7a5330', '#b48a4e', '#8f8a84', '#15110f', '#8a3f1f'];
-const SHIRT = ['#2f5d62', '#a63d2f', '#d8c9a3', '#3b4a6b', '#7b8f4b', '#e0dcd2', '#c7832e', '#54343f', '#1f2a2c', '#7fa3b0', '#5f6d3a'];
-const PANTS = ['#39404a', '#5a5040', '#23282b', '#7b6a4f', '#454b3a', '#8d8778'];
-const SHOE = ['#1d1c1b', '#5b4a3a', '#d6d3cc', '#33454a'];
+const SHIRT = ['#2f5d62', '#a63d2f', '#d8c9a3', '#3b4a6b', '#7b8f4b', '#e0dcd2', '#c7832e', '#54343f', '#7fa3b0', '#5f6d3a'];
+const PANTS = ['#39404a', '#5a5040', '#7b6a4f', '#454b3a', '#8d8778'];
 const HELM = ['#eee9dd', '#1c2321', '#c6d64a', '#a63d2f', '#2f5d8a', '#e08a2c'];
 const FRAME = ['#b5653a', '#1f3f35', '#2f5d8a', '#c6d64a', '#8f8f8f', '#7a1f2b', '#e3ded2'];
 
-/** Kleidung: Liste [Teil, Grundfarbe, Zweitfarbe]. kind: gast, wanderer, biker, kellner, bau, lift, kind. */
-export function outfit(kind, seed) {
-  const r = mulberry32(seed * 7919 + 13), skin = pick(r, SKIN), hair = pick(r, HAIR), shirt = pick(r, SHIRT), pants = pick(r, PANTS), shoe = pick(r, SHOE);
-  const o = [['Kopf', skin], ['Augen', '#e8e4dc'], ['Arme', skin], ['Hemd', shirt, shirt], ['Hose', pants, pants], ['Schuhe', shoe, r() < 0.5 ? '#d6d3cc' : '#2a2623']];
-  const long = r() < 0.45, set = (n, a, b) => { const q = o.find((x) => x[0] === n); q[1] = a; q[2] = b ?? a; };
-  const legs = (l, c = pants) => (l ? o.push(['HoseLang', c, c]) : o.push(['Waden', skin, r() < 0.5 ? '#e2dfd6' : '#33383a']));
-  const hairs = () => o.push([pick(r, ['HaarKurz', 'HaarKurz', 'HaarLang', 'HaarZopf']), hair]);
-  if (kind === 'biker') {
-    set('Hemd', shirt, pick(r, SHIRT));
-    legs(false);
-    if (r() < 0.75) o.push(['Radhelm', pick(r, HELM), '#1c2321']); else hairs();
-    if (r() < 0.45) o.push(['Rucksack', pick(r, ['#23282b', '#3d4a35', '#5a2f28']), '#15181a']);
-    if (r() < 0.5) o.push(['Brille', '#111']);
-    if (r() < 0.3) o.push(['AermelLang', shirt]);
-  } else if (kind === 'wanderer') {
-    legs(r() < 0.7);
-    if (r() < 0.5) o.push(['Kappe', pick(r, SHIRT), '#2a2f2c']); else hairs();
-    if (r() < 0.7) o.push(['Rucksack', pick(r, ['#a63d2f', '#3b4a6b', '#3d4a35']), '#1d2022']);
-    if (r() < 0.4) o.push(['AermelLang', shirt]);
-  } else if (kind === 'kellner') {
-    set('Hemd', '#eeeae0'); set('Hose', '#1e1f21'); set('Schuhe', '#151413', '#151413');
-    legs(true, '#1e1f21'); hairs();
-    o.push(['Schuerze', '#22392c', '#c6d64a'], ['AermelLang', '#eeeae0']);
-  } else if (kind === 'bau') {
-    set('Hemd', '#34413a'); set('Hose', '#3a3f3c'); set('Schuhe', '#33261b', '#1a1410');
-    legs(true, '#3a3f3c');
-    o.push(['Weste', '#ff6a13', '#dfe3dc'], ['Bauhelm', pick(r, ['#f2c230', '#eeeae0'])]);
-    if (r() < 0.6) o.push(['AermelLang', '#34413a']);
-  } else if (kind === 'lift') {
-    set('Hemd', '#1d3a28', '#c6d64a'); set('Hose', '#2b2f2d'); set('Schuhe', '#1d1c1b', '#1d1c1b');
-    legs(true, '#2b2f2d');
-    o.push(['Weste', '#1d3a28', '#c6d64a'], ['AermelLang', '#1d3a28'], ['Kappe', '#c6d64a', '#1d3a28']);
-  } else {
-    legs(long); hairs();
-    if (r() < 0.25) o.push(['Brille', '#111']);
-    if (r() < 0.3) o.push(['AermelLang', shirt]);
-  }
-  if (kind !== 'kind' && r() < 0.22 && !o.some((x) => x[0] === 'HaarLang' || x[0] === 'HaarZopf')) o.push(['Bart', hair]);
-  return o;
+/** Figur und Farben eines Menschen. kind: gast, wanderer, biker, kellner, bau, lift, kind. figs: Verzeichnis der Figuren. */
+export function person(figs, kind, seed) {
+  const r = mulberry32(seed * 7919 + 13), L = figs.filter((f) => f.kind === kind || (kind === 'gast' && f.kind === 'wanderer'));
+  const fig = L[Math.floor(r() * L.length)] || figs[0], one = [1, 1, 1];
+  // Kleidung umfärben: Zielfarbe durch mittlere Farbe der Vorlage, nur abdunkeln (Muster und Falten bleiben)
+  const dye = (mean, hex) => { const t = lin(hex), k = t.map((v, i) => v / Math.max(mean[i], 0.02)), m = Math.max(...k, 1); return k.map((v) => Math.max(0.12, v / m)); };
+  const free = kind === 'gast' || kind === 'biker' || kind === 'wanderer' || kind === 'kind';
+  const lum = (m) => m[0] * 0.3 + m[1] * 0.6 + m[2] * 0.1;
+  return {
+    fig, helm: lin(pick(r, HELM)),
+    top: free && lum(fig.mean[0]) > 0.09 && r() < 0.6 ? dye(fig.mean[0], pick(r, SHIRT)) : one,
+    legs: free && lum(fig.mean[1]) > 0.07 && r() < 0.5 ? dye(fig.mean[1], pick(r, PANTS)) : one,
+  };
 }
 
 // Haltungen: hips = Lage der Hüfte, rot = Winkel je Gelenk (x vor und zurück, positiv kippt den Oberkörper nach vorn und
 // ein hängendes Glied nach hinten), hand/foot = Ziel (IK). Je Haltung A und B, der Shader blendet dazwischen.
-const GRIP = [[0.323, 1.078, 0.905], [-0.323, 1.078, 0.905]];
+const GRIP = [[0.325, 1.12, 0.83], [-0.325, 1.12, 0.83]];   // Handgelenk, der Griff liegt in der Handfläche
 const sit = (o) => ({ hips: [0, 0.6, 0], rot: { Hips: [-0.06, 0, 0], ...o.rot }, foot: { L: [0.12, 0.085, 0.34], R: [-0.12, 0.085, 0.3] }, hand: { L: [0.16, 0.85, 0.36], R: [-0.17, 0.85, 0.36], ...o.hand } });
 const stand = (o) => ({ hips: [0, 0.935, 0], rot: { ...o.rot }, foot: { L: [0.13, 0.085, 0.02], R: [-0.12, 0.085, -0.03] }, hand: o.hand || {} });
 const ride = (h, lean, dy) => ({ hips: [0, h, 0.2], rot: { Hips: [lean, 0, 0], Spine: [0.12, 0, 0], Neck: [-0.42, 0, 0], Head: [-0.45, 0, 0] },
@@ -96,17 +58,23 @@ export const POSES = {
   gondel: [{ ...sit({ rot: {}, hand: { L: [0.12, 0.68, 0.3], R: [-0.12, 0.68, 0.3] } }) }, { ...sit({ rot: { Neck: [0, 0.6, 0] }, hand: { L: [0.12, 0.68, 0.3], R: [-0.12, 0.68, 0.3] } }) }],
 };
 
-const q1 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), eul = new THREE.Euler();
+const q1 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), eul = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), mT = new THREE.Matrix4();
 const aim = (qOut, parentQ, rest, dir) => { v3.copy(rest).applyQuaternion(parentQ).normalize(); qOut.setFromUnitVectors(v3, v1.copy(dir).normalize()).multiply(parentQ); };
 
-/** Matrizen je Knochen (Weltlage mal Rückweg aus dem Stand) für eine Haltung. */
-export function poseMatrices(pose) {
-  const Q = {}, P = {};
+/** Matrizen je Knochen (Weltlage mal Rückweg aus dem Stand) für eine Haltung; J: Gelenke der Figur. out: vorhandene Matrizen. */
+export function poseMatrices(pose, J, out) {
+  const Q = {}, P = {}, leg = J.ThighL.distanceTo(J.ShinL) + J.ShinL.distanceTo(J.FootL), sole = J.FootL.y - 0.085;
+  const foot = (f) => V3([f[0], f[1] + sole, f[2]]);
+  let hips = null;
+  if (pose.hips) {   // Hüfte nicht höher, als die Beine reichen (Figuren sind verschieden groß)
+    hips = V3(pose.hips);
+    if (pose.foot) hips.y = Math.min(hips.y, Math.max(...Object.values(pose.foot).map((f) => f[1])) + sole + leg * 0.998 + J.Hips.y - J.ThighL.y);
+  }
   const fk = (n) => {
     const p = PARENT[n], e = pose.rot?.[n];
     Q[n] = p ? Q[p].clone() : new THREE.Quaternion();
     if (e) Q[n].multiply(q1.setFromEuler(eul.set(e[0], e[1], e[2], 'YXZ')));
-    P[n] = p ? v2.subVectors(J[n], J[p]).applyQuaternion(Q[p]).add(P[p]).clone() : (pose.hips ? V3(pose.hips) : J.Hips.clone());
+    P[n] = p ? v2.subVectors(J[n], J[p]).applyQuaternion(Q[p]).add(P[p]).clone() : (hips || J.Hips.clone());
   };
   for (const n of BONES) fk(n);
   /** Zwei Glieder auf ein Ziel: a Schulter/Hüfte, b Ellbogen/Knie, c Hand/Fuß. */
@@ -126,119 +94,125 @@ export function poseMatrices(pose) {
   for (const [s, x] of [['L', 1], ['R', -1]]) {
     const h = pose.hand?.[s], f = pose.foot?.[s];
     if (h) ik(`UpperArm${s}`, `ForeArm${s}`, `Hand${s}`, V3(h), new THREE.Vector3(x * 0.9, -0.6, -0.6));
-    if (f) ik(`Thigh${s}`, `Shin${s}`, `Foot${s}`, V3(f), new THREE.Vector3(x * (pose.kneeOut ?? 0.06), 0.25, 1), true);
+    if (f) ik(`Thigh${s}`, `Shin${s}`, `Foot${s}`, foot(f), new THREE.Vector3(x * (pose.kneeOut ?? 0.06), 0.25, 1), true);
   }
-  return BONES.map((n) => new THREE.Matrix4().compose(P[n], Q[n], new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-J[n].x, -J[n].y, -J[n].z)));
-}
-
-const HAND = new Set(['ForeArmL', 'HandL', 'ForeArmR', 'HandR'].map((n) => INDEX[n])), UPPER = new Set([INDEX.UpperArmL, INDEX.UpperArmR]);
-/** Rumpfteile hängen nie an Unterarm oder Hand (im Stand liegen die Hände am Saum), an der Seite auch nicht am Oberarm. */
-function freeHem(q) {
-  for (let i = 0; i < q.n; i++) {
-    const x = Math.abs(q.p[i * 3]), y = q.p[i * 3 + 1], side = y < 1.31 && x < 0.178;
-    const body = INDEX[y < 0.98 ? 'Hips' : y < 1.14 ? 'Spine' : 'Chest'], arm = q.p[i * 3] > 0 ? INDEX.UpperArmL : INDEX.UpperArmR;
-    for (let k = i * 4; k < i * 4 + 4; k++) {
-      if (HAND.has(q.si[k])) q.si[k] = side || y < 1.12 ? body : arm;
-      else if (UPPER.has(q.si[k]) && (side || y < 1.08)) q.si[k] = body;
-    }
-  }
+  return BONES.map((n, i) => (out ? out[i] : new THREE.Matrix4()).compose(P[n], Q[n], ONE).multiply(mT.makeTranslation(-J[n].x, -J[n].y, -J[n].z)));
 }
 
 let loading = null;
-/** Modell einmal laden: Teile mit Knochennummern dieses Moduls, schon in Spielachsen gedreht. null bei Fehler. */
+/** Figuren, Bildbogen und Rad einmal laden. Rückgabe { figs, white, map, bike } oder null bei Fehler. */
 export function loadPeople(base = import.meta.env.BASE_URL) {
-  return loading ||= new GLTFLoader().loadAsync(`${base}models/people.glb`).then((g) => {
-    const parts = {};
+  const dir = `${base}models/menschen/`;
+  return loading ||= Promise.all([
+    fetch(`${dir}figuren.json`).then((r) => r.json()), fetch(`${dir}figuren.bin`).then((r) => r.arrayBuffer()),
+    new THREE.TextureLoader().loadAsync(`${dir}${Q.lowq ? 'bogen_klein' : 'bogen'}.webp`), new GLTFLoader().loadAsync(`${base}models/mitrad.glb`),
+  ]).then(([dirc, bin, map, g]) => {
+    map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    const order = dirc.bones.map((n) => BONES.indexOf(n));
+    const figs = dirc.figs.map((f) => {
+      const lod = {};
+      for (const [k, r] of Object.entries(f.lod)) {
+        let o = f.off + r.off;
+        const take = (T, n) => { const a = new T(bin, o, n); o += Math.ceil(a.byteLength / 4) * 4; return a; };
+        const p16 = take(Int16Array, r.n * 3), uv = take(Uint16Array, r.n * 2), nr = take(Int8Array, r.n * 4), si = take(Uint8Array, r.n * 4), sw = take(Uint8Array, r.n * 4), idx = take(Uint16Array, r.i);
+        const p = new Float32Array(r.n * 3);
+        for (let i = 0; i < p.length; i++) p[i] = p16[i] / 16000;
+        lod[k] = { n: r.n, p, uv, nr, si: si.map((v) => order[v]), sw, idx };
+      }
+      return { name: f.name, kind: f.kind, mean: f.mean, near: lod.nah, far: lod.fern, J: Object.fromEntries(Object.entries(f.joint).map(([k, v]) => [k, V3(v)])) };
+    });
+    // Rad: Teile in Spielachsen (x links, z vorn), Reifen stehen auf y = 0
+    const bike = {};
     g.scene.traverse((o) => {
+      if (o.name.startsWith('P_')) bike[o.name] = new THREE.Vector3(-o.position.x, o.position.y + 0.37, -o.position.z);
       if (!o.isMesh) return;
-      const A = o.geometry.attributes, n = A.position.count;
-      const p = new Float32Array(n * 3), nr = new Float32Array(n * 3), c = new Float32Array(n * 3);
-      const bike = o.name.startsWith('RadFern');
+      const A = o.geometry.attributes, n = A.position.count, p = new Float32Array(n * 3), nr = new Int8Array(n * 4), c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        p[i * 3] = -A.position.getX(i); p[i * 3 + 1] = A.position.getY(i) + (bike ? 0.37 : 0); p[i * 3 + 2] = -A.position.getZ(i);
-        nr[i * 3] = -A.normal.getX(i); nr[i * 3 + 1] = A.normal.getY(i); nr[i * 3 + 2] = -A.normal.getZ(i);
+        p[i * 3] = -A.position.getX(i); p[i * 3 + 1] = A.position.getY(i) + 0.37; p[i * 3 + 2] = -A.position.getZ(i);
+        nr[i * 4] = -A.normal.getX(i) * 127; nr[i * 4 + 1] = A.normal.getY(i) * 127; nr[i * 4 + 2] = -A.normal.getZ(i) * 127;
         c[i * 3] = A.color.getX(i); c[i * 3 + 1] = A.color.getY(i); c[i * 3 + 2] = A.color.getZ(i);
       }
-      const part = { n, p, nr, c, idx: o.geometry.index.array };
-      if (o.isSkinnedMesh) {
-        const map = o.skeleton.bones.map((b) => INDEX[b.name]);
-        part.si = new Uint8Array(n * 4); part.sw = new Float32Array(n * 4);
-        for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const w = A.skinWeight.getComponent(i, k); part.sw[i * 4 + k] = w; part.si[i * 4 + k] = w > 0 ? map[A.skinIndex.getComponent(i, k)] : 0; }
-        if (/^(Hemd|Weste|Schuerze|Rucksack|Hose(?!Lang))/.test(o.name)) freeHem(part);
-      }
-      parts[o.name] = part;
+      bike[o.name] = { n, p, nr, c, idx: o.geometry.index.array };
       o.geometry.dispose();
     });
-    return parts;
+    return { figs, white: dirc.white.map((v) => Math.round(v * 65535)), map, bike };
   }).catch((e) => { console.warn('Menschen nicht geladen:', e.message || e); return null; });
 }
 
-/** Farbe eines Eckpunkts aus Schatten und Masken. */
-function tint(c, i, a, b, out, o) {
-  const ao = c[i * 3], g = c[i * 3 + 1], d = c[i * 3 + 2];
-  for (let k = 0; k < 3; k++) out[o + k] = Math.min(65535, Math.round(65535 * ao * ((a[k] + (b[k] - a[k]) * g) * (1 - d) + 0.006 * d)));
+/** Eckpunktfarben einer Figur (Umfärben und Stoffkennzahl im Alphakanal). */
+function paint(q, w, C, o = 0) {
+  const T = [[1, 1, 1], w.top, w.legs, w.helm, [0.012, 0.014, 0.013]], F = [FABRIC.keiner, FABRIC.jersey, FABRIC.jeans, FABRIC.keiner, FABRIC.keiner];
+  for (let i = 0; i < q.n; i++) {
+    const f = q.nr[i * 4 + 3], t = T[f];
+    for (let k = 0; k < 3; k++) C[(o + i) * 4 + k] = 65535 * t[k];
+    C[(o + i) * 4 + 3] = 65535 * F[f];
+  }
 }
+/** Radteil in Farbe (Rahmenlack umgefärbt) */
+function paintBike(q, f, C, o = 0) {
+  const k0 = lin('#b5653a');
+  for (let i = 0; i < q.n; i++) {
+    const r = q.c[i * 3], g = q.c[i * 3 + 1], b = q.c[i * 3 + 2], lack = r > 2.2 * g && r > 0.1;
+    for (let k = 0; k < 3; k++) C[(o + i) * 4 + k] = 65535 * Math.min(1, lack ? f[k] * r / k0[0] : [r, g, b][k]);
+    C[(o + i) * 4 + 3] = 65535;
+  }
+}
+const frameColor = (seed) => { const r = mulberry32(seed * 131 + 7); r(); r(); return lin(pick(r, FRAME)); };
 
 /** Sammelt Menschen und Räder einer Gruppe zu einer Geometrie mit zwei Haltungen. */
 export class PeopleBatch {
   constructor(parts, low) { this.parts = parts; this.low = low; this.G = []; this.nv = 0; this.ni = 0; }
-  _part(name) { return (this.low && this.parts[`${name}_L`]) || this.parts[name]; }
   /** g: { x, y, z, rot, scale, kind, seed, pose, gid, bike: false | 'neben' | 'fahren' } */
   add(g) {
-    const pose = POSES[g.pose], MA = poseMatrices(pose[0]), MB = poseMatrices(pose[1]);
+    const w = person(this.parts.figs, g.kind, g.seed), q = this.low ? w.fig.far : w.fig.near;
+    const pose = POSES[g.pose], MA = poseMatrices(pose[0], w.fig.J), MB = poseMatrices(pose[1], w.fig.J);
     const rnd = mulberry32(g.seed * 131 + 7), info = [g.x, g.z, g.y], anim = [0.25 + rnd() * 0.5, rnd() * 6.28, g.gid ?? -1];
     const c = Math.cos(g.rot), s = Math.sin(g.rot), sc = g.scale ?? 1;
     const out = (P, i, x, y, z) => { P[i] = g.x + (x * c + z * s) * sc; P[i + 1] = g.y + y * sc; P[i + 2] = g.z + (-x * s + z * c) * sc; };
     const nor = (N, i, x, y, z) => { const l = 127 / (Math.hypot(x, y, z) || 1); N[i] = (x * c + z * s) * l; N[i + 1] = y * l; N[i + 2] = (-x * s + z * c) * l; };
     const block = (q, fill) => {
-      const b = { n: q.n, idx: q.idx, a: new Float32Array(q.n * 3), b: new Float32Array(q.n * 3), nr: new Int8Array(q.n * 4), c: new Uint16Array(q.n * 4), info, anim };
+      const b = { n: q.n, idx: q.idx, a: new Float32Array(q.n * 3), b: new Float32Array(q.n * 3), nr: new Int8Array(q.n * 4), c: new Uint16Array(q.n * 4), uv: q.uv, info, anim };
       fill(b); this.G.push(b); this.nv += q.n; this.ni += q.idx.length;
     };
-    for (const [name, ca, cb] of outfit(g.kind, g.seed)) {
-      const q = this._part(name);
-      if (!q) continue;
-      const a = lin(ca), b = lin(cb ?? ca), fab = Math.round(65535 * fabricOf(name));
-      block(q, (B) => {
-        for (let i = 0; i < q.n; i++) {
-          const x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], nx = q.nr[i * 3], ny = q.nr[i * 3 + 1], nz = q.nr[i * 3 + 2];
-          for (const [M, P] of [[MA, B.a], [MB, B.b]]) {
-            let X = 0, Y = 0, Z = 0, NX = 0, NY = 0, NZ = 0;
-            for (let k = 0; k < 4; k++) {
-              const w = q.sw[i * 4 + k];
-              if (!w) continue;
-              const e = M[q.si[i * 4 + k]].elements;
-              X += w * (e[0] * x + e[4] * y + e[8] * z + e[12]); Y += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); Z += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
-              if (M === MA) { NX += w * (e[0] * nx + e[4] * ny + e[8] * nz); NY += w * (e[1] * nx + e[5] * ny + e[9] * nz); NZ += w * (e[2] * nx + e[6] * ny + e[10] * nz); }
-            }
-            out(P, i * 3, X, Y, Z);
-            if (M === MA) nor(B.nr, i * 4, NX, NY, NZ);
+    block(q, (B) => {
+      paint(q, w, B.c);
+      for (let i = 0; i < q.n; i++) {
+        const x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], nx = q.nr[i * 4], ny = q.nr[i * 4 + 1], nz = q.nr[i * 4 + 2];
+        for (const [M, P] of [[MA, B.a], [MB, B.b]]) {
+          let X = 0, Y = 0, Z = 0, NX = 0, NY = 0, NZ = 0;
+          for (let k = 0; k < 4; k++) {
+            const w = q.sw[i * 4 + k] / 255;
+            if (!w) continue;
+            const e = M[q.si[i * 4 + k]].elements;
+            X += w * (e[0] * x + e[4] * y + e[8] * z + e[12]); Y += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); Z += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
+            if (M === MA) { NX += w * (e[0] * nx + e[4] * ny + e[8] * nz); NY += w * (e[1] * nx + e[5] * ny + e[9] * nz); NZ += w * (e[2] * nx + e[6] * ny + e[10] * nz); }
           }
-          tint(q.c, i, a, b, B.c, i * 4); B.c[i * 4 + 3] = fab;
+          out(P, i * 3, X, Y, Z);
+          if (M === MA) nor(B.nr, i * 4, NX, NY, NZ);
         }
-      });
-    }
-    if (g.bike) {
-      const q = this._part('RadFern'), f = lin(pick(rnd, FRAME)), side = g.bike === 'neben', k0 = lin('#b5653a');
+      }
+    });
+    if (g.bike) for (const name of ['Rahmen', 'RadV', 'RadH', 'Kurbel']) {
+      const q = this.parts.bike[this.low ? `${name}_L` : name], side = g.bike === 'neben';
       block(q, (B) => {
+        paintBike(q, frameColor(g.seed), B.c);
         for (let i = 0; i < q.n; i++) {
           // neben: das Rad steht rechts, leicht zum Menschen geneigt, Lenker auf Höhe der Hand
           let x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2];
           if (side) { x = x - 0.62 - y * -0.1; z -= 0.62; }
           out(B.a, i * 3, x, y, z); out(B.b, i * 3, x, y, z);
-          nor(B.nr, i * 4, q.nr[i * 3], q.nr[i * 3 + 1], q.nr[i * 3 + 2]);
-          const r = q.c[i * 3], gg = q.c[i * 3 + 1], b = q.c[i * 3 + 2], paint = r > 2.2 * gg && r > 0.1;   // Rahmenlack umfärben
-          for (let k = 0; k < 3; k++) { const v = [r, gg, b][k]; B.c[i * 4 + k] = 65535 * Math.min(1, paint ? f[k] * r / k0[0] : v); }
-          B.c[i * 4 + 3] = 65535;
+          nor(B.nr, i * 4, q.nr[i * 4], q.nr[i * 4 + 1], q.nr[i * 4 + 2]);
         }
       });
     }
   }
   geometry() {
-    const a = new Float32Array(this.nv * 3), b = new Float32Array(this.nv * 3), n = new Int8Array(this.nv * 4), c = new Uint16Array(this.nv * 4);
+    const a = new Float32Array(this.nv * 3), b = new Float32Array(this.nv * 3), n = new Int8Array(this.nv * 4), c = new Uint16Array(this.nv * 4), uv = new Uint16Array(this.nv * 2), W = this.parts.white;
     const info = new Float32Array(this.nv * 3), anim = new Float32Array(this.nv * 3), idx = new Uint32Array(this.ni);
     let v = 0, k = 0;
     for (const B of this.G) {
       a.set(B.a, v * 3); b.set(B.b, v * 3); n.set(B.nr, v * 4); c.set(B.c, v * 4);
+      if (B.uv) uv.set(B.uv, v * 2); else for (let i = 0; i < B.n; i++) { uv[(v + i) * 2] = W[0]; uv[(v + i) * 2 + 1] = W[1]; }
       for (let i = 0; i < B.n; i++) { info.set(B.info, (v + i) * 3); anim.set(B.anim, (v + i) * 3); }
       for (let i = 0; i < B.idx.length; i++) idx[k + i] = B.idx[i] + v;
       v += B.n; k += B.idx.length;
@@ -248,6 +222,7 @@ export class PeopleBatch {
     g.setAttribute('posB', new THREE.BufferAttribute(b, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(n, 4, true));
     g.setAttribute('color', new THREE.BufferAttribute(c, 4, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
     g.setAttribute('foot', new THREE.BufferAttribute(info, 3));
     g.setAttribute('anim', new THREE.BufferAttribute(anim, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -273,37 +248,56 @@ const patch = (sh) => {
       transformed = o + d - w * l + w * (l * cos(a) + d.y * sin(a)); transformed.y = o.y + max(0.05, d.y * cos(a) - l * sin(a) * 0.3 + 0.12 * uKnock[i].y);
     }`);
 };
+/** Material der Menschen: Bildbogen mal Eckpunktfarbe, Haare und Wimpern ausgeschnitten, Gewebe auf der Kleidung. */
+function skinMaterial(map, extra) {
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.78, alphaTest: 0.45, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    fabricPatch(sh, 'color.a');   // Gewebe zuerst, extra ersetzt begin_vertex
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = texture2D(map, vMapUv).a;\n#include <alphatest_fragment>');
+    extra?.(sh);
+  };
+  m.customProgramCacheKey = () => `menschen-${extra ? 'gruppe' : 'einzeln'}`;
+  return m;
+}
 /** Material für PeopleBatch, dazu das Schattenmaterial mit derselben Bewegung. */
-export function peopleMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
-  m.onBeforeCompile = (sh) => { fabricPatch(sh, 'color.a'); patch(sh); };   // Gewebe zuerst, patch ersetzt begin_vertex
+export function peopleMaterial(parts) {
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = patch;
-  return { m, depth };
+  return { m: skinMaterial(parts.map, patch), depth };
+}
+export const personMaterial = (parts) => skinMaterial(parts.map);
+
+/** Geometrie eines Radteils für bewegte Räder, Ursprung in at. */
+export function bikePart(parts, name, seed, at) {
+  const q = parts.bike[name], g = new THREE.BufferGeometry(), p = q.p.slice(), c = new Uint16Array(q.n * 4), uv = new Uint16Array(q.n * 2);
+  paintBike(q, frameColor(seed), c);
+  for (let i = 0; i < q.n; i++) { p[i * 3] -= at.x; p[i * 3 + 1] -= at.y; p[i * 3 + 2] -= at.z; uv[i * 2] = parts.white[0]; uv[i * 2 + 1] = parts.white[1]; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nr, 4, true));
+  g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
+  g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+  return g;
 }
 
-/** Mensch mit echtem Skelett (Arbeiter): SkinnedMesh, Knochen ohne Drehung im Stand; bones[name] zum Bewegen. */
-export function skinnedPerson(parts, kind, seed, mat, low = false) {
-  const L = outfit(kind, seed).map(([n, a, b]) => [(low && parts[`${n}_L`]) || parts[n], lin(a), lin(b ?? a), Math.round(65535 * fabricOf(n))]).filter((x) => x[0]);
-  const nv = L.reduce((s, x) => s + x[0].n, 0), ni = L.reduce((s, x) => s + x[0].idx.length, 0);
-  const p = new Float32Array(nv * 3), nr = new Float32Array(nv * 3), c = new Uint16Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint16Array(ni);
-  let v = 0, k = 0;
-  for (const [q, a, b, fab] of L) {
-    p.set(q.p, v * 3); nr.set(q.nr, v * 3); si.set(q.si, v * 4); sw.set(q.sw, v * 4);
-    for (let i = 0; i < q.n; i++) { tint(q.c, i, a, b, c, (v + i) * 4); c[(v + i) * 4 + 3] = fab; }
-    for (let i = 0; i < q.idx.length; i++) idx[k + i] = q.idx[i] + v;
-    v += q.n; k += q.idx.length;
-  }
+/** Mensch mit echtem Skelett: SkinnedMesh, Knochen ohne Drehung im Stand; bones[name] zum Bewegen, J: Gelenke.
+ *  flat: Knochen nebeneinander statt als Kette, ihre Matrizen kommen aus poseMatrices (list). */
+export function skinnedPerson(parts, kind, seed, mat, low = false, flat = false) {
+  const w = person(parts.figs, kind, seed), q = low ? w.fig.far : w.fig.near, J = w.fig.J, c = new Uint16Array(q.n * 4);
+  paint(q, w, c);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(c, 4, true));
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  const bones = {}, list = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; bones[n] = b; const q = PARENT[n]; b.position.copy(J[n]); if (q) { b.position.sub(J[q]); bones[q].add(b); } return b; });
-  const mesh = new THREE.SkinnedMesh(g, mat);
-  mesh.add(bones.Hips);
+  g.setAttribute('position', new THREE.BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nr, 4, true));
+  g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2, true));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(q.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(q.sw, 4, true));
+  g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+  const mesh = new THREE.SkinnedMesh(g, mat), bones = {};
+  const list = BONES.map((n) => {
+    const b = new THREE.Bone(), p = PARENT[n]; b.name = n; bones[n] = b;
+    if (flat) { b.matrixAutoUpdate = false; mesh.add(b); return b; }
+    b.position.copy(J[n]); if (p) { b.position.sub(J[p]); bones[p].add(b); }
+    return b;
+  });
+  if (!flat) mesh.add(bones.Hips);
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(list), new THREE.Matrix4());
   mesh.frustumCulled = false;
-  return { mesh, bones };
+  return { mesh, bones, list, J };
 }

@@ -1,5 +1,5 @@
 // Andere Radfahrer im Scirotrail (v26): fahren die Trails mit eigenem Tempo hinunter und stören nie. Kommt der Spieler
-// näher, rollen sie an den Rand und warten, bis er vorbei ist. Keine Kollision, nur Darstellung. Ohne THREE.
+// näher, fahren sie am Rand langsamer weiter (v28, vorher blieben sie dort stehen) und lassen ihn vorbei. Keine Kollision, nur Darstellung. Ohne THREE.
 import { mulberry32 } from '../../mathutil.js';
 import { bypassAt } from '../features.js';
 import { PUMP } from './skillpark.js';
@@ -14,9 +14,9 @@ export class Riders {
     const r = mulberry32(line.seed * 31 + 91);
     this.list = Array.from({ length: n }, (_, i) => {
       const t = line.trails[i % line.trails.length], a = (t.stripA ?? 0) + 25, b = (t.stripB ?? t.end) - 20;
-      return { id: i, t, a, b, s: a + r() * (b - a), v: 0, pace: 0.82 + r() * 0.3, u: 0, aside: 0, side: r() < 0.5 ? -1 : 1, wait: 0, x: 0, y: 0, z: 0, vy: 0, heading: 0, pitch: 0, lean: 0, air: false, seed: 400 + i, fresh: true };
+      return { id: i, t, a, b, s: a + r() * (b - a), v: 0, pace: 0.82 + r() * 0.3, u: 0, aside: 0, side: r() < 0.5 ? -1 : 1, wait: 0, x: 0, y: 0, z: 0, vy: 0, heading: 0, pitch: 0, lean: 0, roll: 0, crank: 0, cw: 0, push: 0, squat: 0, look: 0, air: false, seed: 400 + i, fresh: true };
     });
-    this.list.push({ id: n, pump: true, s: 0, v: 0, pace: 0.8, u: 0, aside: 0, side: 1, wait: 0, x: 0, y: 0, z: 0, vy: 0, heading: 0, pitch: 0, lean: 0, air: false, seed: 470, fresh: true });
+    this.list.push({ id: n, pump: true, s: 0, v: 0, pace: 0.8, u: 0, aside: 0, side: 1, wait: 0, x: 0, y: 0, z: 0, vy: 0, heading: 0, pitch: 0, lean: 0, roll: 0, crank: 0, cw: 0, push: 0, squat: 0, look: 0, air: false, seed: 470, fresh: true });
     this.update(1 / 60, null);
   }
 
@@ -32,6 +32,20 @@ export class Riders {
     return { x, z: -q, heading: h };
   }
 
+  /** Bewegung von Beinen und Körper: treten, wenn Tempo fehlt oder es flach ist, sonst rollen; Hocke in Luft und Steilem. */
+  body(r, dt, vT, me, d) {
+    r.roll = (r.roll + r.v * dt / 0.37) % 6283.185;
+    const tread = !r.air && r.v > 0.6 && r.pitch > -0.2 && (r.v < vT * 0.97 || Math.sin(r.s * 0.11 + r.id * 2) > -0.2), k = 1 - Math.exp(-dt * 5);
+    r.push += ((tread ? 1 : 0) - r.push) * k;
+    if (tread) r.cw += (Math.min(9, Math.max(4.5, r.v / 0.37 / 2.4)) - r.cw) * k;
+    else { const T = Math.PI * 2, tgt = Math.ceil((r.crank - 0.6) / T) * T; r.cw += ((tgt - r.crank) * 4 - r.cw) * k; }   // ausrollen: Pedale waagrecht
+    r.crank += Math.max(0, r.cw) * dt;
+    const sq = r.air ? 0.75 : Math.min(1, Math.max(0, -r.pitch * 1.6) + r.v / 30 + Math.abs(r.lean) * 0.4) * (1 - 0.6 * r.push);
+    r.squat += (sq - r.squat) * k;
+    const near = me && d < 14 && r.aside ? 0.5 * Math.sign(r.u || 1) : 0;   // Blick zum Spieler, der vorbeifährt
+    r.look += (near + r.lean * 0.6 - r.look) * k * 0.6;
+  }
+
   /** me: { x, z, path, s } des Spielers oder null. */
   update(dt, me) {
     dt = Math.min(dt, 0.05);
@@ -42,7 +56,7 @@ export class Riders {
       if (r.pump) {
         const inside = me && me.x > PUMP.x0 - 12 && me.x < PUMP.x1 + 12 && -me.z > PUMP.sA - 10 && -me.z < PUMP.sB + 10;
         r.aside = inside ? 1 : 0;
-        p = this.oval(r.s); vT = r.aside ? 0 : 4.6; off = r.aside ? -3.2 : 0;
+        p = this.oval(r.s); vT = r.aside ? 3 : 4.6; off = r.aside ? -3.2 : 0;
       } else {
         // ausweichen: gleicher Trail und der Spieler kommt von hinten oder steht knapp davor; sonst reine Nähe
         const same = me && me.path === r.t, gap = same ? r.s - me.s : 1e9;
@@ -56,7 +70,7 @@ export class Riders {
         const b = bypassAt(r.t, r.s), q = r.t.at(Math.min(r.b, r.s + 6)), bend = Math.abs(Math.atan2(Math.sin(q.heading - p.heading), Math.cos(q.heading - p.heading))) / 6;
         vT = r.s >= r.b ? 0 : (V[r.t.zoneAt(r.s).kind] ?? 6) * r.pace / (1 + bend * 5);
         off = 0;
-        if (r.aside) { off = r.side * ((b ? Math.max(p.width / 2, r.side > 0 ? b.right : b.left) : p.width / 2) + 1.5); if (Math.abs(r.u) > Math.abs(off) - 0.4) vT = 0; }
+        if (r.aside) { off = r.side * ((b ? Math.max(p.width / 2, r.side > 0 ? b.right : b.left) : p.width / 2) + 0.95); vT = Math.max(2.4, vT * 0.6); }
       }
       r.v += Math.max(-6 * dt, Math.min(2.2 * dt, vT - r.v));
       r.u += Math.max(-2.6 * dt, Math.min(2.6 * dt, off - r.u));
@@ -74,6 +88,7 @@ export class Riders {
       const w = Math.atan2(Math.sin(h - r.heading), Math.cos(h - r.heading));
       r.lean += (Math.max(-0.6, Math.min(0.6, Math.atan(r.v * (w / dt) / 9.81))) - r.lean) * k * 0.5;
       r.heading = h; r.x = x; r.z = z;
+      this.body(r, dt, vT, me, d);
     }
   }
 }

@@ -12,7 +12,7 @@ body.menu-open #hud { visibility: hidden; }
 .menu[hidden] { display: none; }
 .menu *, .menu *::before, .menu *::after { box-sizing: border-box; }
 .menu[data-view="titel"] { align-items: flex-end; background: linear-gradient(90deg, rgba(23,33,27,.88) 0, rgba(23,33,27,.55) 34%, rgba(23,33,27,0) 62%); }
-.menu[data-view="pause"], .menu[data-view="steuerung"], .menu[data-view="grafik"], .menu[data-view="rennen"], .menu[data-view="funde"] { align-items: center; background: rgba(23,33,27,.72); }
+.menu[data-view="pause"], .menu[data-view="einstellungen"], .menu[data-view="steuerung"], .menu[data-view="grafik"], .menu[data-view="rennen"], .menu[data-view="funde"] { align-items: center; background: rgba(23,33,27,.72); }
 .menu[data-view="ergebnis"] { align-items: center; justify-content: center; background: rgba(23,33,27,.45); }
 
 .m-panel { padding: 0 clamp(20px, 6vw, 88px) clamp(28px, 8vh, 96px); max-width: 560px; }
@@ -28,6 +28,17 @@ body.menu-open #hud { visibility: hidden; }
 .m-claim { margin: 12px 0 36px; display: flex; align-items: center; gap: 12px; font: 600 14px/1 var(--text); letter-spacing: .16em; text-transform: uppercase; color: var(--papier); opacity: .86; }
 .m-claim::before { content: ""; width: 40px; height: 4px; background: var(--farn); border-radius: 2px; }
 .m-head { margin: 0 0 20px; font: 800 64px/.9 var(--titel); text-transform: uppercase; }
+
+.m-titel .m-list { gap: 10px; }
+.m-titel .m-btn { padding: 16px 24px 16px 28px; background: rgba(23,33,27,.42); }
+.m-titel .m-btn::after { width: 6px; top: 0; bottom: 0; border-radius: 2px 0 0 2px; }
+.m-titel .m-lbl { font-size: clamp(38px, 5vw, 56px); }
+.m-titel .m-sub { font-size: 16px; }
+/* Einstellungen klein rechts unten */
+.m-side { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(16px, 3vw, 36px); display: flex; gap: 8px; }
+.m-side .m-btn { width: auto; min-height: 44px; justify-content: center; padding: 8px 16px; background: rgba(23,33,27,.72); }
+.m-side .m-btn::after { display: none; }
+.m-side .m-lbl { font-size: 20px; }
 
 .m-list { display: flex; flex-direction: column; gap: 4px; }
 .m-row { flex-direction: row; gap: 8px; margin-top: 24px; }
@@ -76,6 +87,8 @@ body.menu-open #hud { visibility: hidden; }
   .m-grid { grid-template-columns: 1fr; }
   .menu[data-view="titel"] { background: linear-gradient(0deg, rgba(23,33,27,.92) 0, rgba(23,33,27,.6) 55%, rgba(23,33,27,.1) 100%); }
   .m-panel { padding: 0 20px 28px; }
+  .m-titel { padding-bottom: 84px; }
+  .m-titel .m-btn { padding: 12px 18px 12px 24px; }
   .m-claim { margin-bottom: 24px; }
   .m-keylist { grid-template-columns: 1fr; gap: 2px; }
   .m-keylist dd { margin-bottom: 8px; }

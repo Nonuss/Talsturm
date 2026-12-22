@@ -112,7 +112,13 @@ const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
 const specials = new Specials();
 const sound = new BikeSound();
-loop.onEvent = (e) => { dbg.event(e); tricks.event(e); sound.event(e); if (park) park.event(e); };
+let trickSum = 0;   // Stand der Kombi bei der letzten Landung: der Zuwachs sind die Punkte dieses Sprungs (für den Jubel)
+loop.onEvent = (e) => {
+  dbg.event(e); tricks.event(e);
+  const gain = e.type === 'land' ? tricks.sum - (tricks.sum >= trickSum ? trickSum : 0) : 0;
+  if (e.type === 'land' || e.type === 'crash') trickSum = tricks.sum;
+  sound.event(e, gain); if (park) park.event(e);
+};
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
 let dtMap = 0;   // echte Bildzeit für die Karte (läuft auch, wenn das Rad steht)
@@ -186,7 +192,7 @@ function startRace() {
   loop.place(RACE.start);
   tricks.reset();
   race.start(); race.shown = false; lastTone = null;
-  rhud.clear();
+  rhud.clear(); rhud.show(true);
 }
 
 // Menü: Rückrufe für Titel, Pause und Ergebnis
@@ -195,12 +201,14 @@ let auto = null, paused = false, lastInp = null;
 const menu = new Menu();
 const toMenu = () => {
   if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('rennen'); location.href = u; return; }
-  race.stop(); rhud.clear(); paused = false;
+  race.stop(); rhud.clear(); rhud.show(false); paused = false;
   auto = autopilot; loop.place(RACE.start, true); tricks.reset();
   menu.show('titel', { best: race.best });
 };
 menu.park = PARK;
 menu.grathang = GRATHANG.medals;
+menu.ton = () => sound.on;
+menu.onTon = () => sound.toggle();
 menu.rennen = () => parkBests(TRAILS, store);
 menu.funde = () => (eggs ? eggs.found : loadFound(store));
 menu.onParkRennen = (id) => {
@@ -330,7 +338,7 @@ function view(dt) {
   hitCool -= dt;
   for (const h of bike.hits(phys)) {
     dust.emit(hitV.set(h.x, h.y, h.z), phys.vel, 30 + 25 * Math.min(4, h.v), 0.1, h.v);
-    if (h.v > 3 && hitCool <= 0) { sound.event({ type: 'land', impact: h.v }); hitCool = 0.18; }
+    if (h.v > 3 && hitCool <= 0) { sound.event({ type: 'koerper', impact: h.v }); hitCool = 0.18; }
   }
   cam.forceChase = menu.visible && !!auto;   // Menühintergrund von außen
   const eye = !cam.wantsEye() ? null : phys.crashed > 0 ? (bike.ragHead(eyeP, cam.headF) || bike.eye(eyeP)) : bike.eye(eyeP);
@@ -411,7 +419,7 @@ function frame(dtReal) {
 }
 
 if (MODE === 'rennen') startRace();
-else if (race) { auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
+else if (race) { rhud.show(false); auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
 else if (PARK) { if (!toRace(qs.get('rennen'))) toSummit(); }
 else loop.place(5);
 view(0);

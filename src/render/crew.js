@@ -1,8 +1,7 @@
 // Arbeiter im Scirotrail (Lage und Zustand aus trail/park/crew.js), seit v26 als Menschen mit Skelett (render/people.js):
 // gehen mit schwingenden Armen und Beinen, rechen, schaufeln, bedienen oder schauen; angefahren fallen sie um.
 import * as THREE from 'three';
-import { skinnedPerson } from './people.js';
-import { fabricPatch } from './fabric.js';
+import { personMaterial, skinnedPerson } from './people.js';
 
 const WOOD = 0x8a6a45, METAL = 0x8e9396;
 
@@ -29,15 +28,13 @@ export class CrewView {
     this.crew = crew;
     this.group = new THREE.Group();
     this.group.name = 'Arbeiter';
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (sh) => fabricPatch(sh, 'color.a');
-    mat.customProgramCacheKey = () => 'arbeiter-stoff';
+    const mat = personMaterial(parts);
     this.figs = crew.list.map((w) => {
       const { mesh, bones } = skinnedPerson(parts, w.kind, 900 + w.id, mat, low), root = new THREE.Group(), body = new THREE.Group();
       mesh.castShadow = shadow; mesh.receiveShadow = true;
       body.add(mesh); root.add(body); this.group.add(root);
       const tool = w.act === 'schauen' ? null : toolFor(w.act, shadow);
-      if (tool) { tool.position.set(0, -0.06, 0.04); bones.HandR.add(tool); }
+      if (tool) { tool.position.set(0, -0.085, 0.03); bones.HandR.add(tool); }
       return { w, root, body, B: bones, tool };
     });
   }

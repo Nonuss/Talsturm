@@ -15,7 +15,7 @@ const GRAFIK = [
   ['minimal', 'Für sehr schwache Rechner'],
 ];
 
-const SUB = new Set(['steuerung', 'grafik', 'rennen', 'funde']);   // Unteransichten mit Zurück
+const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'rennen', 'funde']);   // Unteransichten mit Zurück
 const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
@@ -44,7 +44,7 @@ export class Menu {
     this.root.setAttribute('aria-modal', 'true');
     this.root.hidden = true;
     parent.append(this.root);
-    this.view = null; this.prev = null;
+    this.view = null; this.trail = [];   // Weg zurück durch die Unteransichten
     this.onEndlos = this.onPark = this.onRennen = this.onWeiter = this.onNeustart = this.onMenu = this.onGrafik = null;
     this.grafik = { choice: 'auto', tier: 'high' };   // von main.js gesetzt
     addEventListener('keydown', (e) => this._key(e));
@@ -52,9 +52,10 @@ export class Menu {
 
   get visible() { return !this.root.hidden; }
 
-  /** view: 'titel' | 'pause' | 'ergebnis' | 'steuerung' | 'grafik'; data: { best } für den Titel, Ergebnis aus race.result(). */
+  /** view: 'titel' | 'pause' | 'ergebnis' | 'einstellungen' | 'steuerung' | 'grafik' | 'rennen' | 'funde'; data: { best } für den Titel, Ergebnis aus race.result(). */
   show(view, data = {}) {
-    if (SUB.has(view) && !SUB.has(this.view)) this.prev = { view: this.view, data: this.data };
+    if (!SUB.has(view)) this.trail = [];
+    else if (!data.back && this.view && this.view !== view) this.trail.push({ view: this.view, data: this.data });
     this.view = view; this.data = data;
     const R = this.root;
     R.replaceChildren();
@@ -72,9 +73,9 @@ export class Menu {
     document.body.classList.remove('menu-open');
   }
 
-  /** Esc: Steuerung und Grafik zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
+  /** Esc: Unteransichten zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
   back() {
-    if (SUB.has(this.view)) this.show(this.prev?.view || 'titel', this.prev?.data);
+    if (SUB.has(this.view)) { const p = this.trail.pop(); this.show(p?.view || 'titel', { ...p?.data, back: true }); }
     else if (this.view === 'pause') this.onWeiter?.();
     else if (this.view === 'ergebnis') this.onMenu?.();
   }
@@ -109,14 +110,15 @@ export class Menu {
     const nav = h('nav', 'm-list');
     nav.setAttribute('aria-label', 'Hauptmenü');
     this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
-    this._button('Scirotrail', 'Bikepark mit Gondel, Rennen und vielen Fundstücken', () => this.onPark?.(), nav);
+    this._button('Scirotrail', 'Bikepark mit Gondel und zehn Trails', () => this.onPark?.(), nav);
     const L = this.rennen?.() || [], n = L.filter((x) => x.best).length + (best ? 1 : 0);
     this._button('Rennen', n ? `${L.length + 1} Strecken · ${n} mit Bestzeit` : `${L.length + 1} Strecken gegen die Uhr`, () => this.show('rennen', { best }), nav);
-    this._button('Fundstücke', `${this.funde?.().size ?? 0} von ${EGGS.length} gefunden`, () => this.show('funde'), nav);
-    this._button('Steuerung', '', () => this.show('steuerung'), nav);
-    this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
+    // Nebensachen klein rechts unten, damit nur die drei Modi groß sind
+    const side = h('nav', 'm-side');
+    side.setAttribute('aria-label', 'Weiteres');
+    this._button('Einstellungen', '', () => this.show('einstellungen'), side);
     box.append(brand, nav);
-    this.root.append(box);
+    this.root.append(box, side);
   }
 
   _pause() {
@@ -126,8 +128,7 @@ export class Menu {
     this._button('Weiter', '', () => this.onWeiter?.(), nav);
     this._button('Neustart', '', () => this.onNeustart?.(), nav);
     if (this.park) this._button('Rennen', 'Trail wählen und am Startbogen losfahren', () => this.show('rennen', { park: true }), nav);
-    this._button('Fundstücke', `${this.funde?.().size ?? 0} von ${EGGS.length} gefunden`, () => this.show('funde'), nav);
-    this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
+    this._button('Einstellungen', '', () => this.show('einstellungen'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
     box.append(nav);
     this.root.append(box);
@@ -187,6 +188,20 @@ export class Menu {
     const nav = h('nav', 'm-list');
     this._button('Zurück', '', () => this.back(), nav);
     box.append(ul, nav);
+    this.root.append(box);
+  }
+
+  _einstellungen() {
+    const box = h('div', 'm-panel m-pause');
+    box.append(h('h2', 'm-head', 'Einstellungen'));
+    const nav = h('nav', 'm-list');
+    nav.setAttribute('aria-label', 'Einstellungen');
+    this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
+    const ton = this._button('Ton', this.ton?.() ? 'An' : 'Aus', () => { ton.querySelector('.m-sub').textContent = this.onTon?.() ? 'An' : 'Aus'; }, nav);
+    this._button('Steuerung', '', () => this.show('steuerung'), nav);
+    this._button('Fundstücke', '', () => this.show('funde'), nav);
+    this._button('Zurück', '', () => this.back(), nav);
+    box.append(nav);
     this.root.append(box);
   }
 

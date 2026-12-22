@@ -28,16 +28,20 @@ test('Gast umgefahren: fällt um, ist kurz kein Hindernis, steht wieder auf', ()
   assert.equal(G.knocked.length, 0);
 });
 
-test('Radfahrer: weichen dem Spieler aus und machen die Mitte frei', () => {
+test('Radfahrer: weichen dem Spieler aus, machen die Mitte frei und fahren dabei weiter', () => {
   const R = new Riders(line, T.ground, 10), r = R.list[1], t = r.t;
   for (let i = 0; i < 60; i++) R.update(1 / 60, null);
-  let sP = r.s - 55;
-  for (let i = 0; i < 60 * 7; i++) {   // Spieler kommt mit 10 m/s von hinten
+  let sP = r.s - 55, slow = 9;
+  const roll = r.roll, crank = r.crank;
+  for (let i = 0; i < 60 * 14; i++) {   // Spieler kommt mit 10 m/s von hinten
     sP += 10 / 60; const p = t.at(sP);
     R.update(1 / 60, { x: p.x, z: p.z, path: t, s: sP, u: 0 });
+    slow = Math.min(slow, r.v);
     if (Math.abs(sP - r.s) < 1.5) assert.ok(Math.abs(r.u) > p.width / 2 + 0.4, `u ${r.u}`);
   }
   assert.ok(sP > r.s, 'Spieler ist vorbei');
+  assert.ok(slow > 1.5, `bleibt nicht stehen, ${slow}`);
+  assert.ok(r.roll !== roll && r.crank > crank, 'Räder drehen, Beine treten');
   for (let i = 0; i < 60 * 12; i++) R.update(1 / 60, null);
   assert.ok(Math.abs(r.u) < 0.1, 'zurück auf der Linie');
 });
