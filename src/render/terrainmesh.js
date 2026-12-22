@@ -18,7 +18,7 @@ const NC = 57;          // Spalten quer über den Streifen
 const SIDE = 2.5;       // Böschung je Seite (wie terrain.js)
 const COL = {
   'Erde fest': [0.46, 0.39, 0.31], 'Erde lose': [0.5, 0.43, 0.34], Wurzeln: [0.3, 0.24, 0.18],
-  Fels: [0.43, 0.42, 0.39], Holz: [0.5, 0.33, 0.18], Gras: [0.36, 0.45, 0.3],
+  Fels: [0.43, 0.42, 0.39], Holz: [0.5, 0.33, 0.18], Gras: [0.37, 0.44, 0.23],
 };
 const GRASS = COL.Gras;
 // Bodengewichte [erde, wald, gras, fels] je Bodenart auf der Fahrlinie
@@ -38,11 +38,30 @@ function grid(rows, cols) {
   return index;
 }
 
+/** Grobes Dreiecksfeld über dieselben Eckpunkte: jede sr-te Reihe, jede sc-te Spalte. Erste und letzte Reihe behalten alle
+ *  Spalten, damit zum feinen Nachbarstück keine Löcher entstehen. */
+export function gridLod(rows, cols, sr, sc) {
+  const pick = (n, s) => { const a = []; for (let i = 0; i < n - 1; i += s) a.push(i); a.push(n - 1); return a; };
+  const R = pick(rows, sr), C = pick(cols, sc), out = [];
+  for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < C.length - 1; j++) {
+    const a = R[i] * cols, d = R[i + 1] * cols, c0 = C[j], c1 = C[j + 1], m = (c0 + c1) >> 1;
+    const top = i === 0, bot = i === R.length - 2;
+    if (top && !bot) {
+      for (let c = c0; c < c1; c++) out.push(a + c, a + c + 1, d + (c < m ? c0 : c1));
+      out.push(a + m, d + c1, d + c0);
+    } else if (bot && !top) {
+      for (let c = c0; c < c1; c++) out.push(a + (c < m ? c0 : c1), d + c + 1, d + c);
+      out.push(a + c0, a + c1, d + m);
+    } else out.push(a + c0, a + c1, d + c0, a + c1, d + c1, d + c0);
+  }
+  return new Uint32Array(out);
+}
+
 /** Feiner Streifen über Trail, Umfahrungen und Böschung von s0 bis s1. line darf auch ein Zweig sein (branch.js);
  *  under(x, z): dort liegt schon der Streifen der Hauptlinie, der Zweig-Streifen kommt 5 cm darunter (kein Flimmern). */
 export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null) {
   const rows = Math.max(2, Math.ceil((s1 - s0) / step) + 1);
-  const positions = new Float32Array(rows * NC * 3), colors = new Float32Array(rows * NC * 3), mix = new Float32Array(rows * NC * 4);
+  const positions = new Float32Array(rows * NC * 3), colors = new Float32Array(rows * NC * 3), mix = new Float32Array(rows * NC * 4), lane = new Float32Array(rows * NC);
   let k = 0, q = 0;
   for (let r = 0; r < rows; r++) {
     const s = Math.min(s1, s0 + r * step), p = line.at(s), w = p.width / 2;
@@ -68,17 +87,26 @@ export function buildTrailStrip(terrain, line, s0, s1, step = 0.25, under = null
       else if (d <= 0 || rock) {
         const sh = S.surf.name === 'Fels' ? 0.72 + 0.5 * vnoise(x * 1.3 + y * 0.9, z * 1.3 + y * 1.4) : 0.94 + 0.12 * vnoise(x * 1.7, z * 1.7);   // Fels fleckig, auch an der Stirn
         const tn = S.surf.name === 'Fels' ? P.fels.map((v, i) => v / COL.Fels[i]) : S.surf.name === 'Gras' ? P.grass.map((v, i) => v / GRASS[i]) : P.erde;
-        col = col.map((v, i) => v * tn[i] * sh * (Math.abs(u) > w ? 1.12 : 1));
+        // Fahrlinie festgefahren und heller, zum Rand hin lose, dunkler und mit Nadelstreu; dazu feuchte Stellen (v27)
+        const erde = W[0] > 0.3, wob = (vnoise(s * 0.07 + 3, 1.7) - 0.5) * w * 0.7;
+        const ln = erde ? smoothstep(0.3, 0.95, Math.abs(u - wob * (1 - Math.min(1, Math.abs(u) / w))) / w + (vnoise(x * 0.6, z * 0.6) - 0.5) * 0.5) : 0;
+        const damp = erde ? 1 - 0.24 * smoothstep(0.58, 0.8, vnoise(x * 0.08 + 40, z * 0.08)) : 1, st = edge === 1 ? 0.4 * ln * vnoise(x * 1.1 + 7, z * 1.1) : 0;
+        lane[k / 3] = ln;
+        col = col.map((v, i) => { const c = v * tn[i] * sh * (erde ? (1.08 - 0.2 * ln) * damp : 1); return c + (P.wald[i] - c) * st; });
       } else {
         const t = smoothstep(0, SIDE, d);
-        const E = edge === 1 ? P.wald : P.grass;
+        // Waldboden trägt dieselben Moospolster wie das Gelände daneben, sonst endet der Streifen als harte Kante
+        const mk = edge === 1 && P.moss ? P.moss * t * smoothstep(0.42, 0.64, vnoise(x * 0.09 + 5, z * 0.09 - 3) * 0.75 + vnoise(x * 0.4, z * 0.4) * 0.25) : 0;
+        const E = edge === 1 ? P.wald.map((v, i) => v + (MOSS[i] - v) * mk * 0.85) : P.grass;
+        if (mk) { const g = Math.min(mix[q - 3], mk * 0.7); mix[q - 3] -= g; mix[q - 2] += g; }
+        lane[k / 3] = 1;
         col = COL['Erde fest'].map((v, i) => v * P.erde[i] + (E[i] - v * P.erde[i]) * t);
       }
       colors[k] = col[0]; colors[k + 1] = col[1]; colors[k + 2] = col[2];
       k += 3;
     }
   }
-  return { positions, colors, mix, index: grid(rows, NC) };
+  return { positions, colors, mix, lane, index: grid(rows, NC), lod: gridLod(rows, NC, 4, 2) };
 }
 
 /** Bikepark: feines Netz über Pumptrack oder Übungslinie (Feld B aus skillpark.js), Erde auf den Hügeln, sonst Kies des Platzes. */
@@ -98,16 +126,15 @@ export function buildSkillMesh(terrain, B, step = 0.2) {
       k += 3; q += 4;
     }
   }
-  return { positions, colors, mix, index: grid(rows, cols) };
+  return { positions, colors, mix, lane: new Float32Array(rows * cols), index: grid(rows, cols), lod: gridLod(rows, cols, 3, 3) };
 }
 
 /** Zwei Netze zu einem zusammenfügen (gleiche Felder). */
 export function mergeMesh(a, b) {
   const cat = (A, B) => { const C = new A.constructor(A.length + B.length); C.set(A); C.set(B, A.length); return C; };
-  const index = new Uint32Array(a.index.length + b.index.length), off = a.positions.length / 3;
-  index.set(a.index);
-  for (let i = 0; i < b.index.length; i++) index[a.index.length + i] = b.index[i] + off;
-  return { positions: cat(a.positions, b.positions), colors: cat(a.colors, b.colors), mix: cat(a.mix, b.mix), index };
+  const off = a.positions.length / 3;
+  const idx = (A, B) => { const C = new Uint32Array(A.length + B.length); C.set(A); for (let i = 0; i < B.length; i++) C[A.length + i] = B[i] + off; return C; };
+  return { positions: cat(a.positions, b.positions), colors: cat(a.colors, b.colors), mix: cat(a.mix, b.mix), lane: cat(a.lane, b.lane), index: idx(a.index, b.index), lod: idx(a.lod, b.lod) };
 }
 
 /** Teil eines Zweigs, dessen Höhe z zu den Strecken s0 bis s1 der Hauptlinie gehört (Zweigstrecken t0, t1). */
@@ -138,7 +165,7 @@ export function buildStripWithBranches(terrain, line, s0, s1, step = 0.25) {
   }
   // Bikepark: Pumptrack und Übungslinie im Stück, in dem ihr Feld beginnt
   if (line.park) for (const B of SKILL_BOXES) if (B.s0 >= s0 && B.s0 < s1) { const k = buildSkillMesh(terrain, B); m = m ? mergeMesh(m, k) : k; }
-  return m || { positions: new Float32Array(9), colors: new Float32Array(9), mix: new Float32Array(12), index: new Uint32Array(0) };
+  return m || { positions: new Float32Array(9), colors: new Float32Array(9), mix: new Float32Array(12), lane: new Float32Array(3), index: new Uint32Array(0), lod: new Uint32Array(0) };
 }
 
 /** Spalten quer: im Band [a, b] (rund um den Trail) mit step, außerhalb mit outer, Ränder genau bei xC ± halfW. */
@@ -152,6 +179,36 @@ export function columns(xC, halfW, step = 1, outer = step, band = null) {
   if (R > b) seg(b, R, outer);
   xs.push(R);
   return xs;
+}
+
+const BEND = 0.3;   // m
+const PROBE = [[0.5, 0.5], [0.5, 0], [0, 0.5], [0.25, 0.25], [0.75, 0.75]];
+/** Das grobe Netz schneidet zwischen seinen Eckpunkten durch Mulden des feinen Streifens (Innenseite von Anliegern) und stach
+ *  dort als grüner Fleck durch. Je Masche am Trail nachmessen und nur Eckpunkte unter dem Streifen so weit senken wie nötig. */
+export function sinkUnderStrip(terrain, P, dist, nz, nx) {
+  // Nur wo sich der Boden zwischen den Eckpunkten merklich krümmt; sonst reichen die 0,3 m (spart Suchen beim Nachladen)
+  const H = new Float32Array(nz * nx);
+  for (let i = 0; i < H.length; i++) H[i] = P[i * 3 + 1] + (dist[i] < SIDE ? 0.3 * (1 - dist[i] / SIDE) : 0);
+  const bend = (r, c) => {
+    const i = r * nx + c;
+    return Math.max(c > 0 && c < nx - 1 ? Math.abs(H[i - 1] - 2 * H[i] + H[i + 1]) : 0, r > 0 && r < nz - 1 ? Math.abs(H[i - nx] - 2 * H[i] + H[i + nx]) : 0);
+  };
+  for (let r = 0; r < nz - 1; r++) for (let c = 0; c < nx - 1; c++) {
+    const a = r * nx + c, I = [a, a + 1, a + nx, a + nx + 1];
+    if (!I.some((i) => dist[i] < SIDE)) continue;
+    if (Math.max(bend(r, c), bend(r, c + 1), bend(r + 1, c), bend(r + 1, c + 1)) < BEND) continue;
+    for (const [fx, fz] of PROBE) {
+      // Dreiecke wie in grid(): Diagonale von a + 1 nach a + nx
+      const W = fx + fz <= 1 ? [1 - fx - fz, fx, fz, 0] : [0, 1 - fz, 1 - fx, fx + fz - 1];
+      let x = 0, y = 0, z = 0, w = 0;
+      for (let j = 0; j < 4; j++) { const o = I[j] * 3; x += W[j] * P[o]; y += W[j] * P[o + 1]; z += W[j] * P[o + 2]; if (dist[I[j]] < SIDE) w += W[j]; }
+      if (w < 0.2) continue;
+      const S = terrain.sample(x, z);
+      if (S.d >= SIDE - 0.2) continue;
+      const e = Math.min(1.5, (y - S.h + 0.08) / w);
+      if (e > 0) for (let j = 0; j < 4; j++) if (W[j] && dist[I[j]] < SIDE) P[I[j] * 3 + 1] -= e;
+    }
+  }
 }
 
 /** Grobes Gelände-Stück zwischen z0 und z1, quer von xC - halfW bis xC + halfW; opts.outer und opts.band siehe columns. */
@@ -211,5 +268,6 @@ export function buildTerrainChunk(terrain, z0, z1, xC, halfW, step = 1, opts = {
       for (let j = 0; j < 3; j++) colors[o + j] = clamp((wet[i] === 3 ? PLATZ[j] : wet[i] === 2 ? BETT[j] : KIES[j] + (KIES_R[j] - KIES[j]) * P.sand) * nk, 0, 1);
     }
   }
-  return { positions, colors, mix, index: grid(nz, nx) };
+  sinkUnderStrip(terrain, positions, dist, nz, nx);
+  return { positions, colors, mix, index: grid(nz, nx), lod: gridLod(nz, nx, 2, 2) };
 }

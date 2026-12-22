@@ -5,6 +5,8 @@ import * as THREE from 'three';
 const VS = /* glsl */`
 attribute vec4 aPuff;   // x, y, z Mitte, w Größe
 attribute vec2 aK;      // Deckkraft, Zufall
+attribute vec3 aG;      // Boden unter der Mitte und sein Gefälle in x und z
+varying float vUp;
 uniform float uTime;
 varying vec2 vUv; varying float vA; varying float vK; varying vec3 vW;
 #include <fog_pars_vertex>
@@ -14,6 +16,7 @@ void main() {
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 W = c + right * position.x * aPuff.w + vec3(0.0, 1.0, 0.0) * position.y * aPuff.w * 0.45;
   vW = W;
+  vUp = W.y - (aG.x + aG.y * (W.x - aPuff.x) + aG.z * (W.z - aPuff.z));
   float d = distance(W, cameraPosition);
   vA = aK.x * smoothstep(3.0, 14.0, d);   // nah an der Kamera ausblenden (kein weißes Bild)
   vec4 mvPosition = viewMatrix * vec4(W, 1.0);
@@ -23,7 +26,7 @@ void main() {
 
 const FS = /* glsl */`
 uniform float uTime; uniform vec3 uCol; uniform vec3 uSun;
-varying vec2 vUv; varying float vA; varying float vK; varying vec3 vW;
+varying vec2 vUv; varying float vA; varying float vK; varying vec3 vW; varying float vUp;
 #include <common>
 #include <fog_pars_fragment>
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -34,7 +37,7 @@ void main() {
   float r = 1.0 - smoothstep(0.25, 1.0, length(p * vec2(1.0, 1.15)));
   vec2 q = vUv * vec2(3.0, 1.6) + vec2(uTime * 0.02 + vK * 9.0, vK * 4.0);
   float n = vn(q) * 0.6 + vn(q * 2.3 + 3.7) * 0.3 + vn(q * 5.1 - 1.3) * 0.1;
-  float a = r * smoothstep(0.25, 0.75, n) * smoothstep(0.0, 0.35, vUv.y) * vA;   // unten weich in den Boden
+  float a = r * smoothstep(0.25, 0.75, n) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(0.1, 2.6, vUp) * vA;   // weich in den Boden, auch am Hang
   vec3 V = normalize(vW - cameraPosition);
   vec3 col = uCol * (1.0 + 0.5 * pow(max(dot(V, uSun), 0.0), 6.0));   // im Gegenlicht heller
   gl_FragColor = vec4(col, a);
@@ -55,6 +58,8 @@ export class Mist {
     this.aPuff = new THREE.InstancedBufferAttribute(new Float32Array(this.n * 4), 4);
     this.aK = new THREE.InstancedBufferAttribute(new Float32Array(this.n * 2), 2);
     this.aPuff.setUsage(THREE.DynamicDrawUsage); this.aK.setUsage(THREE.DynamicDrawUsage);
+    this.aG = new THREE.InstancedBufferAttribute(new Float32Array(this.n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aG', this.aG);
     g.setAttribute('aPuff', this.aPuff); g.setAttribute('aK', this.aK);
     g.instanceCount = this.n;
     this.mat = new THREE.ShaderMaterial({
@@ -87,10 +92,12 @@ export class Mist {
         const h1 = hash(id * 1.37), h2 = hash(id * 2.91 + 5), h3 = hash(id * 0.71 + 11);
         const p = line.at(s), side = h1 < 0.5 ? -1 : 1, u = side * (p.width / 2 + 2 + Math.pow(h2, 0.8) * 30);
         const x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u;
-        P[i * 4] = x; P[i * 4 + 1] = terrain.height(x, z) - 0.6; P[i * 4 + 2] = z; P[i * 4 + 3] = 7 + h3 * 9;
+        const h = terrain.height(x, z), G = this.aG.array;
+        G[i * 3] = h; G[i * 3 + 1] = (terrain.height(x + 5, z) - terrain.height(x - 5, z)) / 10; G[i * 3 + 2] = (terrain.height(x, z + 5) - terrain.height(x, z - 5)) / 10;
+        P[i * 4] = x; P[i * 4 + 1] = h - 0.6; P[i * 4 + 2] = z; P[i * 4 + 3] = 7 + h3 * 9;
         K[i * 2] = k * (0.34 + 0.22 * h2); K[i * 2 + 1] = h3;
       }
-      this.aPuff.needsUpdate = true; this.aK.needsUpdate = true;
+      this.aPuff.needsUpdate = true; this.aG.needsUpdate = true; this.aK.needsUpdate = true;
       this.mesh.visible = any;
     }
     // Farbe: Dunst, etwas heller (Schwaden fangen Licht)

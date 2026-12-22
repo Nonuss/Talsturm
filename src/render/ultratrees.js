@@ -10,8 +10,8 @@ function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-// Farben wie die Vorlage (Nadeln, Unterseite, Schnee), damit Ultra den Wald verfeinert statt umzufärben
-const NEEDLE = [0.024, 0.118, 0.055], NEEDLE_TIP = [0.04, 0.15, 0.07], NEEDLE_DARK = [0.012, 0.042, 0.022];
+// Nadeln, Unterseite, Schnee: gedecktes Grün ohne Türkis (v27)
+const NEEDLE = [0.032, 0.078, 0.034], NEEDLE_TIP = [0.05, 0.105, 0.043], NEEDLE_DARK = [0.013, 0.032, 0.017];
 const SNOW = [0.86, 0.905, 0.97], SNOW_EDGE = [0.74, 0.8, 0.88];
 const BARK = [0.13, 0.095, 0.07];
 
@@ -137,7 +137,7 @@ function makeFir({ h, R, y0 = -0.4, seed = 1, lod = 0 }) {
 
 /** Grobe Fassung für die Ferne: je Etage eine sternförmige, hängende Astschürze (grüne Zweigspitzen, Schnee innen und
  * auf den Graten), dazu Stamm und Spitze. Wirkt aus der Ferne so voll wie die feine Fichte, mit rund 300 Dreiecken. */
-function makeFirFar({ h, R, y0 = -0.4, seed = 1 }) {
+function makeFirFar({ h, R, y0 = -0.4, seed = 1, tiny = false }) {
   const r = rng(seed + 7);
   const pos = [], col = [], idx = [];
   const vtx = (x, y, z, c) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; };
@@ -147,11 +147,11 @@ function makeFirFar({ h, R, y0 = -0.4, seed = 1 }) {
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ring0.push(vtx(Math.cos(a) * rb, y0, Math.sin(a) * rb, BARK)); ring1.push(vtx(Math.cos(a) * rb * 0.6, h * 0.35, Math.sin(a) * rb * 0.6, BARK)); }
     for (let i = 0; i < n; i++) { const a = ring0[i], b = ring0[(i + 1) % n], c = ring1[i], d = ring1[(i + 1) % n]; idx.push(a, c, b, b, c, d); }
   }
-  const tiers = Math.round(6 + h * 0.22), yLow = h * 0.06, yTop = h * 0.93;
+  const tiers = Math.round((6 + h * 0.22) * (tiny ? 0.6 : 1)), yLow = h * 0.06, yTop = h * 0.93;
   for (let k = 0; k < tiers; k++) {
     const u = k / (tiers - 1), y = yLow + (yTop - yLow) * u;
     const Rk = R * (Math.pow(1 - u, 0.9) * 0.95 + 0.08) * (0.95 + r() * 0.1);
-    const lobes = 7, seg = lobes * 2, rot = r() * Math.PI * 2, droop = Rk * (0.5 + 0.2 * (1 - u)), lift = Rk * 0.35;
+    const lobes = tiny ? 5 : 7, seg = lobes * 2, rot = r() * Math.PI * 2, droop = Rk * (0.5 + 0.2 * (1 - u)), lift = Rk * 0.35;
     const top = vtx(0, y + lift, 0, mix(NEEDLE, NEEDLE_TIP, 0.75)), bot = vtx(0, y + lift - Rk * 0.25, 0, NEEDLE_DARK);
     const rim = [], rimB = [];
     for (let i = 0; i < seg; i++) {
@@ -160,7 +160,7 @@ function makeFirFar({ h, R, y0 = -0.4, seed = 1 }) {
       rim.push(vtx(Math.cos(a) * rr, yy, Math.sin(a) * rr, c));
       rimB.push(vtx(Math.cos(a) * rr * 0.92, yy - Rk * 0.12, Math.sin(a) * rr * 0.92, NEEDLE_DARK));
     }
-    for (let i = 0; i < seg; i++) { const i2 = (i + 1) % seg; idx.push(top, rim[i2], rim[i]); idx.push(bot, rimB[i], rimB[i2]); idx.push(rim[i], rim[i2], rimB[i], rim[i2], rimB[i2], rimB[i]); }
+    for (let i = 0; i < seg; i++) { const i2 = (i + 1) % seg; idx.push(top, rim[i2], rim[i]); if (tiny) continue; idx.push(bot, rimB[i], rimB[i2]); idx.push(rim[i], rim[i2], rimB[i], rim[i2], rimB[i2], rimB[i]); }
   }
   addCore(vtx, idx, r, h, R * 1.15, h * 0.15, h * 0.97, 5, 2);
   { const n = 5, ya = h + 0.1, yb = yTop, rb = R * 0.06, tip = vtx(0, ya, 0, NEEDLE_TIP), ring = [];
@@ -175,15 +175,15 @@ function makeFirFar({ h, R, y0 = -0.4, seed = 1 }) {
   return g;
 }
 
-const cache = [null, null, null];
-/** Drei Ultra-Fichten passend zu TreeA, TreeB, TreeC (Maße aus den Vorlagen) in der Feinheitsstufe lod (0 nah, 1 mittel, 2 fern). */
+const cache = [null, null, null, null];
+/** Drei Ultra-Fichten passend zu TreeA, TreeB, TreeC (Maße aus den Vorlagen) in der Feinheitsstufe lod (0 nah, 1 mittel, 2 fern, 3 ganz fern). */
 export function ultraTrees(models, lod = 0) {
   if (cache[lod]) return cache[lod];
   cache[lod] = ['TreeA', 'TreeB', 'TreeC'].map((name, v) => {
     const src = models[name];
     src.computeBoundingBox();
     const b = src.boundingBox, h = b.max.y, R = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 0.96;
-    return lod === 2 ? makeFirFar({ h, R, y0: b.min.y, seed: 101 + v * 37 }) : makeFir({ h, R, y0: b.min.y, seed: 101 + v * 37, lod });
+    return lod >= 2 ? makeFirFar({ h, R, y0: b.min.y, seed: 101 + v * 37, tiny: lod === 3 }) : makeFir({ h, R, y0: b.min.y, seed: 101 + v * 37, lod });
   });
   return cache[lod];
 }

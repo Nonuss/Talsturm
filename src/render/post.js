@@ -1,5 +1,6 @@
 // Nachbearbeitung nach Grafikstufe (Prinzip aus Gipfelsturm, eigener Aufbau):
-// 'voll' (Ultra): Umgebungsverdeckung (GTAO, halbe Auflösung, nur um die Kamera), Lichtstrahlen durch Bäume und Grate,
+// 'voll' (Ultra): Umgebungsverdeckung (GTAO, halbe Auflösung, nur um die Kamera), schwache Lichtstrahlen durch Bäume und Grate
+//   (seit v27 zurückhaltend wie auf einem Foto, vorher war das Licht übertrieben),
 //   Bewegungsunschärfe bei Tempo, Tiefenunschärfe in den Trick-Kameras, Leuchten, Farblook.
 // 'leuchten' (Hoch): Leuchten der hellen Stellen und Farblook.
 // null: direkt zeichnen, kein Zwischenbild (Mittel, Niedrig, Sparsam).
@@ -77,14 +78,14 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-// Farblook nach der Tonkurve: etwas mehr Sättigung, sanfte S-Kurve, Schatten kühl, Lichter warm, leichte Vignette
+// Farblook nach der Tonkurve: sanfte S-Kurve, Schatten kühl, Lichter warm, leichte Vignette
 const GRADE = /* glsl */ `uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; varying vec2 vUv;
 void main(){
   vec3 c = texture2D(tDiffuse, vUv).rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uSat);
   c = c + (c - 0.5) * 0.07 * (1.0 - abs(c - 0.5) * 2.0);
-  c *= mix(vec3(0.96, 0.99, 1.04), vec3(1.04, 1.0, 0.95), smoothstep(0.25, 0.85, l));
+  c *= mix(vec3(0.985, 0.997, 1.015), vec3(1.015, 1.0, 0.98), smoothstep(0.25, 0.85, l));
   vec2 q = vUv - 0.5;
   c *= 1.0 - uVig * smoothstep(0.35, 0.85, length(q * vec2(1.15, 1.0)));
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -117,7 +118,7 @@ export class Post {
     C.addPass(new RenderPass(this.scene, this.camera));
     if (full) {
       const gtao = new GTAOPass(this.scene, this.camera, 1, 1, { depthTexture: new THREE.DepthTexture(1, 1) },
-        { radius: 1.2, distanceExponent: 1.4, thickness: 1.6, scale: 1.5, samples: 12, distanceFallOff: 1 }, { radius: 6, samples: 12, rings: 2 });
+        { radius: 1.2, distanceExponent: 1.4, thickness: 1.6, scale: 1.5, samples: 8, distanceFallOff: 1 }, { radius: 6, samples: 8, rings: 2 });
       gtao.output = GTAOPass.OUTPUT.Off;   // nur rechnen, eingemischt wird im eigenen Durchgang
       gtao.needsSwap = false;
       const size = gtao.setSize.bind(gtao);
@@ -126,7 +127,7 @@ export class Post {
         uniforms: {
           tDiffuse: { value: null }, tDepth: { value: null }, tAO: { value: null }, uInvProj: { value: new THREE.Matrix4() },
           uCamWorld: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uSunUV: { value: new THREE.Vector3() },
-          uSunCol: { value: new THREE.Color(1.0, 0.82, 0.58) }, uRider: { value: new THREE.Vector3() }, uMB: { value: 0 }, uDof: { value: 0 },
+          uSunCol: { value: new THREE.Color(1.0, 0.9, 0.76) }, uRider: { value: new THREE.Vector3() }, uMB: { value: 0 }, uDof: { value: 0 },
           uFocus: { value: 5 }, uRes: { value: new THREE.Vector2(1, 1) },
         },
         vertexShader: VS, fragmentShader: UFX,
@@ -143,12 +144,12 @@ export class Post {
       ufx.uniforms.tAO.value = gtao.pdRenderTarget.texture;   // ShaderPass kopiert Uniform-Texturen, deshalb erst hier
       this.gtao = gtao; this.ufx = ufx;
     }
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), full ? 0.32 : 0.24, 0.6, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), full ? 0.08 : 0.24, 0.5, full ? 1 : 0.92);
     const bsize = this.bloom.setSize.bind(this.bloom);   // Leuchten in halber Auflösung: weich genug, halb so teuer
     this.bloom.setSize = (w, h) => bsize(Math.max(1, Math.round(w * 0.5)), Math.max(1, Math.round(h * 0.5)));
     C.addPass(this.bloom);
     C.addPass(new OutputPass());
-    this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uVig: { value: full ? 0.24 : 0.18 }, uSat: { value: full ? 1.1 : 1.06 } }, vertexShader: VS, fragmentShader: GRADE });
+    this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uVig: { value: full ? 0.1 : 0.18 }, uSat: { value: full ? 1.0 : 1.06 } }, vertexShader: VS, fragmentShader: GRADE });
     C.addPass(this.grade);
     this.c = C;
     this.setSize(this.w, this.h, this.pr);
@@ -174,7 +175,7 @@ export class Post {
     const cut = c.distanceTo(this.prevCam) > 6 || Math.abs(cam.fov - this.prevFov) > 4;   // Schnitt: nicht verwischen
     u.uPrevVP.value.copy(cut ? this.curVP : this.prevVP);
     this.prevVP.copy(this.curVP); this.prevCam.copy(c); this.prevFov = cam.fov;
-    u.uMB.value = 0.45 * smoothstep(9, 22, st.speed || 0) * (1 - (st.dof || 0));
+    u.uMB.value = 0.32 * smoothstep(9, 22, st.speed || 0) * (1 - (st.dof || 0));
     u.uDof.value = (st.dof || 0) * 1.1;
     u.uFocus.value = st.focus || 5;
     if (st.rider) u.uRider.value.copy(st.rider);
@@ -183,7 +184,7 @@ export class Post {
     const t = this.v.copy(SUN_DIR).multiplyScalar(1000).add(c).project(cam);
     const front = t.z < 1 && cam.getWorldDirection(this.v2).dot(SUN_DIR) > 0.05;
     const off = Math.max(0, Math.max(Math.abs(t.x), Math.abs(t.y)) - 1);
-    u.uSunUV.value.set(t.x * 0.5 + 0.5, t.y * 0.5 + 0.5, front ? 0.5 * Math.exp(-off * 2.6) : 0);
+    u.uSunUV.value.set(t.x * 0.5 + 0.5, t.y * 0.5 + 0.5, front ? 0.14 * Math.exp(-off * 2.6) : 0);
   }
 
   render() {

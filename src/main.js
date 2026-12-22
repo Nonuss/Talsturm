@@ -69,8 +69,9 @@ const RACE = MODE === 'endlos' || PARK ? null : GRATHANG;   // Rennen und Menüh
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;   // wie Gipfelsturm und Talsturm v2
-renderer.toneMappingExposure = 0.9;
+// Ultra: neutrale Tonkurve (Farben wie auf einem Foto, keine harten Kontraste); sonst wie Gipfelsturm
+renderer.toneMapping = Q.ultra ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = Q.ultra ? 0.88 : 0.9;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 20000);
@@ -92,8 +93,8 @@ Promise.all([
   Q.ultra ? loadUltra(renderer).then((u) => {
     if (!u) return;
     world.setUltra(u);
-    scene.environment = u.env; scene.environmentIntensity = 0.5;
-    world.skyBox.hemiScale = 0.55;
+    scene.environment = u.env; scene.environmentIntensity = 0.9;   // offener Himmel hellt Schatten auf (v27)
+    world.skyBox.hemiScale = 0.7;
   }) : null,
 ]).then(() => { modelsReady = true; });
 renderer.shadowMap.enabled = world.sun.castShadow;

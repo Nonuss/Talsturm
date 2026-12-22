@@ -3,9 +3,10 @@
 // zu den Flanken); die Textur liefert nur Detail, geteilt durch ihren Mittelwert (kleinste Mip-Stufe), und verblasst mit
 // dem Abstand. Zweite Kachelgröße mal 3,7 gegen sichtbare Wiederholung. Sparsam: ohne Texturen.
 import * as THREE from 'three';
+import { GRASS_TONE } from './meadow.js';
 
 export const GROUND_TILES = [2.5, 3, 2, 4];
-const NAMES = ['erde', 'wald', 'gras', 'fels'];
+const NAMES = ['erde', 'wald', 'gras', 'fels', 'lose'];   // lose: steinige Erde am Rand der Fahrlinie
 const CAP = (s) => s[0].toUpperCase() + s.slice(1);
 
 // Platzhalter, bis die Bilder geladen sind: Detail 1, Normale gerade nach oben
@@ -36,21 +37,22 @@ export async function loadGroundTextures(base = import.meta.env.BASE_URL, render
   }
 }
 
-const VERT_HEAD = 'attribute vec4 gmix;\nvarying vec4 vGMix;\nvarying vec3 vGPos;\n';
-const VERT_BODY = 'vGMix = gmix;\nvGPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n';
+const VERT_HEAD = 'attribute vec4 gmix;\nattribute float lane;\nvarying float vLane;\nvarying vec4 vGMix;\nvarying vec3 vGPos;\n';
+const VERT_BODY = 'vGMix = gmix;\nvLane = lane;\nvGPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n';
 const FRAG_HEAD = `varying vec4 vGMix;
 varying vec3 vGPos;
-uniform sampler2D tErde, tWald, tGras, tFels, nErde, nWald, nGras, nFels;
+varying float vLane;
+uniform sampler2D tErde, tWald, tGras, tFels, tLose, nErde, nWald, nGras, nFels, nLose;
 uniform vec4 uTile;
 uniform float uAmt;
-vec3 gLayer(sampler2D T, vec2 uv) {
+${GRASS_TONE}vec3 gLayer(sampler2D T, vec2 uv) {
   vec3 m = max(textureLod(T, vec2(0.5), 12.0).rgb, vec3(0.002));
   vec3 a = texture2D(T, uv).rgb / m;
 #ifdef GROUND_TWO
   vec3 b = texture2D(T, uv / 3.7 + 0.37).rgb / m;
   a *= 0.5 + 0.5 * b;
 #endif
-  return a;
+  return mix(vec3(dot(a, vec3(0.3, 0.59, 0.11))), a, 0.45);   // Farbstich einzelner Flecken dämpfen
 }
 `;
 const FRAG_COLOR = `{
@@ -59,15 +61,21 @@ const FRAG_COLOR = `{
   float gFade = uAmt * (1.0 - smoothstep(45.0, 140.0, length(vGPos - cameraPosition)));
   vec4 w = vGMix / max(1e-3, vGMix.x + vGMix.y + vGMix.z + vGMix.w);
   vec3 det = vec3(0.0);
-  if (w.x > 0.01) det += w.x * gLayer(tErde, gp / uTile.x);
+  // Erde: festgefahrene Linie und loser Rand; die Steinchen der losen Erde liegen auf der festen (Übergang nach Helligkeit)
+  float lk = 0.0;
+  if (w.x > 0.01) {
+    vec3 ef = gLayer(tErde, gp / uTile.x), el = gLayer(tLose, gp / 2.1);
+    lk = smoothstep(0.32, 0.68, vLane + (el.g - ef.g) * 0.3 + (gtN(gp * 1.9) - 0.5) * 0.6);
+    det += w.x * mix(ef, el, lk);
+  }
   if (w.y > 0.01) det += w.y * gLayer(tWald, gp / uTile.y);
   if (w.z > 0.01) det += w.z * gLayer(tGras, gp / uTile.z);
   if (w.w > 0.01) det += w.w * gLayer(tFels, gf / uTile.w);
   det += (1.0 - (w.x > 0.01 ? w.x : 0.0) - (w.y > 0.01 ? w.y : 0.0) - (w.z > 0.01 ? w.z : 0.0) - (w.w > 0.01 ? w.w : 0.0)) * vec3(1.0);
-  diffuseColor.rgb *= mix(vec3(1.0), det, gFade);
+  diffuseColor.rgb *= mix(vec3(1.0), det, gFade) * mix(vec3(1.0), grassTone(gp), w.z);
 #ifdef GROUND_NRM
   vec2 dn = vec2(0.0);
-  if (w.x > 0.01) dn += w.x * (texture2D(nErde, gp / uTile.x).xy * 2.0 - 1.0);
+  if (w.x > 0.01) dn += 1.5 * w.x * (mix(texture2D(nErde, gp / uTile.x).xy, texture2D(nLose, gp / 2.1).xy, lk) * 2.0 - 1.0);
   if (w.y > 0.01) dn += w.y * (texture2D(nWald, gp / uTile.y).xy * 2.0 - 1.0);
   if (w.z > 0.01) dn += w.z * (texture2D(nGras, gp / uTile.z).xy * 2.0 - 1.0);
   if (w.w > 0.01) dn += w.w * (texture2D(nFels, gf / uTile.w).xy * 2.0 - 1.0);

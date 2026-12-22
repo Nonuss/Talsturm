@@ -4,6 +4,7 @@
 // Wer sitzt oder steht, wird einmal im Rechner in zwei Haltungen gebracht (A und B), der Shader blendet dazwischen:
 // so bewegen sich viele Menschen mit einem Zeichenaufruf je Gruppe. Arbeiter bekommen ein echtes Skelett.
 import * as THREE from 'three';
+import { fabricOf, fabricPatch } from './fabric.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../mathutil.js';
 
@@ -196,7 +197,7 @@ export class PeopleBatch {
     for (const [name, ca, cb] of outfit(g.kind, g.seed)) {
       const q = this._part(name);
       if (!q) continue;
-      const a = lin(ca), b = lin(cb ?? ca);
+      const a = lin(ca), b = lin(cb ?? ca), fab = Math.round(65535 * fabricOf(name));
       block(q, (B) => {
         for (let i = 0; i < q.n; i++) {
           const x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], nx = q.nr[i * 3], ny = q.nr[i * 3 + 1], nz = q.nr[i * 3 + 2];
@@ -212,7 +213,7 @@ export class PeopleBatch {
             out(P, i * 3, X, Y, Z);
             if (M === MA) nor(B.nr, i * 4, NX, NY, NZ);
           }
-          tint(q.c, i, a, b, B.c, i * 4); B.c[i * 4 + 3] = 65535;
+          tint(q.c, i, a, b, B.c, i * 4); B.c[i * 4 + 3] = fab;
         }
       });
     }
@@ -275,7 +276,7 @@ const patch = (sh) => {
 /** Material für PeopleBatch, dazu das Schattenmaterial mit derselben Bewegung. */
 export function peopleMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
-  m.onBeforeCompile = patch;
+  m.onBeforeCompile = (sh) => { fabricPatch(sh, 'color.a'); patch(sh); };   // Gewebe zuerst, patch ersetzt begin_vertex
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = patch;
   return { m, depth };
@@ -283,13 +284,13 @@ export function peopleMaterial() {
 
 /** Mensch mit echtem Skelett (Arbeiter): SkinnedMesh, Knochen ohne Drehung im Stand; bones[name] zum Bewegen. */
 export function skinnedPerson(parts, kind, seed, mat, low = false) {
-  const L = outfit(kind, seed).map(([n, a, b]) => [(low && parts[`${n}_L`]) || parts[n], lin(a), lin(b ?? a)]).filter((x) => x[0]);
+  const L = outfit(kind, seed).map(([n, a, b]) => [(low && parts[`${n}_L`]) || parts[n], lin(a), lin(b ?? a), Math.round(65535 * fabricOf(n))]).filter((x) => x[0]);
   const nv = L.reduce((s, x) => s + x[0].n, 0), ni = L.reduce((s, x) => s + x[0].idx.length, 0);
   const p = new Float32Array(nv * 3), nr = new Float32Array(nv * 3), c = new Uint16Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint16Array(ni);
   let v = 0, k = 0;
-  for (const [q, a, b] of L) {
+  for (const [q, a, b, fab] of L) {
     p.set(q.p, v * 3); nr.set(q.nr, v * 3); si.set(q.si, v * 4); sw.set(q.sw, v * 4);
-    for (let i = 0; i < q.n; i++) { tint(q.c, i, a, b, c, (v + i) * 4); c[(v + i) * 4 + 3] = 65535; }
+    for (let i = 0; i < q.n; i++) { tint(q.c, i, a, b, c, (v + i) * 4); c[(v + i) * 4 + 3] = fab; }
     for (let i = 0; i < q.idx.length; i++) idx[k + i] = q.idx[i] + v;
     v += q.n; k += q.idx.length;
   }

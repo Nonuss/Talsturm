@@ -17,8 +17,8 @@ export class Sky {
     const f = fogFor(q.view);
     scene.fog = new THREE.Fog(HAZE.clone(), f.near, f.far);
     this.fogFar = f.far;
-    this.hemi = new THREE.HemisphereLight(new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
-    const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.86, 0.66), 3.0);
+    this.hemi = new THREE.HemisphereLight(q.ultra ? new THREE.Color().setRGB(0.76, 0.79, 0.84) : new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
+    const sun = new THREE.DirectionalLight(q.ultra ? new THREE.Color().setRGB(1.0, 0.91, 0.78) : new THREE.Color().setRGB(1.0, 0.86, 0.66), 3.0);
     sun.castShadow = q.shadow > 0 && !q.lowq && q.tier !== 'low';
     const S = q.shadowArea;
     this.shadowSize = S;
@@ -50,7 +50,7 @@ export class Sky {
     this.sky.material.uniforms.uHzK.value = P.skyHaze;
     this.peaks.scale.y = 1 + (P.flankH - 1) * 0.5;   // Rotfels: Fernberge höher (Noah, 10.12.)
     // Nebelwald: gedämpfte Sonne, mehr Himmelslicht (bedeckt)
-    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun)) * (this.hemiScale ?? 1);
+    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun)) * (this.hemiScale ?? 1.7);   // unter Ultra kein Himmelslicht aus der Umgebung, dafür hellere Schatten
   }
 
   update(camPos, riderPos, time = 0) {
@@ -75,7 +75,7 @@ export class Sky {
   _buildSky() {
     const mat = new THREE.ShaderMaterial({
       uniforms: { uHz: { value: this.scene.fog.color }, uHzK: { value: 0 }, uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.09, 0.27, 0.62) }, uMid: { value: new THREE.Color().setRGB(0.3, 0.52, 0.84) },
-        uHor: { value: new THREE.Color().setRGB(0.7, 0.76, 0.82) }, uHalo: { value: new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: new THREE.Color(1, 1, 1) },
+        uHor: { value: new THREE.Color().setRGB(0.7, 0.76, 0.82) }, uHalo: { value: this.q.ultra ? new THREE.Color().setRGB(0.62, 0.54, 0.42) : new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: new THREE.Color(1, 1, 1) },
         uCloudK: { value: 1 } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `

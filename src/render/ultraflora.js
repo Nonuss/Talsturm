@@ -134,8 +134,8 @@ function fir(name, seed) {
       const a = a0 + (i / cnt) * Math.PI * 2 + (r() - 0.5) * 0.5, out = V(Math.cos(a), 0, Math.sin(a));
       const droop = -0.15 - 0.35 * (1 - h) * r(), d = out.clone().setY(droop).normalize();
       const p = V(out.x * 0.12, y, out.z * 0.12), side = V(-out.z, 0, out.x), sp = SPRAYS[(w + i) % 3];
-      const W = len * (0.55 + 0.2 * r()), sh = 0.42 + 0.22 * r() + 0.12 * h;
-      L.cardCol = [sh * 0.72, sh * 0.88, sh * 0.86];   // Fichte: dunkel, leicht bläulich
+      const W = len * (0.55 + 0.2 * r()), sh = 0.6 + 0.24 * r() + 0.16 * h;
+      L.cardCol = [sh * 1.12, sh * 1.06, sh * 0.9];   // Fichte: dunkles, natürliches Grün
       card(L, p, d, side, len, W, sp, C, false, len * 0.18);
       const s2 = side.clone().multiplyScalar(0.5).add(V(0, 0.85, 0)).normalize();   // gekreuzt, leicht aufgestellt
       card(L, p, d, s2, len * 0.92, W * 0.8, SPRAYS[(w + i + 1) % 3], C, true, len * 0.15);
@@ -193,7 +193,7 @@ export function leafMaterial(map, sunDir, sunCol = new THREE.Color(1.0, 0.86, 0.
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 vd = normalize(vLW - cameraPosition); float tr = pow(max(0.0, dot(vd, uSunDir)), 4.0);
-  totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (0.7 * tr + 0.06); }`);
+  totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (0.32 * tr + 0.05); }`);
   };
   m.customProgramCacheKey = () => 'ultraLeaf';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.45 });

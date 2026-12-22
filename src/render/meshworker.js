@@ -9,5 +9,5 @@ self.onmessage = ({ data }) => {
   if (data.line) { line = makeLine(data.line); terrain = makeTerrain(line); }
   if (data.k === undefined) return;
   const { k, part } = data, m = buildPartArrays(terrain, line, k, part, q);
-  self.postMessage({ k, part, m }, [m.positions.buffer, m.colors.buffer, m.normals.buffer, m.index.buffer, m.mix.buffer]);
+  self.postMessage({ k, part, m }, [m.positions.buffer, m.colors.buffer, m.normals.buffer, m.index.buffer, m.mix.buffer, m.lod.buffer, ...(m.lane ? [m.lane.buffer] : [])]);
 };

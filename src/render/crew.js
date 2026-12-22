@@ -2,6 +2,7 @@
 // gehen mit schwingenden Armen und Beinen, rechen, schaufeln, bedienen oder schauen; angefahren fallen sie um.
 import * as THREE from 'three';
 import { skinnedPerson } from './people.js';
+import { fabricPatch } from './fabric.js';
 
 const WOOD = 0x8a6a45, METAL = 0x8e9396;
 
@@ -29,6 +30,8 @@ export class CrewView {
     this.group = new THREE.Group();
     this.group.name = 'Arbeiter';
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => fabricPatch(sh, 'color.a');
+    mat.customProgramCacheKey = () => 'arbeiter-stoff';
     this.figs = crew.list.map((w) => {
       const { mesh, bones } = skinnedPerson(parts, w.kind, 900 + w.id, mat, low), root = new THREE.Group(), body = new THREE.Group();
       mesh.castShadow = shadow; mesh.receiveShadow = true;

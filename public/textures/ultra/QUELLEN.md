@@ -2,7 +2,11 @@
 
 | Datei | Quelle |
 |---|---|
-| erde_* | ambientCG Ground103 |
+| erde_* | Poly Haven forest_ground_05 (seit v27) |
+| lose_* | Poly Haven forest_ground_06 (seit v27) |
+| ../stoff_jersey | Poly Haven cotton_jersey (Normale in Rot und Grün, Helligkeit in Blau) |
+| ../stoff_jeans | Poly Haven denim_fabric_06 (ebenso) |
+| ../erde_*, ../lose_* | dieselben Böden in 1k für Hoch, Mittel und Niedrig |
 | wald_* | ambientCG Ground037 |
 | gras_* | ambientCG Grass004 |
 | fels_* | ambientCG Rock063 |

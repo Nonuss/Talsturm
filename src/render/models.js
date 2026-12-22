@@ -43,6 +43,8 @@ export function summerize(m) {
     const col = g.attributes && g.attributes.color;
     if (!col || /^Sk_|^Snow|Ice|Heli|Gate|Banner|Finish|StartHut|PisteMarker|SignArrow|Park|Rail/.test(name)) continue;
     const kind = rule(name), n = col.count;
+    // Nadeln der Vorlage sind türkis: gedecktes Waldgrün (v27)
+    if (kind === 'tree') for (let i = 0; i < n; i++) { const r = col.getX(i), gg = col.getY(i), b = col.getZ(i); if (gg > r * 1.3 && gg >= b) col.setXYZ(i, r * 1.9, gg * 1.0, b * 0.8); }
     for (let i = 0; i < n; i++) {
       const r = col.getX(i), gg = col.getY(i), b = col.getZ(i);
       const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
@@ -50,7 +52,7 @@ export function summerize(m) {
       const k = Math.min(1, (mx - 0.35) / 0.4);
       const h = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
       let t;
-      if (kind === 'tree') t = [0.045 + 0.03 * h, 0.14 + 0.05 * h, 0.05];
+      if (kind === 'tree') t = [0.05 + 0.03 * h, 0.105 + 0.04 * h, 0.042];
       else if (kind === 'rock') t = h < 0.3 ? [0.09, 0.12, 0.04] : [0.36 + 0.08 * h, 0.345 + 0.07 * h, 0.31 + 0.05 * h];
       else t = [0.16 + 0.05 * h, 0.11 + 0.03 * h, 0.07];
       col.setXYZ(i, r + (t[0] - r) * k, gg + (t[1] - gg) * k, b + (t[2] - b) * k);

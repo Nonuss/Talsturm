@@ -21,7 +21,7 @@ import { Meadow } from './meadow.js';
 export { SUN_DIR };
 
 const BACK = 150;
-const GRASS0 = [0.36, 0.45, 0.3];   // Gras im Sommerwald (biome.js), Bezug für die Tönung der Halme
+const GRASS0 = [0.37, 0.44, 0.23];   // Gras im Sommerwald (biome.js), Bezug für die Tönung der Halme
 const DIFF_COL = { gruen: 0x2e8b46, blau: 0x2f6fd6, rot: 0xd33a2c, schwarz: 0x1a1a1a };
 const HARDER = { gruen: 'blau', blau: 'rot', rot: 'schwarz', schwarz: 'schwarz' };
 const PAPIER = '#eee9dd', SIGN_FONT = '800 82px "Big Shoulders Stencil Display", Impact, sans-serif';
@@ -29,13 +29,19 @@ const PAPIER = '#eee9dd', SIGN_FONT = '800 82px "Big Shoulders Stencil Display",
 /** Was der Netzbau im Hintergrund von der Grafikstufe braucht (Q selbst lässt sich nicht verschicken). */
 const meshQ = () => ({ land: Q.land, strip: Q.strip });
 
-function geo({ positions, colors, normals, index, mix }) {
+function geo({ positions, colors, normals, index, mix, lod, lane }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   if (mix) g.setAttribute('gmix', new THREE.BufferAttribute(mix, 4));   // mix ist in GLSL schon vergeben
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  if (lane) g.setAttribute('lane', new THREE.BufferAttribute(lane, 1));   // 0 festgefahren, 1 lose (nur Trail-Streifen)
+  // ein Dreiecksfeld für beide Feinheiten: zuerst das feine, dahinter das grobe für die Ferne (_lod wählt den Bereich)
+  const all = new Uint32Array(index.length + (lod ? lod.length : 0));
+  all.set(index); if (lod) all.set(lod, index.length);
+  g.setIndex(new THREE.BufferAttribute(all, 1));
+  g.userData.lod = [index.length, lod ? lod.length : 0];
+  g.setDrawRange(0, index.length);
   g.computeBoundingSphere();
   return g;
 }
@@ -72,7 +78,7 @@ export class GreyWorld {
     this.mPost = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
     this.mPlank = makePlankMaterial(null);
     this.mSign = Object.fromEntries(Object.entries(DIFF_COL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c })]));
-    this.forest = new Forest(null, Q);
+    this.forest = new Forest(null, Q, scene);
     this.lastPrune = 0;
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
   }
@@ -87,7 +93,8 @@ export class GreyWorld {
       this._part(k, part); this.queue.done(k, part);
     }
     this.flanks.update(up ? riderPos.z + 1700 : riderPos.z, up ? d - 1700 : d);
-    this.forest.update(camPos);
+    this.forest.update(camPos, camera);
+    this._lod(camPos.z);
     // Bäume weit hinter dem Fahrer aus dem Speicher (Kollision braucht sie nicht mehr)
     if (up) this.lastPrune = Math.min(this.lastPrune, d);
     else if (d - this.lastPrune > 100) { this.lastPrune = d; this.terrain.prune(this.line.at(Math.max(0, d - BACK - CHUNK)).z); }
@@ -105,6 +112,19 @@ export class GreyWorld {
     this.queue.done(k, part);
   }
 
+  /** Ferne Stücke mit grobem Netz zeichnen (Trail-Streifen ab 130 m, Gelände ab 230 m). */
+  _lod(z) {
+    if (this.lodZ !== null && Math.abs(z - this.lodZ) < 8) return;
+    this.lodZ = z;
+    for (const g of this.chunks.values()) for (const m of g.children) {
+      const L = m.userData.ground && m.geometry.userData.lod;
+      if (!L || !L[1]) continue;
+      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+      const d = Math.max(b.min.z - z, z - b.max.z), far = d > (m.userData.ground === 'strip' ? 130 : 230);
+      m.geometry.setDrawRange(far ? L[0] : 0, far ? L[1] : L[0]);
+    }
+  }
+
   _group(k) {
     let g = this.chunks.get(k);
     if (!g) { g = new THREE.Group(); this.chunks.set(k, g); this.root.add(g); }
@@ -114,7 +134,9 @@ export class GreyWorld {
   _mesh(k, part, m) {
     const mesh = new THREE.Mesh(geo(m), part === 'strip' ? this.mStrip : this.mLand);
     mesh.receiveShadow = true;
+    mesh.userData.ground = part;
     this._group(k).add(mesh);
+    this.lodZ = null;
   }
 
   /** Ein Teil eines Stücks direkt bauen: Trail-Streifen, Gelände oder Wald mit Schildern und Stegen. */
@@ -163,6 +185,7 @@ export class GreyWorld {
   }
 
   _rebuildForest() {
+    this.forest.reset();
     for (const [k, g] of this.chunks) {
       const fg = g.children.find((o) => o.userData.part === 'forest');
       if (fg) { g.remove(fg); this._dispose(fg); }
@@ -356,6 +379,7 @@ export class GreyWorld {
   }
 
   _dispose(g) {
+    g.traverse((o) => { if (o.userData.trees) this.forest.drop(o.userData.trees); });
     g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry !== this.gBox) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
 

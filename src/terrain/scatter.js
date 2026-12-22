@@ -62,13 +62,14 @@ export function scatter(terrain, line, s0, s1, q) {
   for ([P, a, b] of paths) {
   const kind = P.zoneAt((a + b) / 2).kind, [, nG, nF, nS] = MIX[kind] || MIX.flow, k = (b - a) / 64 * (pp ? pp.plants : 1);
   if (q.plants > 0) {
-    for (let i = 0; i < Math.round(nG * k); i++) { const v = rnd() < 0.5 ? 0 : 1; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.35, 3, 0.3, [0.8, 1.6]); }
+    const halme = q.grass && (pp ? pp.sand : 0) < 0.4;   // Wiese aus Halmen (meadow.js): dort keine groben Grasbüschel
+    if (!halme) for (let i = 0; i < Math.round(nG * k); i++) { const v = rnd() < 0.5 ? 0 : 1; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.35, 3, 0.3, [0.8, 1.6]); }
     const sand = pp ? pp.sand : 0;   // Rotfels: statt Farnen Wüstenbüsche
     for (let i = 0; i < Math.round(nF * k * (1 - sand)); i++) put(plants, 'Fern', 0, 0.6, 6, 0.3, [0.7, 1.4]);
     for (let i = 0; i < Math.round(16 * sand * (b - a) / 64); i++) put(plants, 'Shrub', 0, 2, 16, 2, [0.6, 1.5]);
     for (let i = 0; i < Math.round(nS * k); i++) put(plants, 'Stump', 0, 1.5, 10, 0.3, [0.8, 1.3]);
     const [nM, nU] = MEADOW[kind] || MEADOW.flow, km = (b - a) / 64 * (pp ? pp.meadow : 1) * Math.min(1.3, q.plants / 45), moss = pp ? pp.moss : 0;
-    for (let i = 0; i < Math.round(nM * km); i++) { const v = rnd() < 0.34 ? 1 : 0; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.8, 14, 2, [0.9, 1.9]); }
+    if (!halme) for (let i = 0; i < Math.round(nM * km); i++) { const v = rnd() < 0.34 ? 1 : 0; put(plants, v ? 'GrassTuftF' : 'GrassTuft', v, 0.8, 14, 2, [0.9, 1.9]); }
     for (let i = 0; i < Math.round(nU * km * (1 + moss) * (1 - sand)); i++) put(plants, 'Fern', 0, 2, 18, 2, [0.8, 1.7]);
   }
   }

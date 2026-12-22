@@ -4,6 +4,7 @@
 // Der Fahrer wird über Knochen gestellt (pose.js); beim Sturz löst er sich als Puppe vom Rad.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FABRIC, fabricPatch, loadFabric } from '../render/fabric.js';
 import { DebugBike } from './debugbike.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
@@ -65,30 +66,19 @@ diffuseColor.rgb = mix(vec3(0.03, 0.029, 0.028), vec3(0.36, 0.28, 0.2), tDust);`
   return m;
 }
 
-/** Stoff für Trikot und Shorts: beidseitig (Saum und Ärmel offen), feines Strickmuster als Normalen aus den UV,
+/** Stoff für Trikot (Jersey) und Shorts (gewebt): beidseitig (Saum und Ärmel offen), Gewebe aus fabric.js,
  *  weicher Glanz am Rand wie bei Funktionsstoff */
-function clothMaterial() {
+function clothMaterial(kind) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vKnit;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKnit = uv * 420.0;');
+    fabricPatch(sh, FABRIC[kind].toFixed(2));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vKnit;')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {
-          vec2 k = vKnit;
-          float rib = sin(k.x * 3.14159 + sin(k.y * 3.14159) * 0.6);
-          vec2 g = vec2(cos(k.x * 3.14159) * 0.6, cos(k.y * 3.14159) * 0.25 * rib) * 0.09;
-          float fade = 1.0 - smoothstep(2.0, 9.0, -vViewPosition.z);
-          normal = normalize(normal + (g.x * normalize(dFdx(vViewPosition)) + g.y * normalize(dFdy(vViewPosition))) * fade);
-        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        totalEmissiveRadiance += diffuseColor.rgb * rim * 0.12;`);
+        totalEmissiveRadiance += diffuseColor.rgb * rim * 0.06;`);
     egoClip(sh);
   };
-  m.customProgramCacheKey = () => 'talsturm-cloth';
+  m.customProgramCacheKey = () => 'talsturm-cloth-' + kind;
   return m;
 }
 
@@ -147,11 +137,12 @@ export class RiderBike {
     const get = (n) => scene.getObjectByName(n);
     const P = {};
     scene.traverse((o) => { if (o.name.startsWith('P_')) P[o.name.slice(2)] = o.position.clone(); });
-    const mat = riderMaterial(), body = riderMaterial(true), cloth = clothMaterial();
+    const mat = riderMaterial(), body = riderMaterial(true), jersey = clothMaterial('jersey'), shorts = clothMaterial('jeans');
+    loadFabric();
     const isCloth = (o) => /Jersey|Shorts/.test(o.name) || (o.parent && /Jersey|Shorts/.test(o.parent.name));
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = isCloth(o) && o.geometry.attributes.uv ? cloth : o.isSkinnedMesh ? body : mat;
+      o.material = isCloth(o) && o.geometry.attributes.uv ? (/Shorts/.test(o.name + (o.parent ? o.parent.name : '')) ? shorts : jersey) : o.isSkinnedMesh ? body : mat;
       o.castShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
       if (/^Tire/.test(o.name)) {   // eigenes Gummi je Reifen (Mitte und Radius aus dem Modell)

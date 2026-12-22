@@ -4,7 +4,7 @@ import { biomeAt } from '../src/trail/biome.js';
 import assert from 'node:assert/strict';
 import { TrailLine } from '../src/trail/line.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
-import { buildTrailStrip, buildTerrainChunk } from '../src/render/terrainmesh.js';
+import { buildTrailStrip, buildTerrainChunk, gridLod } from '../src/render/terrainmesh.js';
 
 const L = new TrailLine(3); L.ensure(400);
 const T = makeTerrain(L);
@@ -139,4 +139,29 @@ test('Platten-Abschnitt zeigt Fels', () => {
     return;
   }
   assert.fail('kein Platten-Abschnitt gefunden');
+});
+
+test('grobes Dreiecksfeld deckt dieselbe Fläche und behält die Randreihen', () => {
+  for (const [rows, cols, sr, sc] of [[33, 57, 4, 2], [12, 20, 2, 2], [9, 9, 3, 3], [2, 5, 4, 2]]) {
+    const I = gridLod(rows, cols, sr, sc), used = new Set(I);
+    let area = 0;
+    for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [I[i], I[i + 1], I[i + 2]].map((v) => [v % cols, Math.floor(v / cols)]);
+      const A = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      assert.ok(A >= 0, 'Vorderseite zeigt nach oben');
+      area += A / 2;
+    }
+    assert.equal(area, (rows - 1) * (cols - 1));
+    if (rows > sr + 1) for (let c = 0; c < cols; c++) assert.ok(used.has(c) && used.has((rows - 1) * cols + c));
+  }
+});
+
+test('Gelände sticht nicht durch den Trail-Streifen', () => {
+  const m = buildTerrainChunk(T, L.at(64).z, L.at(192).z, L.at(128).x, 60, 2), P = m.positions, I = m.index;
+  let n = 0, bad = 0;
+  for (let i = 0; i < I.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map((j) => (P[I[i] * 3 + j] + P[I[i + 1] * 3 + j] + P[I[i + 2] * 3 + j]) / 3), S = T.sample(x, z);
+    if (S.d < 1.8) { n++; if (y > S.h) bad++; }
+  }
+  assert.ok(n > 100 && bad <= n * 0.005, `${bad} von ${n}`);
 });

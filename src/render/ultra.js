@@ -1,4 +1,4 @@
-// Ultra: Fotomaterialien (CC0, ambientCG) und Himmelslicht aus einem HDRI (CC0, Poly Haven), nur auf Ultra geladen.
+// Ultra: Fotomaterialien (CC0, ambientCG und Poly Haven) und Himmelslicht aus einem HDRI (CC0, Poly Haven), nur auf Ultra geladen.
 // Quellen in public/textures/ultra/QUELLEN.md. Je Material zwei Bilder: Farbe (sRGB) und Normale mit Rauheit im Blaukanal
 // (beim Laden aus Normale und Rauheit zusammengesetzt, spart Textureinheiten).
 // Wald, Felsen und Häuser bekommen eine Klasse je Eckpunkt (Attribut mcls, aus Modellname und Eckpunktfarbe):
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { floraTextures, floraModels } from './ultraflora.js';
 
-const GROUND = ['erde', 'wald', 'gras', 'fels'];
+const GROUND = ['erde', 'wald', 'gras', 'fels', 'lose'];
 const MATS = ['brett', 'putz', 'fels', 'schindel', 'rinde'];   // Klassen 1 bis 5
 const SCALE = [2.4, 2.2, 3.2, 1.7, 1.4];   // Kachelgröße in m
 
@@ -119,6 +119,7 @@ void uTri(sampler2D Cm, sampler2D Nm, float s, inout vec3 col, inout vec3 nrm, i
   vec4 nx = texture2D(Nm, ux), ny = texture2D(Nm, uy), nz = texture2D(Nm, uz);
   vec2 tx = nx.xy * 2.0 - 1.0, ty = ny.xy * 2.0 - 1.0, tz = nz.xy * 2.0 - 1.0;
   nrm = normalize(vUN + vec3(0.0, tx.y, tx.x) * w.x * sign(vUN.x) + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z);
+  col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.45);   // Farbstich einzelner Flecken dämpfen (lila Fels)
   rgh = nx.b * w.x + ny.b * w.y + nz.b * w.z;
 }
 `;
@@ -130,7 +131,7 @@ if (uc > 0 && uc < 6 && uDist < 260.0) {
   uK = 1.0 - smoothstep(140.0, 260.0, uDist);
   if (uc == 1) uTri(uC1, uN1, uS[0], uCol, uNrm, uRgh);
   else if (uc == 2) uTri(uC2, uN2, uS[1], uCol, uNrm, uRgh);
-  else if (uc == 3) uTri(uC3, uN3, uS[2], uCol, uNrm, uRgh);
+  else if (uc == 3) { uTri(uC3, uN3, uS[2], uCol, uNrm, uRgh); uCol = mix(vec3(dot(uCol, vec3(0.33))), uCol, 0.4) * vec3(1.1, 1.0, 0.84); }   // Fels: warmes Grau gegen den blauen Himmel
   else if (uc == 4) uTri(uC4, uN4, uS[3], uCol, uNrm, uRgh);
   else uTri(uC5, uN5, uS[4], uCol, uNrm, uRgh);
   diffuseColor.rgb *= mix(vec3(1.0), clamp(uCol, 0.25, 2.2), uK);
@@ -142,7 +143,7 @@ const FRAG_ROUGH = 'if (uK > 0.0) roughnessFactor = mix(roughnessFactor, clamp(0
 const FRAG_EMIS = `if (uc == 6) {
   vec3 vd = normalize(vUW - cameraPosition);
   float tr = pow(max(0.0, dot(vd, uSunDir)), 5.0);
-  totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (0.55 * tr);
+  totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (0.28 * tr);
 }
 `;
 

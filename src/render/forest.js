@@ -1,19 +1,24 @@
 // Wald, Steine und Pflanzen als Instanzen je Trailstück (Liste aus terrain/scatter.js).
-// Ultra: Fichten in drei Feinheitsstufen nach Abstand zur Kamera (LOD_R1, LOD_R2 wie Gipfelsturm), neu verteilt nach 5 m.
+// Bäume liegen für die ganze Welt gemeinsam in treepool.js (Feinheitsstufen nach Abstand, nur das Blickfeld).
 // Pflanzen nur bis q.plants Meter sichtbar. Ohne Modelle: Kegel für Bäume, Kästen für Steine, keine Pflanzen.
 import * as THREE from 'three';
 import { ultraTrees } from './ultratrees.js';
 import { classify, ultraForest } from './ultra.js';
 import { leafMaterial } from './ultraflora.js';
+import { TreePool } from './treepool.js';
 
-export const LOD_R1 = 110, LOD_R2 = 380;
 const FIRS = ['TreeA', 'TreeB', 'TreeC'], ONE = [1, 1, 1];
+// Helligkeit je Baum verschieden, dazu Tönung der Welt (biome.js)
+function treeTint(t, out) {
+  const k = 0.82 + 0.3 * (((t.x * 0.37 + t.z * 0.71) % 1 + 1) % 1), w = t.tint || ONE;
+  out[0] = k * 0.98 * w[0]; out[1] = k * w[1]; out[2] = k * 1.02 * w[2];
+}
 
 export class Forest {
-  constructor(models, q) {
-    this.models = models; this.q = q;
+  constructor(models, q, scene) {
+    this.models = models; this.q = q; this.scene = scene;
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-    this.lods = []; this.plants = new Set(); this.lodPos = new THREE.Vector3(1e9, 0, 0);
+    this.plants = new Set();
     this._o = new THREE.Object3D(); this._c = new THREE.Color();
     // Ersatzformen
     this.mCrown = new THREE.MeshLambertMaterial({ color: 0x2f4a30 });
@@ -35,32 +40,31 @@ export class Forest {
     const grp = new THREE.Group();
     if (!this.models) { this._fallback(grp, trees, rocks); return grp; }
     const by = new Map();
-    for (const it of [...trees, ...rocks, ...plants]) {
+    this.pool ||= new TreePool(this.scene, this.q, this.mat, (n) => this._levels(n));
+    grp.userData.trees = this.pool.add(trees.filter((t) => this.models[t.m]), treeTint);
+    for (const it of [...rocks, ...plants]) {
       if (!this.models[it.m]) continue;
       if (!by.has(it.m)) by.set(it.m, []);
       by.get(it.m).push(it);
     }
     for (const [name, list] of by) {
       if (this.ultra) classify(name, this.models[name]);
-      const im = this._instances(this.models[name], list, /^(Tree|Beech)/.test(name));
+      const im = this._instances(this.models[name], list);
       const plant = /^(GrassTuft|GrassTuftF|Fern|Stump|Shrub)$/.test(name);
       im.castShadow = !/^(GrassTuft|GrassTuftF|Fern)$/.test(name);
       grp.add(im);
       if (plant) { im.userData.plant = true; this.plants.add(im); im.addEventListener('dispose', () => this.plants.delete(im)); }
-      const v = FIRS.indexOf(name);
-      if (this.q.ultra && (v >= 0 || (this.leaf && /^Beech/.test(name)))) this._attachLod(im, v, name);
     }
     return grp;
   }
 
-  _instances(geo, list, tint) {
+  _instances(geo, list) {
     const im = new THREE.InstancedMesh(geo, this.mat, list.length), o = this._o, c = this._c;
     list.forEach((t, i) => {
       o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.scale); o.updateMatrix();
       im.setMatrixAt(i, o.matrix);
-      const k = tint ? 0.82 + 0.3 * (((t.x * 0.37 + t.z * 0.71) % 1 + 1) % 1) : 1;
       const w = t.tint || ONE;   // Tönung der Welt (biome.js)
-      im.setColorAt(i, c.setRGB(k * 0.98 * w[0], k * w[1], k * 1.02 * w[2]));
+      im.setColorAt(i, c.setRGB(0.98 * w[0], w[1], 1.02 * w[2]));
     });
     im.receiveShadow = true;
     im.computeBoundingSphere();
@@ -88,56 +92,30 @@ export class Forest {
     }
   }
 
-  // Ultra: weitere Instanz-Netze je Baumgruppe, die vorhandene trägt die grobe Fassung. Mit Fotokarten (ultraflora.js):
-  // nah Kartenbaum (Stamm und Karten), mittel die feine Fichte aus ultratrees.js (Buchen: direkt grob)
-  _attachLod(im, v, name) {
-    const n = im.count, mk = (geo, mat, depth) => {
-      if (this.ultra) classify('Tree', geo);
-      const m = new THREE.InstancedMesh(geo, mat, n);
-      m.count = 0; m.castShadow = true; m.receiveShadow = true;
-      if (depth) m.customDepthMaterial = depth;
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-      im.parent.add(m);
-      return m;
-    };
-    const fl = this.leaf && this.ultra.flora.models[name], lv = [];
-    if (fl) { const L = /^Beech/.test(name) ? this.leaf.laub : this.leaf.nadel; lv.push([mk(fl.trunk, this.mat), mk(fl.leaf, L.mat, L.depth)]); }
-    else lv.push([mk(ultraTrees(this.models, 0)[v], this.mat)]);
-    if (v >= 0) lv.push([mk(ultraTrees(this.models, 1)[v], this.mat)]);
-    lv.push([im]);
-    const e = { lv, n, mats: im.instanceMatrix.array.slice(0, n * 16), cols: im.instanceColor.array.slice(0, n * 3), sphere: im.boundingSphere.clone(), allFar: false, dead: false };
-    if (v >= 0) im.geometry = ultraTrees(this.models, 2)[v];
-    if (this.ultra) classify('Tree', im.geometry);
-    im.addEventListener('dispose', () => { e.dead = true; for (const l of lv.slice(0, -1)) for (const m of l) m.dispose(); });
-    this.lods.push(e);
-    this.lodDirty = true;
+  update(camPos, camera = null) {
+    for (const im of this.plants) im.visible = im.boundingSphere.center.distanceTo(camPos) - im.boundingSphere.radius < this.q.plants;
+    if (this.pool) this.pool.update(camera);
   }
 
-  update(camPos) {
-    for (const im of this.plants) im.visible = im.boundingSphere.center.distanceTo(camPos) - im.boundingSphere.radius < this.q.plants;
-    if (!this.lods.length || (!this.lodDirty && camPos.distanceToSquared(this.lodPos) < 25)) return;
-    this.lodPos.copy(camPos); this.lodDirty = false;
-    this.lods = this.lods.filter((e) => !e.dead);
-    const R1 = LOD_R1 * LOD_R1, R2 = LOD_R2 * LOD_R2, cx = camPos.x, cz = camPos.z, cnt = [0, 0, 0];
-    for (const e of this.lods) {
-      const c = e.sphere.center, far = Math.hypot(c.x - cx, c.z - cz) - e.sphere.radius > LOD_R2;
-      if (far && e.allFar) continue;
-      const { n, mats, cols, lv } = e, last = lv.length - 1;
-      cnt[0] = cnt[1] = cnt[2] = 0;
-      for (let i = 0; i < n; i++) {
-        const k = i * 16, dx = mats[k + 12] - cx, dz = mats[k + 14] - cz, d2 = dx * dx + dz * dz;
-        const l = far ? last : d2 < R1 ? 0 : d2 < R2 && last === 2 ? 1 : last, j = cnt[l]++;
-        for (const m of lv[l]) { m.instanceMatrix.array.set(mats.subarray(k, k + 16), j * 16); m.instanceColor.array.set(cols.subarray(i * 3, i * 3 + 3), j * 3); }
-      }
-      for (let l = 0; l <= last; l++) for (const m of lv[l]) {
-        m.count = cnt[l]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
-        m.boundingSphere = e.sphere;
-      }
-      e.allFar = cnt[last] === n;
-    }
+  // Stufen je Baumart: Ultra nah die Fotokarten (ultraflora.js), mittel die feine Fichte; sonst nah das Modell.
+  // Fern überall die grobe Fichte mit rund 480, ganz fern mit rund 70 Dreiecken. Buchen bleiben, wie sie sind.
+  _levels(name) {
+    const v = FIRS.indexOf(name), base = this.models[name], cls = (g) => { if (this.ultra) classify('Tree', g); return { geo: g }; };
+    base.computeBoundingBox();
+    const height = base.boundingBox.max.y, fl = this.leaf && this.ultra.flora.models[name];
+    const L = fl && (/^Beech/.test(name) ? this.leaf.laub : this.leaf.nadel);
+    const near = fl ? [cls(fl.trunk), { geo: fl.leaf, mat: L.mat, depth: L.depth }] : [cls(this.q.ultra && v >= 0 ? ultraTrees(this.models, 0)[v] : base)];
+    if (v < 0) return { near, far: [cls(base)], height };
+    return { near, mid: this.q.ultra ? [cls(ultraTrees(this.models, 1)[v])] : null, far: [cls(ultraTrees(this.models, 2)[v])], last: [cls(ultraTrees(this.models, 3)[v])], height };
   }
+
+  /** Bäume eines verworfenen Stücks entfernen */
+  drop(set) { this.pool?.remove(set); }
+  /** Vor dem Neubau mit anderen Modellen oder Materialien */
+  reset() { this.pool?.clear(); }
 
   dispose() {
+    this.reset();
     for (const x of [this.mat, this.mCrown, this.mTrunk, this.mRock, this.gCrown, this.gTrunk, this.gRock]) x.dispose();
   }
 }
