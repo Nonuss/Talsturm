@@ -8,6 +8,7 @@ import { KINDS } from '../src/trail/zones.js';
 import { approachSpeed, bypassAt, vEq } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from '../src/bike/physics.js';
+import { bikeById } from '../src/bike/bikes.js';
 import { GameLoop, STEP } from '../src/game/loop.js';
 import { steerPath } from '../src/trail/branch.js';
 import { isMainThread, serve, runAll } from './pool.mjs';
@@ -29,6 +30,7 @@ function nextLip(line, s, dist) {
 
 function ride(seed, style) {
   const line = COURSE ? makeLine({ course: COURSE.id }) : new TrailLine(seed), T = makeTerrain(line), P = new BikePhysics(T), loop = new GameLoop(P, line, T);
+  if (process.env.RAD) P.setBike(bikeById(process.env.RAD).st);   // Rad aus dem Shop (bikes.js)
   const end = COURSE ? COURSE.finish : KM * 1000;
   line.ensure(end + 100);
   const r = { seed, style, forks: 0, forksJ: 0, onJ: 0, onF: 0, onBranch: 0, branchFlights: 0, branchClean: 0, crashes: 0, why: [], flights: 0, clean: 0, inWin: 0, rolled: 0, lips: 0, lipOk: 0, stuck: false, bad: [], byType: {}, jumps: [], time: null };

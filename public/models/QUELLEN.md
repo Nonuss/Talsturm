@@ -18,4 +18,4 @@ Auch der Körper des Fahrers (`rider.glb`, Netz RiderMensch, und `menschen/fahre
 
 ## Eigene Modelle
 
-Rad, Helm und Handschuhe in `rider.glb`, dazu `mitrad.glb`, `dorf.glb`, `trees.glb`, `trail.glb` und der Radhelm der Gäste entstehen mit den Skripten in `tools/`.
+Rad, Helm und Handschuhe in `rider.glb`, dazu `raeder.glb` (Rahmenformen im Radladen), `mitrad.glb`, `dorf.glb`, `trees.glb`, `trail.glb` und der Radhelm der Gäste entstehen mit den Skripten in `tools/`.

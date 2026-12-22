@@ -50,12 +50,13 @@ export class RaceHud {
   /** Uhr nur während eines Zeitrennens zeigen (Scirotrail). */
   show(on) { this.root.classList.toggle('is-race', on); if (!on) this.splitEl.classList.remove('on'); }
   /** Ergebnis als Zettel, ohne das Spiel anzuhalten. */
-  finish(name, r) {
+  finish(name, r, muenzen = 0) {
     const mk = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
     const M = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' }[r.medal], info = [];
     if (M) info.push(M);
     if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
     else info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
+    if (muenzen) info.push(`${muenzen} Münzen`);
     this.done.replaceChildren(mk('small', name), mk('b', formatTime(r.t)), mk('span', info.join(' · ')));
     this.done.dataset.medal = r.medal || '';
     this.done.classList.add('on'); this.doneT = 8;

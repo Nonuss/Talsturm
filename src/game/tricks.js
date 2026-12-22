@@ -27,11 +27,14 @@ export function airTricks(e) {
 }
 
 export class Tricks {
-  constructor() { this.total = 0; this.best = 0; this.reset(); this.flash = null; this.spec = ''; }
+  constructor() { this.mul = 1; this.onBank = null; this.total = 0; this.best = 0; this.reset(); this.flash = null; this.spec = ''; }
   reset() { this.combo = []; this.sum = 0; this.chainT = 0; this.manPts = 0; this.manKind = 0; this.lost = 0; }
   get mult() { return Math.min(MAX_MULT, Math.max(1, this.combo.length)); }
   get live() { return Math.round(this.sum * this.mult); }
-  add(name, pts) { this.combo.push(name); this.sum += pts; this.chainT = CHAIN; }
+  /** neue Fahrt: auch die gesicherten Punkte auf null */
+  restart() { this.total = 0; this.best = 0; this.reset(); }
+  /** mul: Trickwert des Rads aus dem Shop */
+  add(name, pts) { this.combo.push(name); this.sum += Math.round(pts * this.mul); this.chainT = CHAIN; }
 
   /** Ereignis aus der Physik (land, crash) */
   event(e) {
@@ -65,6 +68,7 @@ export class Tricks {
       const pts = this.live;
       this.total += pts;
       this.best = Math.max(this.best, pts);
+      this.onBank?.(pts);
       this.flash = { text: `+${pts.toLocaleString('de-AT')}`, t: 1.6 };
       this.reset();
     }

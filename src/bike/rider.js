@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fabricPatch, loadFabric } from '../render/fabric.js';
 import { DebugBike } from './debugbike.js';
+import { BikeModels, FORM_TEILE } from './bikemodel.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
 // Ego-Sicht: Fahrerteile in einer Kugel um das Auge werden weggeschnitten (Schultern, Hals, Helm), Hände und Unterarme
@@ -112,6 +113,7 @@ export class RiderBike {
     this.crank = new Crank();
     this.st = { weight: 0, crouch: 0, pump: 0, pumpD: 0, air: 0, hop: 0, lean: 0, steer: 0, man: 0, absorb: 0, absorbV: 0, landT: 9, trick: { kind: null, k: 0 } };
     this.rag = null;
+    this.models = new BikeModels();
     this.tmp = { m: new THREE.Matrix4(), v: new THREE.Vector3(), q: new THREE.Quaternion() };
   }
 
@@ -120,6 +122,7 @@ export class RiderBike {
       const [gltf, map] = await Promise.all([new GLTFLoader().loadAsync(base + 'models/rider.glb'), new THREE.TextureLoader().loadAsync(`${base}models/menschen/fahrer.webp`)]);
       map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
       this.build(gltf.scene, map);
+      if (this.want) await this.setBike(...this.want);
     } catch (e) {
       console.warn('Fahrermodell fehlt, Ersatz bleibt', e);
     }
@@ -144,6 +147,10 @@ export class RiderBike {
       }
     });
     this.P = P;
+    // Teile, die ein anderes Rad aus dem Shop austauscht
+    this.teile = {};
+    for (const n of [...FORM_TEILE, 'Cockpit', 'Crank', 'PedalL', 'PedalR', 'WheelF', 'WheelR']) this.teile[n] = get(n);
+    this.models.setShared(get, { rad: mat, reifen: { TireF: get('TireF').material, TireR: get('TireR').material } });
     const mg = new THREE.Group();
     mg.name = 'riderbike';
     // Rahmen fest; Hinterbau, Dämpfer, Lenkung, Gabel, Räder, Kurbel mit eigenen Drehpunkten
@@ -182,6 +189,23 @@ export class RiderBike {
     this.debug.inner.add(mg);
     this.mg = mg;
     this.ready = true;
+  }
+
+  /** Rad aus dem Shop (bikes.js) mit Farbe f einbauen: Form, Lack, Felgen, Schriftzug, Lage des Dämpfers */
+  async setBike(def, f) {
+    this.want = [def, f];
+    if (!this.ready) return;
+    try { await this.models.load(); } catch (e) { console.warn('Räder fehlen, Startrad bleibt', e); return; }
+    if (this.want[0] !== def || this.want[1] !== f) return;   // inzwischen anders gewählt
+    const M = this.models, F = def.farben[f];
+    for (const n in this.teile) this.teile[n].geometry = M.tinted(FORM_TEILE.includes(n) ? `${n}_${def.model}` : n, F);
+    if (!this.decal) { this.decal = new THREE.Mesh(); this.teile.Frame.parent.add(this.decal); }
+    this.decal.geometry = M.geo[`Decal_${def.model}`]; this.decal.material = M.decalMaterial(def, F);
+    for (const [k, g] of [['ShockF', this.shockB], ['ShockS', this.shockS]]) {
+      const q = this.P[k] = M.P[`${k}_${def.model}`].clone();
+      g.position.copy(q); g.userData.inner.position.copy(q).negate();
+    }
+    this.shockDir0 = this.P.ShockS.clone().sub(this.P.ShockF).normalize();
   }
 
   /** Lage aus der Physik, Teile und Haltung; inp (optional) für Hop-Vorspannen; sx: Spezialtrick (specials.js) */

@@ -39,7 +39,28 @@ export const BIKE = {
   cda: 0.42,  // Luftwiderstand 0,5 rho cw A (N pro (m/s)²)
   crr: 0.03,  // Rollwiderstand Erde fest
   trailLoss: 0.08,  // Verluste durch Unebenheiten (1/s mal Tempo)
+  spin: 7.5,  // Drehrate Luft um die Hochachse (rad/s), ruhiger seit 10.12.
+  flip: 9,  // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
+  grip: 1,  // Reifen: Faktor auf die Haftung des Bodens
+  hard: 4.5,  // ab diesem Aufprall (m/s) gilt eine Landung als hart
 };
+
+/** Rad aus dem Shop: Werte 1 bis 10 (5 = Startrad) werden zu Änderungen an BIKE. Startrad ergibt genau BIKE. */
+export function bikeParams(st = {}) {
+  const d = (k) => ((st[k] ?? 5) - 5), B = BIKE, o = { ...B };
+  // Rollen: weniger Rollwiderstand und Verluste
+  o.crr = B.crr * (1 - 0.05 * d('roll')); o.trailLoss = B.trailLoss * (1 - 0.045 * d('roll'));
+  // Federweg: mehr Weg bei gleichem Sag, verzeiht härtere Landungen
+  const t = 1 + 0.05 * d('travel');
+  o.travel = B.travel.map((x) => x * t); o.kSpring = B.kSpring.map((x) => x / t); o.hard = B.hard + 0.3 * d('travel');
+  // Wendigkeit: legt schneller um, engere Kehren
+  const w = 1 - 0.06 * d('turn');
+  o.leanTau = B.leanTau * w; o.rMin = B.rMin * (1 - 0.04 * d('turn')); o.steerMax = B.steerMax * (1 + 0.03 * d('turn'));
+  o.gripUse = B.gripUse.map((x) => x * (1 + 0.02 * d('turn')));   // wendige Räder nutzen in der Kurve mehr vom Griff
+  o.grip = 1 + 0.02 * d('grip');
+  o.spin = B.spin * (1 + 0.05 * d('trick')); o.flip = B.flip * (1 + 0.045 * d('trick'));
+  return o;
+}
 
 // Bremshebel vorn, hinten für S, dazu einzeln
 export const BRAKE_KEYS = { both: [0.27, 0.42], rear: [0, 1], front: [1, 0] };
@@ -61,8 +82,6 @@ const FH = new THREE.Vector3(), FR = new THREE.Vector3(), FF = new THREE.Vector3
 const ACC = new THREE.Vector3(), TMP = new THREE.Vector3();
 const RIDER_DAMP = 4;   // Dämpfung des Nickens durch den Körper in der Luft (1/s)
 const UP = new THREE.Vector3(0, 1, 0);
-const SPIN = 7.5;   // Drehrate Luft um die Hochachse (rad/s), ruhiger seit 10.12.
-const FLIP = 9;     // höchste Flip-Rate (rad/s), ein Flip dauert rund 0,8 s
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 3, GRIP_K = 1.3;   // Landung: Dämpfung, Anteil Aufprall, davon Vortrieb; Pumpen
 // Grenzen für einen Landesturz in Grad
@@ -87,7 +106,7 @@ export class BikePhysics {
   constructor(terrain) {
     if (!terrain) throw new Error('BikePhysics braucht ein Gelände');
     this.T = terrain;
-    this.B = BIKE;
+    this.B = { ...BIKE };
     this.pos = new THREE.Vector3();        // Schwerpunkt
     this.vel = new THREE.Vector3();
     this.normal = new THREE.Vector3(0, 1, 0);
@@ -103,6 +122,8 @@ export class BikePhysics {
     this.reset(1);
   }
   setGearStats(m) { this.gs = m || this.gs; }
+  /** Rad wechseln (Werte aus bikes.js); B bleibt dasselbe Objekt, Darstellung und Anzeige lesen mit */
+  setBike(st) { Object.assign(this.B, bikeParams(st)); }
 
   // ---- Start, Respawn
   reset(d, x0, heading) {
@@ -180,7 +201,7 @@ export class BikePhysics {
   sub(dt, inp) {
     const B = this.B, T = this.T, M = B.mass, p = this.pos, v = this.vel;
     const surf = T.surface(p.x, p.z);
-    const mu = surf.mu * (this.gs.grip || 1);
+    const mu = surf.mu * B.grip * (this.gs.grip || 1);
     if (this.crashed > 0) { this.subCrashed(dt); return; }
 
     // ---- Gewicht (Fahrer verlagert in etwa 0,15 s)
@@ -242,7 +263,7 @@ export class BikePhysics {
       const st = inp.trick ? 0 : steer;
       // kurzer Hüpfer: Kurve läuft weiter, ab 0,1 s Luft dreht A/D
       const ka = smooth(0.1, 0.25, this.airTime);
-      const want = this.yawRate * (1 - ka) + (Math.abs(st) > 0.1 ? st * SPIN : clamp(dif * 3.5, -5, 5)) * ka;
+      const want = this.yawRate * (1 - ka) + (Math.abs(st) > 0.1 ? st * B.spin : clamp(dif * 3.5, -5, 5)) * ka;
       yaw = this.yawRate + (want - this.yawRate) * Math.min(1, (Math.abs(st) > 0.1 ? 5 : 8) * dt);
       if (Math.abs(this.airSpin) < Math.PI) this.whip = Math.max(this.whip, Math.abs(dif));
       this.airSpin += yaw * dt;
@@ -428,17 +449,17 @@ export class BikePhysics {
     if (!grounded) {
       const wIn2 = inp.trick ? 0 : inp.weight || 0;
       const air = smooth(0.06, 0.3, this.airTime);
-      // Pfeil halten dreht Front- oder Backflip (bis FLIP rad/s)
+      // Pfeil halten dreht Front- oder Backflip (bis B.flip rad/s)
       // kurz halten richtet nur aus, ab rund 0,3 s wird es ein Flip
       this.flipHold = Math.abs(wIn2) > 0.1 ? this.flipHold + dt : 0;
-      if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * FLIP * (0.3 + 0.7 * smooth(0.12, 0.4, this.flipHold)) - this.pitchV) * Math.min(1, 10 * air * dt);
+      if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * B.flip * (0.3 + 0.7 * smooth(0.12, 0.4, this.flipHold)) - this.pitchV) * Math.min(1, 10 * air * dt);
       else {
         // ohne Eingabe zur Landestelle (rund 0,5 s)
         // über 150 Grad dreht er fertig statt zurück
         let d = wrap(this.landingSlope() - this.pitch);
         if (Math.abs(d) > 2.6 && Math.abs(this.pitchV) > 1.5 && Math.sign(d) !== Math.sign(this.pitchV)) d += Math.sign(this.pitchV) * 2 * Math.PI;
         const gain = Math.abs(this.pitchV) > 2 ? 4 : 2;   // aus einem Flip heraus zieht er schneller fertig
-        this.pitchV += (clamp(d * gain * smooth(0.2, 0.5, this.airTime), -FLIP, FLIP) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
+        this.pitchV += (clamp(d * gain * smooth(0.2, 0.5, this.airTime), -B.flip, B.flip) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
       }
       // Pose (Shift plus Richtung): baut sich in rund 0,25 s auf
       const want = inp.trick && this.airTime > 0.08 ? poseOf(inp) : null;
@@ -615,8 +636,8 @@ export class BikePhysics {
     else if (dYaw > LAND_YAW) this.crash('Landung quer zur Fahrtrichtung');
     else if (dPitch < -LAND_NOSE) this.crash('Landung kopfüber auf dem Vorderrad');
     else if (dPitch > LAND_TAIL) this.crash('Landung zu flach, nach hinten gekippt');
-    else if (!clean || vn > 4.5) {
-      this.hard = 0.5; v.multiplyScalar(clamp(1 - 0.05 - 0.012 * Math.max(0, vn - 4.5) - (clean ? 0 : 0.05), 0.75, 0.95));
+    else if (!clean || vn > this.B.hard) {
+      this.hard = 0.5; v.multiplyScalar(clamp(1 - 0.05 - 0.012 * Math.max(0, vn - this.B.hard) - (clean ? 0 : 0.05), 0.75, 0.95));
       this.events.push({ type: 'hardland', why: clean ? 'harte Landung' : 'schiefe Landung' });
     }
     // saubere Landung: nur wer weich trifft, behält den Schwung

@@ -4,6 +4,7 @@ import { makeLine } from '../src/trail/make.js';
 import { bypassAt, vEq } from '../src/trail/features.js';
 import { makeTerrain } from '../src/terrain/terrain.js';
 import { BikePhysics, BRAKE_KEYS } from '../src/bike/physics.js';
+import { bikeById } from '../src/bike/bikes.js';
 import { GameLoop, STEP } from '../src/game/loop.js';
 import { isMainThread, serve, runAll } from './pool.mjs';
 
@@ -12,6 +13,7 @@ const line = makeLine({ park: 'scirotrail' }), T = makeTerrain(line);
 function ride(i) {
   const tr = line.trails[i];
   const P = new BikePhysics(T), loop = new GameLoop(P, line, T);
+  if (process.env.RAD) P.setBike(bikeById(process.env.RAD).st);   // Rad aus dem Shop (bikes.js)
   const end = tr.stripB ?? tr.X.length - 1;
   tr.ensure?.(end);
   loop.place(Math.max(5, (tr.stripA ?? 0) + 2), false, false, tr);

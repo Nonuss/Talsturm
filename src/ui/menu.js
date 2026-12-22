@@ -109,13 +109,15 @@ export class Menu {
     brand.append(h('h1', 'm-logo', 'Talsturm'), h('p', 'm-claim', 'Mountainbike bergab'));
     const nav = h('nav', 'm-list');
     nav.setAttribute('aria-label', 'Hauptmenü');
-    this._button('Endlos', 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
-    this._button('Scirotrail', 'Bikepark mit Gondel und zehn Trails', () => this.onPark?.(), nav);
+    const R = this.rekorde?.() || {}, pkt = (x) => `Rekord ${x.toLocaleString('de-AT')} Punkte`;
+    this._button('Endlos', R.endlos?.punkte ? `${pkt(R.endlos.punkte)} · ${(R.endlos.weite / 1000).toLocaleString('de-AT', { maximumFractionDigits: 1 })} km weit` : 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
+    this._button('Scirotrail', R.park?.punkte ? pkt(R.park.punkte) : 'Bikepark mit Gondel und zehn Trails', () => this.onPark?.(), nav);
     const L = this.rennen?.() || [], n = L.filter((x) => x.best).length + (best ? 1 : 0);
     this._button('Rennen', n ? `${L.length + 1} Strecken · ${n} mit Bestzeit` : `${L.length + 1} Strecken gegen die Uhr`, () => this.show('rennen', { best }), nav);
     // Nebensachen klein rechts unten, damit nur die drei Modi groß sind
     const side = h('nav', 'm-side');
     side.setAttribute('aria-label', 'Weiteres');
+    if (this.muenzen) this._button('Shop', '', () => this.onShop?.(), side).querySelector('.m-lbl').append(h('span', 'm-coin', this.muenzen().toLocaleString('de-AT')));
     this._button('Einstellungen', '', () => this.show('einstellungen'), side);
     box.append(brand, nav);
     this.root.append(box, side);
@@ -142,6 +144,7 @@ export class Menu {
     if (r.medal) info.push(MEDAL[r.medal]);
     if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
     else if (r.best) info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
+    if (r.muenzen) info.push(`${r.muenzen} Münzen`);
     if (info.length) card.append(h('p', 'm-info', info.join(' · ')));
     if (r.splits?.length) {
       const ol = h('ol', 'm-splits');
