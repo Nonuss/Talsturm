@@ -1,12 +1,13 @@
 # Schneidet die Tonaufnahmen (CC0, Quellen in public/audio/QUELLEN.md) für das Spiel zu: Schleifen ohne hörbare Naht und
-# Einzeltöne, gleiche Lautheit, mono. Braucht numpy und ffmpeg. Aufruf: python3 -I tools/ton_schneiden.py <rohordner> public/audio
+# Einzeltöne, gleiche Lautheit, mono. Braucht ffmpeg und numpy (steckt im Python von Blender).
+# Aufruf: python3 -I tools/ton_schneiden.py <rohordner> public/audio [Namen, sonst alle]
 import os
 import subprocess
 import sys
 import tempfile
 import numpy as np
 
-SRC, OUT, SR = sys.argv[1], sys.argv[2], 44100
+SRC, OUT, SR, NUR = sys.argv[1], sys.argv[2], 44100, sys.argv[3:]
 # Name: (Datei, von, Länge, Überblendung, Filter)
 LOOP = {
     'reifen_erde': ('down240952', 19.5, 7.0, 1.0, 'highpass=f=90'), 'reifen_kies': ('kies1285', 1.6, 7.0, 1.0, 'highpass=f=120'),
@@ -20,8 +21,9 @@ SHOT = {
     'kette1': ('kette80996', 1.0, 1.5, 'highpass=f=300'), 'kette2': ('kette80996', 5.0, 5.55, 'highpass=f=300'), 'kette3': ('kette80996', 10.0, 10.6, 'highpass=f=300'),
     'ja1': ('yeah340363', 0.0, 1.5, 'highpass=f=90'), 'ja2': ('ohyeah684666', 0.05, 1.75, 'highpass=f=90'), 'ja3': ('yayuh661145', 0.0, 0.75, 'highpass=f=90'),
     'ja4': ('yayuh661146', 0.0, 0.75, 'highpass=f=90'), 'juhu1': ('woo30996', 0.5, 3.4, 'highpass=f=90'), 'juhu2': ('woo557125', 0.05, 0.7, 'highpass=f=90'),
-    'schrei1': ('schrei243376', 0.3, 2.1, 'highpass=f=90'), 'schrei2': ('schrei243377', 0.18, 3.4, 'highpass=f=90'),
-    'au1': ('schmerz442288', 0.0, 1.6, 'highpass=f=90'), 'au2': ('schmerz442288', 4.4, 6.0, 'highpass=f=90'),
+    # Stürze: kurze, normale Laute (v29), keine langen Schreie
+    'schreck1': ('woah510014', 0.0, 0.72, 'highpass=f=80'), 'schreck2': ('woah429637', 0.05, 1.12, 'highpass=f=80'),
+    'au1': ('uff800984', 0.0, 0.5, 'highpass=f=80'), 'au2': ('au743351', 0.0, 0.58, 'highpass=f=80'),
 }
 
 
@@ -37,6 +39,8 @@ def write(name, a, rate):
 
 
 for n, (f, t0, L, x, flt) in LOOP.items():
+    if NUR and n not in NUR:
+        continue
     a = read(f, flt)
     i, n1, nx = int(t0 * SR), int(L * SR), int(x * SR)
     s = a[i:i + n1 + nx].copy()
@@ -48,6 +52,8 @@ for n, (f, t0, L, x, flt) in LOOP.items():
     write(n, np.tanh(np.concatenate([s[-pad:], s, s[:pad]])), '80k')
     print(n, L)
 for n, (f, a0, a1, flt) in SHOT.items():
+    if NUR and n not in NUR:
+        continue
     s = read(f, flt)[int(a0 * SR):int(a1 * SR)].copy()
     s = s[max(0, int(np.argmax(np.abs(s) > (0.35 if n.startswith('landung') else 0.12) * np.abs(s).max())) - int(0.012 * SR)):]   # am Anschlag beginnen
     k = int(0.004 * SR)

@@ -3,7 +3,7 @@
 // landet beim ersten Laden automatisch im Speicher. Ab dann startet das Spiel auch ohne Internet.
 // Neue Versionen: Die Startseite wird bei Verbindung immer frisch geholt (und gespeichert); die Dateien darin haben
 // eindeutige Namen (Vite-Hash), alte Versionen werden beim nächsten Wechsel aufgeräumt.
-const CACHE = 'talsturm-v28';
+const CACHE = 'talsturm-v29';
 const CORE = ['./', './index.html', './manifest.webmanifest', './models/models.glb', './models/trail.glb', './models/trees.glb', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 
 // Beim Installieren auch die gehashten Skripte und Stile aus index.html holen: Beim allerersten Besuch lädt die Seite
@@ -27,6 +27,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   // Die Vorschau des Umbaus unter /neu/ nie aus diesem Speicher bedienen
   if (new URL(req.url).pathname.includes('/neu/')) return;
+  if (req.headers.has('range') || req.url.includes('/musik_')) return;   // Musik strömt in Stücken, nicht speichern
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   // Seitenaufruf: erst Netz (neueste Version), sonst gespeicherte Startseite
   if (req.mode === 'navigate') {

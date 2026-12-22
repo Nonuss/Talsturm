@@ -1,7 +1,8 @@
-# Räder für den Shop (v28): vier Rahmenformen aus Code, Teile wie in blender_bike.py, damit rider.js sie austauschen kann.
-# Gleich bleiben Achsen, Tretlager, Steuerrohr und Griffe (Haltung des Fahrers); Räder, Lenker und Kurbel kommen aus rider.glb.
+# Räder für den Shop (v28, Teile neu in v29): vier Rahmenformen aus Code, Teile wie in blender_bike.py, damit rider.js sie
+# austauschen kann. Gleich bleiben Achsen, Tretlager, Steuerrohr und Griffe (Haltung des Fahrers). Reifen, Laufräder, Kurbel und
+# Lenker kommen aus blender_radteile.py: Lenker je Form, Reifen grob (Enduro, Downhill) und fein (Trail, Dirt), der Rest gleich.
 # enduro: Dämpfer am Unterrohr mit Stahlfeder. trail: schlank, Luftdämpfer unter dem Oberrohr. downhill: dicke Rohre mit
-# Knick, Doppelbrückengabel, großer Stahlfederdämpfer, tiefer Sattel, Schutzblech. dirt: tiefes Oberrohr, Sattel ganz unten.
+# Knick, Doppelbrückengabel, großer Stahlfederdämpfer, tiefer Sattel. dirt: tiefes Oberrohr, Sattel ganz unten.
 # Farben im Netz: Lehm = Rahmenfarbe, Farn = Akzent (rider.js färbt um). Namen: <Teil>_<Form>, Punkte P_<Punkt>_<Form>.
 # Aufruf: Blender -b --factory-startup -P tools/blender_raeder.py -- public/models/raeder.glb [vorschau-praefix]
 import math
@@ -11,6 +12,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blender_kit import MB, V, empty, export_glb, count_tris, render_preview, FABRIC, RUBBER, PLASTIC, PAINT, METAL  # noqa: E402
 import blender_bike as bb  # noqa: E402
+import blender_radteile as teile  # noqa: E402
 from blender_bike import (D, NF, RA, FA, BB, CROWN, HB, HT, PV, PAINTC, DARK, BLACK, FERN, GOLD, ALU, STEEL)  # noqa: E402
 
 FORMEN = {
@@ -43,10 +45,13 @@ def frame(F, P):
     m.tube([BB + ST * (top - 0.012), BB + ST * (top + 0.018)], [0.0225, 0.0225], FERN, METAL, n=16)
     m.tube([BB + ST * top, SAD + V(0, 0, 0.02)], [0.0158, 0.0158], BLACK, PAINT, n=12)
     m.tube([SAD - ST * 0.045, SAD - ST * 0.02], [0.019, 0.019], DARK, PLASTIC, n=12)
-    g = HB.lerp(HT, 0.5)
-    # Sattel
-    prof = [(-0.115, 0.05, 0.02), (-0.1, 0.07, 0.022), (-0.06, 0.068, 0.022), (-0.01, 0.045, 0.02), (0.05, 0.022, 0.018), (0.12, 0.016, 0.015), (0.14, 0.008, 0.01)]
-    m.tube([SAD + V(0, y, 0.04 + 0.004 * math.cos(y * 20)) for y, _, _ in prof], [(w, h) for _, w, h in prof], BLACK, FABRIC, n=14, side=V(1, 0, 0))
+    # Sattel: breit hinten, schmale Nase, leichte Mulde, darunter Streben und Klemmkopf
+    prof = [(-0.132, 0.03, 0.006, 0.052), (-0.122, 0.055, 0.011, 0.053), (-0.095, 0.07, 0.014, 0.051), (-0.06, 0.064, 0.0145, 0.047), (-0.02, 0.043, 0.014, 0.0445),
+            (0.03, 0.026, 0.013, 0.0445), (0.08, 0.0205, 0.0125, 0.046), (0.118, 0.017, 0.0115, 0.0445), (0.134, 0.0095, 0.007, 0.041)]
+    m.tube([SAD + V(0, y, z) for y, _, _, z in prof], [(w, q) for _, w, q, _ in prof], BLACK, FABRIC, n=18, side=V(1, 0, 0))
+    for sx in (-1, 1):
+        m.tube([SAD + V(sx * 0.03, -0.095, 0.042), SAD + V(sx * 0.022, -0.055, 0.022), SAD + V(sx * 0.022, 0.035, 0.022), SAD + V(sx * 0.008, 0.1, 0.038)], [0.0035] * 4, STEEL, METAL, n=8)
+    m.tube([SAD + V(-0.028, -0.008, 0.021), SAD + V(0.028, -0.008, 0.021)], [0.0105, 0.0105], DARK, METAL, n=12, side=V(0, 0, 1))
     m.tube([BB + V(-0.037, 0, 0), BB + V(0.037, 0, 0)], [0.026 * k, 0.026 * k], DARK, METAL, n=16, side=V(0, 0, 1))
     # Laschen am Drehpunkt und am Dämpferauge, Bolzen
     FM = P['FM']
@@ -60,8 +65,9 @@ def frame(F, P):
     m.tube([FM + V(-0.024, 0, 0), FM + V(0.024, 0, 0)], [0.007, 0.007], ALU, METAL, n=10, side=V(0, 0, 1))
     # Unterrohrschutz aus Gummi
     m.tube([path[1] + V(0, 0.0, -0.012), path[2] + V(0, 0, -0.012), path[3] + V(0, 0, -0.012)], [(0.022 * k, 0.026 * k)] * 3, DARK, RUBBER, n=12)
-    # Bremsleitung vom Steuerrohr am Oberrohr entlang
-    m.tube([HT + V(0.03, 0.03, 0.0), g + V(0.034 * k, -0.02, 0.01), t0.lerp(t1, 0.6) + V(0.024 * k, 0, -0.012), t0 + V(0.02, 0, -0.02), PV + V(0.036, -0.02, 0.05)], [0.0026] * 5, BLACK, RUBBER, n=6)
+    # Leitung vom Steuerrohr unter dem Oberrohr entlang
+    u = lambda t: t0.lerp(t1, t) + V(0.022 * k, 0, F['arch'] * math.sin(math.pi * t) - 0.013 * k)
+    teile.leitung(m, [HT + V(0.031 * k, 0.036, -0.045), HT + V(0.033 * k, 0.0, -0.05), u(0.88), u(0.6), u(0.3), u(0.06), PV + V(0.036, -0.02, 0.05)], 0.0024)
     return m.build('Frame')
 
 
@@ -80,11 +86,9 @@ def swingarm(F, P):
     b = RA.lerp(SM, 0.66)
     m.tube([b + V(-0.05, 0, 0.012), b + V(0.05, 0, 0.012)], [0.01 * k, 0.01 * k], PAINTC, PAINT, n=12, side=V(0, 0, 1))
     m.tube([RA + V(-0.075, 0, 0), RA + V(0.075, 0, 0)], [0.008, 0.008], ALU, METAL, n=10, side=V(0, 0, 1))
-    m.box(RA + V(-0.06, -0.02, 0.075), V(0.012, 0, 0), V(0, 0.035, 0), V(0, 0, 0.018), BLACK, PAINT, smooth=False)
-    cr = BB + V(0.05, 0, 0)
-    m.tube([cr + V(0, 0, 0.066), RA + V(0.045, 0.0, 0.05)], [0.004, 0.004], DARK, METAL, n=6, cap0=False, cap1=False)
-    m.tube([cr + V(0, 0, -0.066), RA + V(0.045, 0.03, -0.09), RA + V(0.045, -0.01, -0.03)], [0.004] * 3, DARK, METAL, n=6, cap0=False, cap1=False)
-    m.box(RA + V(0.06, 0.02, -0.06), V(0.008, 0, 0), V(0, 0.02, 0), V(0, 0, 0.04), BLACK, PLASTIC)
+    m.box(RA + V(-0.054, 0.035, 0.078), V(0.013, 0, 0), V(0, 0.026, 0.008), V(0, -0.005, 0.016), BLACK, PAINT)
+    teile.leitung(m, [RA + V(-0.054, 0.058, 0.085), RA + V(-0.06, 0.11, 0.1), RA.lerp(SM, 0.6) + V(-0.066, 0, 0.0)])
+    teile.antrieb(m)
     return m.build('Swingarm')
 
 
@@ -114,6 +118,13 @@ def shock(F, P):
     return body, s.build('ShockShaft')
 
 
+def bruecke(m, c, k, h=0.017):
+    """Gabelbrücke: in der Mitte schmal und nach hinten gezogen, außen Augen um die Standrohre"""
+    xs = (-0.079, -0.074, -0.058, -0.04, -0.018, 0.018, 0.04, 0.058, 0.074, 0.079)
+    ry = (0.012, 0.02, 0.0265, 0.022, 0.027, 0.027, 0.022, 0.0265, 0.02, 0.012)
+    m.tube([c + V(x, 0, 0) - NF * (0.004 * (1 - min(1, abs(x) / 0.05))) for x in xs], [(q * k ** 0.5, h) for q in ry], BLACK, PAINT, n=16, side=NF)
+
+
 def fork(F, P):
     k, double = F['leg'], P['form'] == 'downhill'
     up = MB()
@@ -121,10 +132,10 @@ def fork(F, P):
     for sx in (-1, 1):
         x = V(sx * 0.058, 0, 0)
         up.tube([CROWN + x - D * top, CROWN + x + D * 0.3], [0.018 * k, 0.018 * k], F['stem'], METAL, n=18, cap1=False)
-    up.box(CROWN + V(0, 0.005, 0), V(0.084, 0, 0), NF * 0.022 * k, D * -0.02, BLACK, PAINT, smooth=False)
+    bruecke(up, CROWN, k)
     if double:   # zweite Brücke über dem Steuerrohr
         c2 = HT - D * 0.02
-        up.box(c2 + V(0, 0.005, 0), V(0.084, 0, 0), NF * 0.022, D * -0.013, BLACK, PAINT, smooth=False)
+        bruecke(up, c2, k, 0.011)
     up.tube([CROWN, HT - D * 0.04], [0.019, 0.019], BLACK, METAL, n=12)
     lo = MB()
     for sx in (-1, 1):
@@ -132,21 +143,13 @@ def fork(F, P):
         lo.tube([b + D * 0.03, b - D * 0.06, b - D * 0.33], [0.025 * k, 0.023 * k, 0.0225 * k], BLACK, PAINT, n=18, cap0=True)
         lo.tube([b - D * 0.2, b - D * 0.26], [0.0232 * k, 0.0232 * k], FERN, PAINT, n=18, cap0=False, cap1=False)
         lo.tube([b - D * 0.33, b - D * 0.336], [0.021 * k, 0.021 * k], DARK, RUBBER, n=16)
-    lo.tube([FA + V(-0.058, 0, 0) - D * 0.25 + NF * 0.02, FA - D * 0.29 + NF * 0.045, FA + V(0.058, 0, 0) - D * 0.25 + NF * 0.02], [0.016, 0.017, 0.016], BLACK, PAINT, n=12, side=V(0, 0, 1))
+    bog = teile.weich([FA + V(x, 0, 0) - D * a + NF * q for x, a, q in ((-0.058, 0.3, 0.012), (-0.054, 0.34, 0.021), (-0.034, 0.376, 0.028), (0, 0.386, 0.03), (0.034, 0.376, 0.028), (0.054, 0.34, 0.021), (0.058, 0.3, 0.012))], 3)
+    lo.tube(bog, [(0.0175 * k ** 0.5, 0.0075)] * len(bog), BLACK, PAINT, n=14, side=NF)   # Steg über dem Reifen
     lo.tube([FA + V(-0.07, 0, 0), FA + V(0.07, 0, 0)], [0.009, 0.009], ALU, METAL, n=10, side=V(0, 0, 1))
-    lo.box(FA + V(-0.062, -0.05, 0.065), V(0.012, 0, 0), D * -0.035, NF * 0.018, BLACK, PAINT)
-    if double or P['form'] == 'enduro':   # kurzes Schutzblech
-        R = 0.4
-        rows = []
-        for i in range(9):
-            a = math.radians(62 + i * 11)
-            c = FA + V(0, math.cos(a) * R, math.sin(a) * R)
-            w = 0.045 * (1 - 0.25 * abs(i - 4) / 4)
-            rows.append([lo.v(c + V(x * w, 0, -0.012 * x * x), PLASTIC) for x in (-1, -0.5, 0, 0.5, 1)])
-        for a, b in zip(rows, rows[1:]):
-            for j in range(4):
-                lo.f([a[j], b[j], b[j + 1], a[j + 1]], BLACK)
-                lo.f([a[j + 1], b[j + 1], b[j], a[j]], BLACK)
+    sat = FA - D * 0.075 - NF * 0.052
+    lo.box(sat + V(-0.054, 0, 0), V(0.014, 0, 0), D * -0.03, NF * 0.0165, BLACK, PAINT)   # Bremssattel und Leitung
+    lo.box(sat + V(-0.054, 0, 0) - NF * 0.0168, V(0.009, 0, 0), D * -0.02, NF * 0.001, FERN, PAINT)
+    teile.leitung(lo, [sat + V(-0.054, 0, 0) - D * 0.028, FA - D * 0.17 - NF * 0.034 + V(-0.068, 0, 0), FA - D * 0.3 - NF * 0.028 + V(-0.062, 0, 0)])
     return up.build('ForkUpper'), lo.build('ForkLower')
 
 
@@ -195,7 +198,7 @@ if __name__ == '__main__':
         ang = math.radians(F['st'])
         ST = V(0, -math.cos(ang), math.sin(ang))
         P = dict(form=form, ST=ST, SADDLE=BB + ST * F['seat'], FM=V(0, *F['fm']), SM=V(0, *F['sm']))
-        obs = [frame(F, P), swingarm(F, P), *shock(F, P), *fork(F, P), decal(P)]
+        obs = [frame(F, P), swingarm(F, P), *shock(F, P), *fork(F, P), decal(P), teile.cockpit(form)[0]]
         for o in obs:
             o.name = o.name.split('.')[0] + '_' + form
             o.data.name = o.name
@@ -210,11 +213,18 @@ if __name__ == '__main__':
         w = w if w < math.pi else w - 2 * math.pi
         s2 = V(0, sm.y * math.cos(w) - sm.z * math.sin(w), sm.y * math.sin(w) + sm.z * math.cos(w)) + PV
         print('   eingefedert', round((s2 - P['FM']).length, 3))
+    teil = [teile.tire('TireF_grob', FA), teile.tire('TireF_fein', FA, True), teile.wheel('WheelF', FA, 0.1015), teile.wheel('WheelR', RA, 0.09, cassette=True), teile.crank()]
+    print('TEILE', [(o.name, count_tris([o])) for o in teil])
     export_glb(A[0])
     if len(A) > 1:
-        rest = [bb.wheel('WheelF', FA, 0.1015), bb.wheel('WheelR', RA, 0.09, cassette=True), bb.tire('TireF', FA), bb.tire('TireR', RA), bb.crank(), bb.cockpit()[0]]
+        fein = {'trail', 'dirt'}
+        tr = {q: teile.tire('TireR_' + q, RA, q == 'fein') for q in ('grob', 'fein')}
+        bb.pedal('PedalR', 1).location = BB + V(0, 0.17, 0)
+        bb.pedal('PedalL', -1).location = BB + V(0, -0.17, 0)
         for form in FORMEN:
             for o in bpy.data.objects:
                 if o.type == 'MESH' and '_' in o.name:
-                    o.hide_render = not o.name.endswith('_' + form)
+                    e = o.name.split('_')[1]
+                    o.hide_render = (e == 'fein') != (form in fein) if e in ('grob', 'fein') else e != form
             render_preview(f'{A[1]}{form}.png', (3.3, 0.62, 0.5), None, target=(0, 0.62, 0.3), res=(960, 700), lens=62)
+            render_preview(f'{A[1]}{form}_lenker.png', (0, 0.25, 1.35), None, target=(0, 1.05, 0.55), res=(960, 700), lens=24)

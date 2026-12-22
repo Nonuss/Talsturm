@@ -1,5 +1,5 @@
 // Fahrgeräusche und Rufe aus echten Aufnahmen (v28, CC0, Quellen in public/audio/QUELLEN.md): Fahrtwind, Reifen auf Erde und
-// Kies, Freilauf, Rutschen, Landungen, Kette, Stürze, dazu Jubel nach Tricks und Schreie beim Sturz.
+// Kies, Freilauf, Rutschen, Landungen, Kette, Stürze, dazu Jubel nach Tricks und kurze Schrecklaute beim Sturz (seit v29 keine Schreie mehr).
 // Taste T schaltet den Ton, gemerkt unter talsturm_ton. In Pause, Menü und Hintergrund verstummt alles.
 import { audioCtx } from './beep.js';
 
@@ -7,7 +7,7 @@ const KEY = 'talsturm_ton', PAD = 0.12;   // Rand der Schleifen (tools/ton_schne
 const LOOPS = { wind: 8, reifen_erde: 7, reifen_kies: 7, freilauf: 5, rutschen: 0.85 };
 const SETS = {
   landung: ['landung1', 'landung2', 'landung3'], aufprall: ['aufprall1', 'aufprall2', 'aufprall3'], kette: ['kette1', 'kette2', 'kette3'],
-  ja: ['ja1', 'ja2', 'ja3', 'ja4'], juhu: ['juhu1', 'juhu2'], schrei: ['schrei1', 'schrei2'], au: ['au1', 'au2'],
+  ja: ['ja1', 'ja2', 'ja3', 'ja4'], juhu: ['juhu1', 'juhu2'], schreck: ['schreck1', 'schreck2'], au: ['au1', 'au2'],
 };
 // Reifen je Boden: Anteil Kies, Klangfarbe (Tiefpass Hz), Lautstärke, Tonhöhe
 const TIRE = {
@@ -22,10 +22,10 @@ export function soundOn() {
 
 /**
  * Welcher Ruf passt? (ohne Ton, in Node getestet) e: Ereignis der Physik, pts: Punkte der Tricks dieses Sprungs,
- * since: Sekunden seit dem letzten Ruf, r: Zufall 0 bis 1. Rückgabe: 'ja' | 'juhu' | 'schrei' | null
+ * since: Sekunden seit dem letzten Ruf, r: Zufall 0 bis 1. Rückgabe: 'ja' | 'juhu' | 'schreck' | null
  */
 export function shout(e, pts, speed, since, r) {
-  if (e.type === 'crash') return speed > 3 ? 'schrei' : null;
+  if (e.type === 'crash') return speed > 4 && r < 0.65 ? 'schreck' : null;   // nicht bei jedem Sturz
   if (e.type !== 'land' || !e.clean) return null;
   if (pts >= 1200) return since > 2 ? (r < 0.65 ? 'ja' : 'juhu') : null;   // großer Trick: fast immer
   if (pts >= 350) return since > 4 && r < 0.8 ? 'ja' : null;
@@ -118,12 +118,12 @@ export class BikeSound {
     else if (e.type === 'hit') { this._play('aufprall', 1); this._play('kette', 0.7, 0.9, 0.05); }
     else if (e.type === 'koerper') {
       this._play('aufprall', clamp(i / 7, 0.25, 1), 1.05);
-      // der Aufschlag bricht den Schrei ab, danach ein Schmerzlaut
-      if (this.cry && now - this.voiceT > 0.35 && i > 3) { this._set(this.cry.g.gain, 0, 0.04); this.cry = null; this._play('au', 0.6, 1, 0.12); this.voiceT = now; }
+      // der erste harte Aufschlag: ein kurzes Uff oder Au
+      if (this.fall && i > 3) { this.fall = false; if (now - this.voiceT > 0.5) { this._play('au', 0.42, 1, 0.05); this.voiceT = now; } }
     }
+    if (e.type === 'crash') this.fall = true;
     const w = shout(e, pts, this.speed || 0, now - this.voiceT, Math.random());
     if (!w) return;
-    const s = this._play(w, w === 'schrei' ? 0.8 : 0.7, 1, w === 'schrei' ? 0 : 0.12);
-    if (s) { this.voiceT = now; this.cry = w === 'schrei' ? s : null; }
+    if (this._play(w, w === 'schreck' ? 0.45 : 0.7, 1, w === 'schreck' ? 0 : 0.12)) this.voiceT = now;
   }
 }

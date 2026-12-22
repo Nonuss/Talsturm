@@ -201,6 +201,7 @@ export class Menu {
     nav.setAttribute('aria-label', 'Einstellungen');
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     const ton = this._button('Ton', this.ton?.() ? 'An' : 'Aus', () => { ton.querySelector('.m-sub').textContent = this.onTon?.() ? 'An' : 'Aus'; }, nav);
+    const musik = this._button('Musik', this.musik?.() ? 'An' : 'Aus', () => { musik.querySelector('.m-sub').textContent = this.onMusik?.() ? 'An' : 'Aus'; }, nav);
     this._button('Steuerung', '', () => this.show('steuerung'), nav);
     this._button('Fundstücke', '', () => this.show('funde'), nav);
     this._button('Zurück', '', () => this.back(), nav);

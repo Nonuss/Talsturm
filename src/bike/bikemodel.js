@@ -1,10 +1,12 @@
-// Radformen für den Shop (v28): Teile aus raeder.glb (tools/blender_raeder.py), Räder, Lenker, Kurbel und Pedale aus rider.glb.
+// Radformen für den Shop (v28, Teile neu v29): Rahmen, Gabel, Lenker, Laufräder, Reifen und Kurbel aus raeder.glb
+// (tools/blender_raeder.py), Pedale aus rider.glb. Fehlt raeder.glb, bleibt das Rad aus rider.glb.
 // Färbt Rahmen, Akzent und Felgen je Rad um (Eckpunktfarben) und zeichnet den Schriftzug aufs Unterrohr.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const FORM_TEILE = ['Frame', 'Swingarm', 'ShockBody', 'ShockShaft', 'ForkUpper', 'ForkLower'];
-const GLEICH = ['Cockpit', 'Crank', 'PedalL', 'PedalR', 'WheelF', 'WheelR', 'TireF', 'TireR'];
+const REIFEN = { enduro: 'grob', downhill: 'grob', trail: 'fein', dirt: 'fein' };   // Stollen je Form
+export const GLEICH = ['Cockpit', 'Crank', 'PedalL', 'PedalR', 'WheelF', 'WheelR', 'TireF', 'TireR'];
 const LACK = new THREE.Color('#b5653a'), AKZENT = new THREE.Color('#c6d64a'), SCHWARZ = new THREE.Color('#111312');
 const SCHRIFT = { Farnhart: ['800 92px "Big Shoulders Stencil Display", Impact, sans-serif', '2px'], Steinkar: ['italic 600 84px "Instrument Sans", system-ui, sans-serif', '10px'], Klapotetz: ['700 76px "JetBrains Mono", ui-monospace, monospace', '-3px'], Talsturm: ['800 96px "Big Shoulders Stencil Display", Impact, sans-serif', '8px'] };
 const nah = (c, i, q) => Math.abs(c.getX(i) - q.r) + Math.abs(c.getY(i) - q.g) + Math.abs(c.getZ(i) - q.b) < 0.05;
@@ -24,10 +26,20 @@ export class BikeModels {
         if (o.isMesh) this.geo[o.name] = o.geometry;
         else if (o.name.startsWith('P_')) this.P[o.name.slice(2)] = o.position.clone();
       });
+      const d = 1.25;   // Radstand: der hintere Reifen ist der vordere, nach hinten geschoben
+      for (const q of ['grob', 'fein']) this.geo[`TireR_${q}`] = this.geo[`TireF_${q}`].clone().translate(0, 0, d);
       return this;
     });
     return this.wait;
   }
+
+  /** Name des Netzes für ein Teil einer Form: eigene Fassung der Form, sonst die gemeinsame */
+  teil(n, model) {
+    if (/^Tire/.test(n)) return `${n}_${REIFEN[model]}`;
+    return this.geo[`${n}_${model}`] ? `${n}_${model}` : n;
+  }
+  /** Netz eines Teils in den Farben F des Rads (Reifen ungefärbt) */
+  netz(n, model, F) { const k = this.teil(n, model); return /^Tire/.test(n) ? this.geo[k] : this.tinted(k, F); }
 
   /** Netz mit eigenen Farben; alles andere teilt es mit der Vorlage */
   tinted(name, farben) {
@@ -71,9 +83,9 @@ export class BikeModels {
   /** ganzes Rad in Ruhelage für den Laden; mats: { rad, reifen: {TireF, TireR} } */
   group(def, f) {
     const G = new THREE.Group(), F = def.farben[f], M = this.mats;
-    for (const n of FORM_TEILE) G.add(new THREE.Mesh(this.tinted(`${n}_${def.model}`, F), M.rad));
+    for (const n of FORM_TEILE) G.add(new THREE.Mesh(this.netz(n, def.model, F), M.rad));
     for (const n of GLEICH) {
-      const o = new THREE.Mesh(/^Tire/.test(n) ? this.geo[n] : this.tinted(n, F), M.reifen[n] || M.rad);
+      const o = new THREE.Mesh(this.netz(n, def.model, F), M.reifen[n] || M.rad);
       if (this.pedal[n]) o.position.copy(this.pedal[n]);
       G.add(o);
     }

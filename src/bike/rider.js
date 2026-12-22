@@ -6,21 +6,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fabricPatch, loadFabric } from '../render/fabric.js';
 import { DebugBike } from './debugbike.js';
-import { BikeModels, FORM_TEILE } from './bikemodel.js';
+import { BikeModels, FORM_TEILE, GLEICH } from './bikemodel.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
-// Ego-Sicht: Fahrerteile in einer Kugel um das Auge werden weggeschnitten (Schultern, Hals, Helm), Hände und Unterarme
-// bleiben. Nur im Bild: der Schatten zeichnet mit eigenem Material und bleibt ganz. w = 0 schaltet ab.
-// Zweite Kugel um den Kopf selbst: der Helm fehlt auch, wenn die Kamera beim Einfedern oder bei Tempo vom Kopf abweicht.
-const EGO_CLIP = { value: new THREE.Vector4(0, 0, 0, 0) }, EGO_HEAD = { value: new THREE.Vector4(0, 0, 0, 0) };
+// Ego-Sicht (seit v29 über die Knochen): vom Fahrer bleiben nur Schultern, Arme und Hände im Bild, wie man sie selbst sieht. Rumpf,
+// Beine, Hals und Helm fallen weg, dazu alles in einer Kugel um die Kamera (Schulterenden). Nur im Bild: der Schatten
+// zeichnet mit eigenem Material und bleibt ganz. w = 0 schaltet ab.
+const EGO_CLIP = { value: new THREE.Vector4(0, 0, 0, 0) }, EGO_ARM = { value: new Array(BONES.length).fill(0) };
 function egoClip(sh) {
-  sh.uniforms.uEgo = EGO_CLIP; sh.uniforms.uEgoH = EGO_HEAD;
+  sh.uniforms.uEgo = EGO_CLIP; sh.uniforms.uArm = EGO_ARM;
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;')
-    .replace('#include <project_vertex>', '#include <project_vertex>\nvEgoW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    .replace('#include <common>', `#include <common>\nvarying vec3 vEgoW;\nvarying float vArm;\nuniform float uArm[${BONES.length}];`)
+    .replace('#include <project_vertex>', `#include <project_vertex>
+vEgoW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vArm = skinWeight.x * uArm[int(skinIndex.x)] + skinWeight.y * uArm[int(skinIndex.y)] + skinWeight.z * uArm[int(skinIndex.z)] + skinWeight.w * uArm[int(skinIndex.w)];`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;\nuniform vec4 uEgo;\nuniform vec4 uEgoH;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uEgo.w > 0.0 && (distance(vEgoW, uEgo.xyz) < uEgo.w || distance(vEgoW, uEgoH.xyz) < uEgoH.w)) discard;');
+    .replace('#include <common>', '#include <common>\nvarying vec3 vEgoW;\nvarying float vArm;\nuniform vec4 uEgo;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uEgo.w > 0.0 && (vArm < 0.5 || distance(vEgoW, uEgo.xyz) < uEgo.w)) discard;');
 }
 
 /** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall);
@@ -42,25 +44,25 @@ function riderMaterial(clip = false) {
 }
 
 /** Reifen: dunkles Gummi, auf der Lauffläche und den Stollen fleckig Staub, Flanken sauberer (Rauheit nach Staub).
- *  c: Mitte, r: Außenradius, w: halbe Breite des Reifens im Modellraum */
-function tireMaterial(c, r, w) {
+ *  c: Mitte, r: Außenradius, w: halbe Breite des Reifens im Modellraum, staub: 0 frisch aus dem Laden */
+function tireMaterial(c, r, w, staub = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
-  const uni = { uTC: { value: c }, uTR: { value: r }, uTW: { value: w } };
+  const uni = { uTC: { value: c }, uTR: { value: r }, uTW: { value: w }, uTS: { value: staub } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vTP;
-uniform vec3 uTC; uniform float uTR; uniform float uTW;
+uniform vec3 uTC; uniform float uTR; uniform float uTW; uniform float uTS;
 float tHash(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.71))) * 43758.55); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 tq = vTP - uTC;
 float tRel = uTR - length(tq.yz);
 float tTread = 1.0 - smoothstep(0.01, 0.04, tRel);
 float tN = 0.55 * tHash(vTP * 160.0) + 0.45 * tHash(vTP * 37.0);
-float tDust = clamp((tTread * 0.55 + (1.0 - smoothstep(0.03, 0.09, tRel)) * 0.15) * (0.5 + tN), 0.0, 0.85);
-diffuseColor.rgb = mix(vec3(0.03, 0.029, 0.028), vec3(0.36, 0.28, 0.2), tDust);`)
+float tDust = clamp((tTread * 0.26 + (1.0 - smoothstep(0.02, 0.07, tRel)) * 0.1) * (0.35 + tN), 0.0, 0.6) * uTS;
+diffuseColor.rgb = mix(vec3(0.02, 0.0195, 0.019), vec3(0.3, 0.235, 0.17), tDust);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.68, 0.97, tDust);');
   };
   m.customProgramCacheKey = () => 'talsturm-tire';
@@ -89,7 +91,8 @@ function launch(p, c) {
   else { vel = V(0.8, 0.8 + 0.8 * k, 1.4 * sg, 0); w = f.map((x) => x * sg * (2.5 + 3 * k)); }
   return { vel, spin: { c, w } };
 }
-const EYE = [0, 0.11, 0.13];   // Ego-Sicht: über und hinter dem Kopfgelenk (Modellraum, -z vorn)
+export const EYE = [0, 0.13, 0.2];   // Ego-Sicht: über und hinter dem Kopfgelenk (Modellraum, -z vorn)
+const EYE_REST = new THREE.Vector3(0, 1.26, -0.56), EYE_R = [0.06, 0.05, 0.03];   // gemessen beim ruhigen Rollen, Modellraum in m
 const smoothTo = (cur, tgt, dt, tau) => cur + (tgt - cur) * (1 - Math.exp(-dt / tau));
 
 /** Gruppe mit Drehpunkt: Inhalt in Modellkoordinaten, Gruppe dreht um pivot */
@@ -134,23 +137,25 @@ export class RiderBike {
     const P = {};
     scene.traverse((o) => { if (o.name.startsWith('P_')) P[o.name.slice(2)] = o.position.clone(); });
     const mat = riderMaterial(), body = riderMaterial(true), man = bodyMaterial(map);
+    const neu = {};   // Reifen für den Laden, ohne Staub
     loadFabric();
     scene.traverse((o) => {
       if (!o.isMesh) return;
       o.material = /RiderMensch/.test(o.name) ? man : o.isSkinnedMesh ? body : mat;
       o.castShadow = true;
-      if (o.isSkinnedMesh) o.frustumCulled = false;
+      if (o.isSkinnedMesh) { o.frustumCulled = false; EGO_ARM.value = BONES.map((_, i) => (/Shoulder|Arm|Hand/.test(o.skeleton.bones[i]?.name || '') ? 1 : 0)); }
       if (/^Tire/.test(o.name)) {   // eigenes Gummi je Reifen (Mitte und Radius aus dem Modell)
         o.geometry.computeBoundingBox();
         const b = o.geometry.boundingBox, c = b.getCenter(new THREE.Vector3());
         o.material = tireMaterial(c, (b.max.y - b.min.y) / 2, (b.max.x - b.min.x) / 2);
+        neu[o.name] = tireMaterial(c, (b.max.y - b.min.y) / 2, (b.max.x - b.min.x) / 2, 0.15);
       }
     });
     this.P = P;
     // Teile, die ein anderes Rad aus dem Shop austauscht
     this.teile = {};
-    for (const n of [...FORM_TEILE, 'Cockpit', 'Crank', 'PedalL', 'PedalR', 'WheelF', 'WheelR']) this.teile[n] = get(n);
-    this.models.setShared(get, { rad: mat, reifen: { TireF: get('TireF').material, TireR: get('TireR').material } });
+    for (const n of [...FORM_TEILE, ...GLEICH]) this.teile[n] = get(n);
+    this.models.setShared(get, { rad: mat, reifen: neu });
     const mg = new THREE.Group();
     mg.name = 'riderbike';
     // Rahmen fest; Hinterbau, Dämpfer, Lenkung, Gabel, Räder, Kurbel mit eigenen Drehpunkten
@@ -198,7 +203,7 @@ export class RiderBike {
     try { await this.models.load(); } catch (e) { console.warn('Räder fehlen, Startrad bleibt', e); return; }
     if (this.want[0] !== def || this.want[1] !== f) return;   // inzwischen anders gewählt
     const M = this.models, F = def.farben[f];
-    for (const n in this.teile) this.teile[n].geometry = M.tinted(FORM_TEILE.includes(n) ? `${n}_${def.model}` : n, F);
+    for (const n in this.teile) this.teile[n].geometry = M.netz(n, def.model, F);
     if (!this.decal) { this.decal = new THREE.Mesh(); this.teile.Frame.parent.add(this.decal); }
     this.decal.geometry = M.geo[`Decal_${def.model}`]; this.decal.material = M.decalMaterial(def, F);
     for (const [k, g] of [['ShockF', this.shockB], ['ShockS', this.shockS]]) {
@@ -305,19 +310,21 @@ export class RiderBike {
     if (sx && sx.bars) this.steer.quaternion.setFromAxisAngle(this.axis, st.steer - whip + sx.bars);
   }
 
-  /** Kamerapunkt für die Ego-Sicht (Welt): knapp über und hinter dem Kopfgelenk. Der Kopf liegt fast genau über
-   *  den Händen, so sind Hände, Lenker und Vorderrad unten im Bild, die Schultern bleiben darunter. */
+  /** Kamerapunkt für die Ego-Sicht (Welt): über und hinter dem Kopfgelenk. Das Auge bleibt nahe seiner ruhigen Lage am
+   *  Rad (EYE_REST, höchstens EYE_R davon weg): geht der Körper im Salto oder Manual weit nach hinten, blieben sonst Lenker
+   *  und Hände klein vor einem stehen, und man sähe die Enden der Ärmel. */
   eye(out) {
     if (!this.ready) return null;
     this.mg.updateWorldMatrix(true, true);
     this.bones.Head.getWorldPosition(out);
-    const q = this.debug.root.quaternion, T = this.tmp;
-    out.add(T.v.set(0, EYE[1], EYE[2]).applyQuaternion(q));
-    return out;
+    this.mg.worldToLocal(out); out.x += EYE[0]; out.y += EYE[1]; out.z += EYE[2];
+    out.sub(EYE_REST);
+    ['x', 'y', 'z'].forEach((k, i) => { out[k] = Math.tanh(out[k] / EYE_R[i]) * EYE_R[i] + EYE_REST[k]; });
+    return this.mg.localToWorld(out);
   }
 
-  /** Ego-Schnitt um den Kamerapunkt p mit Radius r (0 aus), dazu um den Kopfpunkt h mit Radius rh */
-  egoClip(p, r, h = null, rh = 0) { EGO_CLIP.value.set(p.x, p.y, p.z, r); if (h) EGO_HEAD.value.set(h.x, h.y, h.z, rh); else EGO_HEAD.value.w = 0; }
+  /** Ego-Schnitt: nur Arme und Hände, ohne alles im Umkreis r um den Kamerapunkt p (r = 0: ganzer Fahrer) */
+  egoClip(p, r) { EGO_CLIP.value.set(p.x, p.y, p.z, r); }
 
   /** aktuelle Griff- und Pedalpunkte im Modellraum */
   bikeNow(whip = 0) {

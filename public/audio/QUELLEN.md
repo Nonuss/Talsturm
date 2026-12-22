@@ -1,6 +1,8 @@
 # Quellen der Tonaufnahmen
 
-Alle Aufnahmen sind gemeinfrei (CC0) und mit `tools/ton_schneiden.py` zugeschnitten. Geladen am 22.12.2026.
+Alle Geräusche sind gemeinfrei (CC0) und mit `tools/ton_schneiden.py` zugeschnitten. Geladen am 22.12.2026.
+
+Die Musik stammt von Noah (bekommen am 22.12.2026): `musik_fahrt.mp3` ist „Sun Over The Ridge“, `musik_rennen.mp3` ist „Apex Momentum“. Nur Stille an den Rändern entfernt und auf 128 kbit/s umgerechnet.
 
 | Datei | Quelle | Kennung |
 |---|---|---|
@@ -17,5 +19,5 @@ Alle Aufnahmen sind gemeinfrei (CC0) und mit `tools/ton_schneiden.py` zugeschnit
 | ja2 | Freesound | 684666 |
 | ja3, ja4 | Freesound | 661145, 661146 |
 | juhu1, juhu2 | Freesound | 30996, 557125 |
-| schrei1, schrei2 | Freesound | 243376, 243377 |
-| au1, au2 | Freesound | 442288 |
+| schreck1, schreck2 | Freesound | 510014, 429637 |
+| au1, au2 | Freesound | 800984, 743351 |

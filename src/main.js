@@ -43,6 +43,7 @@ import { Menu } from './ui/menu.js';
 import { autopilot } from './game/autopilot.js';
 import { beep, countdownTone, unlockAudio } from './game/beep.js';
 import { BikeSound } from './game/sound.js';
+import { Musik } from './game/music.js';
 import { Shop, Rekorde, LOHN } from './game/shop.js';
 import { Shop3D } from './render/shop3d.js';
 import { ParkPlay } from './game/parkplay.js';
@@ -122,6 +123,7 @@ radAnlegen();
 tricks.onBank = (pts) => { if (!auto) shop.tricks(pts); };
 const specials = new Specials();
 const sound = new BikeSound();
+const musik = new Musik();
 let trickSum = 0;   // Stand der Kombi bei der letzten Landung: der Zuwachs sind die Punkte dieses Sprungs (für den Jubel)
 loop.onEvent = (e) => {
   dbg.event(e); tricks.event(e);
@@ -182,7 +184,7 @@ if (races) {
   rhud = new RaceHud(false);
   document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => { parkArches = buildParkArches(races, terrain, Q); scene.add(parkArches); });
   races.on = (what, q, d) => {
-    if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); }
+    if (what === 'start') { musik.neu(); rhud.show(true); rhud.time(0); beep(990, 0.25); }
     else if (what === 'split') rhud.split(d.i, d.t, d.delta);
     else if (what === 'ziel') { rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
     else { rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
@@ -202,7 +204,7 @@ let lastTone = null;
 function startRace() {
   loop.place(RACE.start);
   tricks.reset();
-  race.start(); race.shown = false; lastTone = null;
+  race.start(); race.shown = false; lastTone = null; musik.neu();
   rhud.clear(); rhud.show(true);
 }
 
@@ -225,6 +227,8 @@ menu.park = PARK;
 menu.grathang = GRATHANG.medals;
 menu.ton = () => sound.on;
 menu.onTon = () => sound.toggle();
+menu.musik = () => musik.on;
+menu.onMusik = () => musik.toggle();
 menu.rennen = () => parkBests(TRAILS, store);
 menu.funde = () => (eggs ? eggs.found : loadFound(store));
 menu.onParkRennen = (id) => {
@@ -360,7 +364,7 @@ function view(dt) {
   cam.forceChase = menu.visible && !!auto;   // Menühintergrund von außen
   const eye = !cam.wantsEye() ? null : phys.crashed > 0 ? (bike.ragHead(eyeP, cam.headF) || bike.eye(eyeP)) : bike.eye(eyeP);
   cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, eye);
-  bike.egoClip(camera.position, cam.egoOn ? 0.5 : 0, cam.egoOn ? eye : null, 0.55);   // Ego: Schultern, Hals, Helm und Schirm nicht im Bild
+  bike.egoClip(camera.position, cam.egoOn ? 0.37 : 0);   // Ego: nur die Arme vom Fahrer im Bild, Schultern dicht am Auge fallen weg
   world.update(camera.position, loop.s, phys.pos, camera);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
@@ -418,10 +422,11 @@ function sparen(dt) {
 }
 function sichern() { sparT = 0; if (shop.offen) shop.save(); rekorde.save(); }
 addEventListener('pagehide', sichern);
-document.addEventListener('visibilitychange', () => { if (document.hidden) sichern(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { sichern(); musik.halt(); } });
 
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
+  musik.update(dtReal, paused || menu.visible || laden.isOpen || document.hidden || !!auto || !sound.on, !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running));
   if (laden.isOpen) { laden.render(dtReal); return 0; }
   sparen(dtReal);
   tune(dtReal);
@@ -490,5 +495,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };

@@ -1,4 +1,4 @@
-// Rufe: Jubel nach guten Tricks, Schrei beim Sturz, nicht zu oft. Alle Tondateien liegen bereit.
+// Rufe: Jubel nach guten Tricks, kurzes Woah bei manchen Stürzen, nicht zu oft. Alle Tondateien liegen bereit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,9 +16,10 @@ test('Rufe: großer Trick jubelt, kleiner Hüpfer nicht, wacklig nicht', () => {
   assert.equal(shout(land({ airTime: 1.5 }), 0, 10, 30, 0.2), 'juhu');
 });
 
-test('Rufe: Schrei beim Sturz mit Tempo, nicht beim Umfallen im Stand', () => {
-  assert.equal(shout({ type: 'crash' }, 0, 9, 0, 0.9), 'schrei');
-  assert.equal(shout({ type: 'crash' }, 0, 1, 0, 0.9), null);
+test('Rufe: Schreck nur bei manchen Stürzen mit Tempo, nicht beim Umfallen im Stand', () => {
+  assert.equal(shout({ type: 'crash' }, 0, 9, 0, 0.3), 'schreck');
+  assert.equal(shout({ type: 'crash' }, 0, 9, 0, 0.9), null);
+  assert.equal(shout({ type: 'crash' }, 0, 1, 0, 0.3), null);
 });
 
 test('Ton: jede genannte Datei ist da', () => {

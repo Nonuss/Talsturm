@@ -45,6 +45,14 @@ def load_px(path, size, tmp):
     return np.fromfile(tmp, np.uint8).reshape(size, size, 3).astype(float)
 
 
+def buendchen(img):
+    """Beide Ärmelbündchen gleich (v29): Farnband vom rechten Bildteil spiegeln, Armband der Vorlage in Bündchenfarbe."""
+    y0, y1, x = 1198, 1311, 355
+    img[y0:y1, :x] = img[y0:y1, BODY - x:BODY][:, ::-1]
+    band = img[1240:1280, 1220:1400].copy()
+    img[1383:BODY, 724:914] = np.tile(band, (4, 2, 1))[:BODY - 1383, :190]
+
+
 def body(src, J, out_png):
     """Fahrerkörper als Netz 'RiderMensch' in Fahrhaltung mit Gewichten je Knochenname; J: Gelenke aus skeleton()."""
     name = os.path.basename(src.rstrip('/'))
@@ -224,6 +232,7 @@ def body(src, J, out_png):
     p2[pants] = np.clip(PANTS * (0.35 + 0.65 * np.clip(ps, 0.2, 1.7))[..., None], 0, 255)[pants]
     img[:BODY, :BODY] = p2
     img[:HEAD, BODY:] = px['head']
+    buendchen(img)
     img.astype(np.uint8).tofile(tmp)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{TW}x{TW}', '-i', tmp, out_png], check=True, stdin=subprocess.DEVNULL)
     os.remove(tmp)

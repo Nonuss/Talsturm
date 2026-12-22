@@ -14,6 +14,7 @@ export class ChaseCam {
     try { if (globalThis.localStorage && localStorage.getItem('talsturm_kamera') === 'chase') m = 'chase'; } catch { /* ohne Speicher */ }
     this.mode = m;
     this.headF = new THREE.Vector3(); this.crashT = 0;
+    this.tief = 0.42;   // Ego: Blick rund 23 Grad unter der Rahmenrichtung, so liegen Lenker und Hände im unteren Bildteil
     this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.init = false;
     this.zoom = 0; this.side = 0;
@@ -84,7 +85,7 @@ export class ChaseCam {
     const air = !phys.grounded && phys.airTime > 0.08;
     this.egoAir = this.egoInit ? this.egoAir + ((air ? 1 : 0) - this.egoAir) * (1 - Math.exp(-dt * (air ? 6 : 3))) : 0;
     if (!this.egoInit) this.egoL.copy(L);
-    else this.egoL.lerp(L, 1 - Math.exp(-dt / (air ? 0.8 : 0.05)));
+    else this.egoL.lerp(L, 1 - Math.exp(-dt / (air ? 0.12 : 0.05)));
     V.copy(phys.pos).addScaledVector(R, this.egoL.x).addScaledVector(up, this.egoL.y).addScaledVector(fw, this.egoL.z);
     // Blick: Rahmenrichtung, in der Luft mehr zur Flugrichtung; Ruckeln aus Wurzeln geglättet
     F.copy(fw);
@@ -100,7 +101,7 @@ export class ChaseCam {
     this.egoInit = true;
     cam.position.copy(V).addScaledVector(this.egoDir, 0.04);
     // leicht nach unten: am Boden zum Rahmen, in der Luft zur Welt (Horizont bleibt ruhig)
-    S.copy(up).multiplyScalar(-0.36 * (1 - ka)); S.y -= 0.42 * ka;
+    S.copy(up).multiplyScalar(-this.tief * (1 - ka)); S.y -= (this.tief + 0.06) * ka;
     cam.lookAt(W.copy(cam.position).add(this.egoDir).add(S));
     const rl = phys.crashed <= 0 ? (phys.lean || 0) * 0.5 * (1 - ka) : 0;
     this.roll += (rl - this.roll) * (1 - Math.exp(-dt * 6));
@@ -114,7 +115,7 @@ export class ChaseCam {
       QG.copy(cam.quaternion);
       ZB.copy(fw).negate();
       MB.makeBasis(R, up, ZB);
-      QF.setFromRotationMatrix(MB).multiply(QP.setFromAxisAngle(XA, -0.3));
+      QF.setFromRotationMatrix(MB).multiply(QP.setFromAxisAngle(XA, -0.9 * this.tief));
       cam.quaternion.slerpQuaternions(QG, QF, this.egoTw);
     }
     const ks = Math.min(1, Math.max(0, (phys.speed - 6) / 10));
