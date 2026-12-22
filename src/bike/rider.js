@@ -4,7 +4,7 @@
 // Der Fahrer wird über Knochen gestellt (pose.js); beim Sturz löst er sich als Puppe vom Rad.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { FABRIC, fabricPatch, loadFabric } from '../render/fabric.js';
+import { fabricPatch, loadFabric } from '../render/fabric.js';
 import { DebugBike } from './debugbike.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
@@ -66,19 +66,11 @@ diffuseColor.rgb = mix(vec3(0.03, 0.029, 0.028), vec3(0.36, 0.28, 0.2), tDust);`
   return m;
 }
 
-/** Stoff für Trikot (Jersey) und Shorts (gewebt): beidseitig (Saum und Ärmel offen), Gewebe aus fabric.js,
- *  weicher Glanz am Rand wie bei Funktionsstoff */
-function clothMaterial(kind) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
-  m.onBeforeCompile = (sh) => {
-    fabricPatch(sh, FABRIC[kind].toFixed(2));
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        totalEmissiveRadiance += diffuseColor.rgb * rim * 0.06;`);
-    egoClip(sh);
-  };
-  m.customProgramCacheKey = () => 'talsturm-cloth-' + kind;
+/** Körper mit Kleidung aus Bildern (v28, tools/blender_koerper.py): Trikot, Hose, Schuhe und Haut in einem Bild */
+function bodyMaterial(map) {
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.84, metalness: 0 });
+  m.onBeforeCompile = (sh) => { fabricPatch(sh, 'position.y > 0.08 && uv.x < 0.75 ? 0.66 : 1.0'); egoClip(sh); };
+  m.customProgramCacheKey = () => 'talsturm-koerper';
   return m;
 }
 
@@ -125,24 +117,24 @@ export class RiderBike {
 
   async load(base = import.meta.env.BASE_URL) {
     try {
-      const gltf = await new GLTFLoader().loadAsync(base + 'models/rider.glb');
-      this.build(gltf.scene);
+      const [gltf, map] = await Promise.all([new GLTFLoader().loadAsync(base + 'models/rider.glb'), new THREE.TextureLoader().loadAsync(`${base}models/menschen/fahrer.webp`)]);
+      map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+      this.build(gltf.scene, map);
     } catch (e) {
       console.warn('Fahrermodell fehlt, Ersatz bleibt', e);
     }
     return this.ready;
   }
 
-  build(scene) {
+  build(scene, map) {
     const get = (n) => scene.getObjectByName(n);
     const P = {};
     scene.traverse((o) => { if (o.name.startsWith('P_')) P[o.name.slice(2)] = o.position.clone(); });
-    const mat = riderMaterial(), body = riderMaterial(true), jersey = clothMaterial('jersey'), shorts = clothMaterial('jeans');
+    const mat = riderMaterial(), body = riderMaterial(true), man = bodyMaterial(map);
     loadFabric();
-    const isCloth = (o) => /Jersey|Shorts/.test(o.name) || (o.parent && /Jersey|Shorts/.test(o.parent.name));
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = isCloth(o) && o.geometry.attributes.uv ? (/Shorts/.test(o.name + (o.parent ? o.parent.name : '')) ? shorts : jersey) : o.isSkinnedMesh ? body : mat;
+      o.material = /RiderMensch/.test(o.name) ? man : o.isSkinnedMesh ? body : mat;
       o.castShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
       if (/^Tire/.test(o.name)) {   // eigenes Gummi je Reifen (Mitte und Radius aus dem Modell)

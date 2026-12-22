@@ -1,7 +1,8 @@
 # Fahrer für Talsturm (Stufe 2): Enduro-Fahrer mit Fullface-Helm, Brille, weitem Trikot, Shorts, Knieschonern,
 # Handschuhen und Schuhen, in Grundhaltung auf dem Rad aus blender_bike.py. Skelett mit 19 Knochen, Gewichte selbst
 # gerechnet (nächster Knochen, weich an den Gelenken). Export zusammen mit dem Rad als GLB.
-# Aufruf: Blender -b --factory-startup -P tools/blender_rider.py -- public/models/rider.glb [vorschau-praefix]
+# v28: Körper und Kleidung aus einer Rocketbox-Figur (blender_koerper.py), wenn MENSCH=<Ordner der Figur> gesetzt ist; Bild nach BILD.
+# Aufruf: MENSCH=.../Male_Adult_06 BILD=fahrer.png Blender -b --factory-startup -P tools/blender_rider.py -- public/models/rider.glb [vorschau-praefix]
 import math
 import os
 import sys
@@ -392,6 +393,18 @@ def main():
         for ob, c in parts:
             skin(ob, arm, B, c)
         rider = [p[0] for p in parts]
+    elif os.environ.get('MENSCH'):
+        from blender_koerper import body
+        man = body(os.environ['MENSCH'], J, os.environ['BILD'])
+        parts = [(arms(J, sleeves=False), LR('ForeArm', 'Hand')), (helmet(J), ['Head'])]
+        for ob, c in parts:
+            skin(ob, arm, B, c)
+        bake_ao([man, parts[1][0]])
+        man.parent = arm
+        man.modifiers.new('Skin', 'ARMATURE').object = arm
+        rider = [man] + [p[0] for p in parts]
+        for ob in rider:
+            print('TEIL', ob.name, count_tris([ob]))
     else:
         # v19: Körper, Trikot und Shorts aus der Stoffsimulation; v20: Helm aus blender_helmet.py
         cl = build_clothed(arm)
