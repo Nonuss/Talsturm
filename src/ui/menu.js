@@ -31,6 +31,7 @@ const KEYS = [
   ['Leertaste', 'halten federt ein, loslassen springt; hinter einer Kuppe loslassen pumpt'],
   ['R', 'neu aufsetzen'],
   ['C', 'Kamera wechseln'],
+  ['M', 'Trailkarte im Scirotrail, dort zu einer Station springen'],
   ['T', 'Ton an oder aus'],
   ['Esc', 'Pause'],
 ];
@@ -54,7 +55,7 @@ export class Menu {
 
   /** view: 'titel' | 'pause' | 'ergebnis' | 'einstellungen' | 'steuerung' | 'grafik' | 'rennen' | 'funde'; data: { best } für den Titel, Ergebnis aus race.result(). */
   show(view, data = {}) {
-    if (!SUB.has(view)) this.trail = [];
+    if (!SUB.has(view) || data.direkt) this.trail = [];
     else if (!data.back && this.view && this.view !== view) this.trail.push({ view: this.view, data: this.data });
     this.view = view; this.data = data;
     const R = this.root;
@@ -75,7 +76,8 @@ export class Menu {
 
   /** Esc: Unteransichten zurück, Pause weiter, Ergebnis ins Menü; im Titel nichts. */
   back() {
-    if (SUB.has(this.view)) { const p = this.trail.pop(); this.show(p?.view || 'titel', { ...p?.data, back: true }); }
+    if (this.data?.direkt) this.onWeiter?.();   // über den kleinen Knopf beim Fahren geöffnet
+    else if (SUB.has(this.view)) { const p = this.trail.pop(); this.show(p?.view || 'titel', { ...p?.data, back: true }); }
     else if (this.view === 'pause') this.onWeiter?.();
     else if (this.view === 'ergebnis') this.onMenu?.();
   }
@@ -209,13 +211,13 @@ export class Menu {
     this.root.append(box);
   }
 
-  _steuerung() {
+  _steuerung({ direkt }) {
     const box = h('div', 'm-panel m-keys');
     box.append(h('h2', 'm-head', 'Steuerung'));
     const dl = h('dl', 'm-keylist');
     for (const [k, v] of KEYS) dl.append(h('dt', '', k), h('dd', '', v));
     const nav = h('nav', 'm-list');
-    this._button('Zurück', '', () => this.back(), nav);
+    this._button(direkt ? 'Weiterfahren' : 'Zurück', '', () => this.back(), nav);
     box.append(dl, nav);
     this.root.append(box);
   }

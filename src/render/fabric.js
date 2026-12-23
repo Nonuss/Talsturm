@@ -31,7 +31,7 @@ export function fabricPatch(sh, kind) {
 varying vec3 vFP; varying vec3 vFN; varying float vFK;
 uniform sampler2D uJersey, uJeans;
 vec3 fabTri(sampler2D T, vec3 p) {
-  vec3 w = pow(abs(normalize(vFN)), vec3(4.0)); w /= w.x + w.y + w.z;
+  vec3 w = pow(abs(vFN) / max(length(vFN), 1e-4), vec3(4.0)) + 1e-5; w /= w.x + w.y + w.z;
   return texture2D(T, p.zy).rgb * w.x + texture2D(T, p.xz).rgb * w.y + texture2D(T, p.xy).rgb * w.z;
 }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
@@ -42,8 +42,10 @@ if (vFK < 0.9 && fabF > 0.0) {
   diffuseColor.rgb *= mix(1.0, clamp(pow(fab.b / max(fabM, 0.05), 2.2), 0.4, 1.9), fabF);
 }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (dot(vNormal, vNormal) < 1e-8) normal = vec3(0.0, 0.0, 1.0);   // Normieren von null ergibt eine ungültige Zahl
 if (vFK < 0.9 && fabF > 0.0) {
   vec2 fg = (fab.rg - 0.5) * 5.0 * fabF;
-  normal = normalize(normal + fg.x * normalize(dFdx(vViewPosition)) + fg.y * normalize(dFdy(vViewPosition)));
+  vec3 fx = dFdx(vViewPosition), fy = dFdy(vViewPosition);
+  normal = normalize(normal + fg.x * fx / max(length(fx), 1e-6) + fg.y * fy / max(length(fy), 1e-6));
 }`);
 }

@@ -22,7 +22,9 @@ uniform vec2 uRes; varying vec2 vUv;
 vec3 vpos(vec2 uv){ float d = texture2D(tDepth, uv).x; vec4 c = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return c.xyz / c.w; }
 float coc(float d){ return clamp(abs(d - uFocus) / max(d, 0.1) * uDof, 0.0, 1.0) * 9.0; }
 float gAoK;
-vec3 colAt(vec2 uv){ return texture2D(tDiffuse, uv).rgb * mix(1.0, texture2D(tAO, uv).r, gAoK); }
+// Ungültige Bildpunkte (NaN, unendlich) hier abfangen: das Leuchten danach würde aus einem einzigen ein schwarzes Bild machen
+vec3 heil(vec3 c){ return any(isnan(c)) || any(isinf(c)) ? vec3(0.0) : clamp(c, 0.0, 1000.0); }
+vec3 colAt(vec2 uv){ float ao = texture2D(tAO, uv).r; return heil(texture2D(tDiffuse, uv).rgb) * mix(1.0, isnan(ao) ? 1.0 : ao, gAoK); }
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec3 vp = vpos(vUv);
@@ -75,7 +77,7 @@ void main(){
     float airW = texture2D(tDepth, vUv).x >= 0.99999 ? 1.0 : smoothstep(15.0, 400.0, dist);
     col += uSunCol * (acc / wsum) * fall * airW;
   }
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(heil(col), 1.0);
 }`;
 
 // Farblook nach der Tonkurve: sanfte S-Kurve, Schatten kühl, Lichter warm, leichte Vignette

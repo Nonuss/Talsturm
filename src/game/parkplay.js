@@ -9,6 +9,7 @@ import { loadPeople } from '../render/people.js';
 import { GuestView } from '../render/guests.js';
 import { Riders } from '../trail/park/riders.js';
 import { GUEST_ID } from '../trail/park/guests.js';
+import { stopAt } from '../trail/park/stops.js';
 
 // Einstieg je Station: welcher Lift fährt von hier bergauf
 const BOARD = { gondelTal: 'gondel1', gondelMittel: 'gondel2', sesselTal: 'sessel' };
@@ -93,21 +94,27 @@ export class ParkPlay {
 
   /** Aussteigen an der Bergstation: neben der Station auf dem Platz, Blick zum ersten Trail. */
   finish() {
-    const L = this.ride.L, S = L.B, P = this.line.plazas[S.plaza];
-    this.ride = null;
-    // Ausstieg: von der Station zum Einstieg des ersten Trails hin, so weit draußen,
-    // dass auch die Verfolgerkamera nicht im Gebäude steht; Blick zum Einstieg
-    const trail = this.line.trails.find((t) => t.from === S.plaza) || this.line.trails[0];
-    const e = trail.at(trail.stripA + 4);
-    let dx = e.x - S.x, dz = e.z - S.z;
-    const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-    const reach = Math.min(Math.max(S.w, S.l) + 8, dl - 3), x = S.x + dx * reach, z = S.z + dz * reach;
-    this.phys.reset(-z, x, Math.atan2(e.x - x, -(e.z - z)));
-    const n = trail.nearest(x, z);
-    this.loop.path = trail; this.loop.ps = n.s; this.loop.s = n.s; this.loop.acc = 0;
-    if (this.loop.prev) this.loop.prev.ok = false;
-    this.hud.toast(`${P.name}. Fahr in einen Trail, die Schilder zeigen den Weg.`, 5);
-    this.hintAt = S;
+    const L = this.ride.L;
+    this.stop(L.def.to);
+    this.hud.toast(`${this.line.plazas[L.B.plaza].name}. Fahr in einen Trail, die Schilder zeigen den Weg.`, 5);
+    this.hintAt = L.B;
+  }
+
+  /** An den Haltepunkt einer Station stellen (nach der Liftfahrt oder über die Trailkarte), eine Fahrt endet dabei. */
+  stop(id) {
+    const q = stopAt(this.line, id), l = this.loop;
+    this.ride = null; this.hintAt = null;
+    this.phys.reset(-q.z, q.x, q.heading);
+    l.path = q.trail; l.ps = q.s; l.s = q.trail.mainS ? q.trail.mainS(q.s) : q.s; l.acc = 0;
+    if (l.prev) l.prev.ok = false;
+  }
+
+  /** Sprung über die Trailkarte; an Stationen mit Lift bergauf kommt der Hinweis zum Einsteigen von selbst. */
+  springe(id) {
+    this.stop(id);
+    if (BOARD[id]) return;
+    this.hintAt = STATIONS[id];
+    this.hud.toast(`${this.line.plazas[STATIONS[id].plaza].name}. Fahr in einen Trail, die Schilder zeigen den Weg.`, 5);
   }
 
   /** Hinweis beim Ankommen an einer Station mit Lift bergauf. */
@@ -125,7 +132,7 @@ export class ParkPlay {
    * Kamera in der Kabine: sitzend, Blick die Trasse hinauf, leicht nach unten; ruhiges Schaukeln.
    * Rückgabe: Mitte der Kabine als Vektor (für das Nachladen der Welt), oder null ohne Fahrt.
    */
-  camera(cam) {
+  rideCam(cam) {   // nicht „camera“: so heißt schon das Feld
     if (!this.ride) return null;
     const c = this.cabin(), L = this.ride.L, gondel = L.def.kind === 'gondel';
     const sway = Math.sin(this.time * 0.9) * 0.02;

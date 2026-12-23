@@ -6,7 +6,10 @@
   --text: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
-body.menu-open #hud { visibility: hidden; }
+body.menu-open #hud, body.menu-open #steuerung, body.karte #steuerung { visibility: hidden; }
+#steuerung { position: fixed; left: 16px; bottom: 16px; z-index: 5; padding: 8px 12px; border: 0; border-radius: 2px; background: rgba(23,33,27,.55); color: var(--papier); font: 600 13px/1 var(--text); cursor: pointer; transition: background .2s; }
+#steuerung:hover, #steuerung:focus-visible { background: rgba(23,33,27,.9); }
+#steuerung:focus-visible { outline: 2px solid var(--farn); outline-offset: 2px; }
 
 .menu { position: fixed; inset: 0; z-index: 10; display: flex; color: var(--papier); font: 400 16px/1.4 var(--text); }
 .menu[hidden] { display: none; }
@@ -70,6 +73,7 @@ body.menu-open #hud { visibility: hidden; }
 .m-card .m-btn:focus-visible { box-shadow: 0 0 0 2px var(--papier), 0 0 0 4px var(--wald); }
 
 /* Steuerung */
+.m-keys { max-width: 800px; padding-block: 20px; margin-block: auto; }
 .m-keylist { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 24px; font-size: 15px; }
 .m-keylist dt { font: 600 14px/1.5 var(--mono); color: var(--farn); }
 .m-keylist dd { margin: 0; }

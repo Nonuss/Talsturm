@@ -269,11 +269,16 @@ attachKeys(keys, (code) => {
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
   if (code === 'KeyM' && pmap && !(phys.crashed > 0)) {   // Karte raus oder weg; solange sie offen ist, steht das Rad
-    const open = pmap.toggle();
-    if (open) hud.toast('Trailkarte. M steckt sie wieder ein.', 3);
+    if (pmap.toggle()) hud.toast('M steckt die Karte wieder ein.', 2);
+    document.body.classList.toggle('karte', pmap.open);
+    canvas.style.cursor = '';
     return;
   }
-  if (pmap && pmap.open) return;
+  if (pmap && pmap.open) {
+    const l = /^Digit[1-9]$/.test(code) && pmap.zahl(Number(code.slice(5)));
+    if (l) springe(l.id);
+    return;
+  }
   if (park && park.ride) return;   // in der Kabine: nur Leertaste (aussteigen) und Esc
   if (code === 'KeyR' && !(race && race.state === 'countdown')) { loop.place(loop.ps, true, false, loop.path); tricks.reset(); specials.reset(); }
   else if (code === 'Space' && park && park.space()) { cam.init = false; cam.egoInit = false; }
@@ -285,6 +290,26 @@ attachKeys(keys, (code) => {
     const msg = specials.start(SPECIAL_KEYS[code], phys, terrain, a);
     if (msg) tricks.flash = { text: msg, t: 1.4 };
   }
+});
+// Trailkarte: Station unter der Maus hervorheben, Klick springt hin
+function springe(id) {
+  if (races.cur) races.abort();
+  raceSel = null;
+  park.springe(id);
+  tricks.reset(); specials.reset(); lastTrail = null; cam.init = false; cam.egoInit = false;
+  if (pmap.open) pmap.toggle();
+  document.body.classList.remove('karte'); canvas.style.cursor = '';
+}
+if (pmap) {
+  const unter = (e) => { const r = canvas.getBoundingClientRect(); return pmap.pick((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); };
+  canvas.addEventListener('pointermove', (e) => { if (pmap.open && !menu.visible) canvas.style.cursor = unter(e) ? 'pointer' : ''; });
+  canvas.addEventListener('click', (e) => { const l = pmap.open && !menu.visible && unter(e); if (l) springe(l.id); });
+}
+// Kleiner Knopf unten: zeigt die Steuerung und danach geht die Fahrt weiter
+document.getElementById('steuerung').addEventListener('click', (e) => {
+  e.currentTarget.blur();   // sonst löst die Leertaste beim Fahren den Knopf aus
+  if (menu.visible || laden.isOpen || auto) return;
+  paused = true; menu.show('steuerung', { direkt: true });
 });
 // Bikepark: Start auf dem Gipfel (auch Neustart aus dem Menü); bergauf geht es mit den Liften (parkplay.js)
 let raceSel = null;   // gewähltes Zeitrennen: Neustart setzt wieder vor dessen Startbogen
@@ -338,14 +363,14 @@ function view(dt) {
   // Lift: Kamera in der Kabine, Fahrer und Rad warten unsichtbar an der Talstation, die Welt lädt bergauf nach
   bike.root.visible = !(park && park.ride) && !(pmap && pmap.shown && cam.egoOn);
   if (pmap) {
-    if (park && park.ride) { const c = park.cabin(); Object.assign(youDir, { x: c.x, z: c.z, dx: c.dirX, dz: c.dirZ }); }
-    else Object.assign(youDir, { x: phys.pos.x, z: phys.pos.z, dx: Math.sin(phys.heading), dz: -Math.cos(phys.heading) });
+    if (park && park.ride) { const c = park.cabin(); Object.assign(youDir, { x: c.x, z: c.z, dx: c.dirX, dz: c.dirZ, path: null, s: 0 }); }
+    else Object.assign(youDir, { x: phys.pos.x, z: phys.pos.z, dx: Math.sin(phys.heading), dz: -Math.cos(phys.heading), path: loop.path, s: loop.ps });
     pmap.update(dtMap, youDir);
     const fe = pmap.open || pmap.shown;   // Ego-Sicht, solange die Karte in der Hand ist
     if (fe !== !!cam.forceEye) { cam.forceEye = fe; cam.init = false; cam.egoInit = false; }
   }
   if (park && park.ride) {
-    const c = park.camera(camera);
+    const c = park.rideCam(camera);
     world.update(camera.position, -c.z, c, camera, true);
     sound.mute(true);
     dust.update(dt, camera, renderer.domElement.height);

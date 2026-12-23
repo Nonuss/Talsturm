@@ -27,7 +27,6 @@
     #hud .score { position: absolute; left: 20px; top: 18px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
     #hud .score b { font-size: 26px; font-variant-numeric: tabular-nums; }
     #hud .score small { opacity: .8; margin-left: 6px; }
-    #hud .keys { position: absolute; left: 16px; right: 150px; bottom: 14px; font-size: 12px; opacity: .85; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
     #hud.is-race .score { display: none; }
     #hud .race-clock { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); font: 600 30px/1 "JetBrains Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums; padding: 6px 12px; background: rgba(23,33,27,.78); border-radius: 2px; }
@@ -56,8 +55,8 @@
     <div data-trick><div class="now"></div><div class="chain"></div><div class="pts"></div><div class="flash"></div></div>
     <div class="score"><b data-score>0</b><small>Punkte</small></div>
     <div class="num"><div><b data-speed>0</b><small>km/h</small></div><div><span data-dist>0</span><small>m</small></div></div>
-    <div class="keys">W treten · S bremsen · A D lenken, in der Luft drehen · Pfeil runter Manual, in der Luft Backflip · Pfeil hoch Nose Manual, in der Luft Frontflip · Shift am Boden driften, in der Luft mit Pfeil Pose · 1 bis 0 Spezialtricks in der Luft · Leertaste halten federt ein, loslassen springt, hinter einer Kuppe loslassen pumpt · R neu aufsetzen · C Kamera · T Ton · Esc Pause</div>
   </div>
+  <button id="steuerung" type="button">Steuerung</button>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

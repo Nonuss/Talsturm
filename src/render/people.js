@@ -8,6 +8,7 @@ import { FABRIC, fabricPatch } from './fabric.js';
 import { Q } from '../quality.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../mathutil.js';
+import { fixNormals } from './normals.js';
 
 const PARENT = { Hips: null, Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck' };
 for (const s of ['L', 'R']) Object.assign(PARENT, { [`UpperArm${s}`]: 'Chest', [`ForeArm${s}`]: `UpperArm${s}`, [`Hand${s}`]: `ForeArm${s}`, [`Thigh${s}`]: 'Hips', [`Shin${s}`]: `Thigh${s}`, [`Foot${s}`]: `Shin${s}` });
@@ -117,6 +118,7 @@ export function loadPeople(base = import.meta.env.BASE_URL) {
         const p16 = take(Int16Array, r.n * 3), uv = take(Uint16Array, r.n * 2), nr = take(Int8Array, r.n * 4), si = take(Uint8Array, r.n * 4), sw = take(Uint8Array, r.n * 4), idx = take(Uint16Array, r.i);
         const p = new Float32Array(r.n * 3);
         for (let i = 0; i < p.length; i++) p[i] = p16[i] / 16000;
+        fixNormals(p, idx, nr);
         lod[k] = { n: r.n, p, uv, nr, si: si.map((v) => order[v]), sw, idx };
       }
       return { name: f.name, kind: f.kind, mean: f.mean, near: lod.nah, far: lod.fern, J: Object.fromEntries(Object.entries(f.joint).map(([k, v]) => [k, V3(v)])) };

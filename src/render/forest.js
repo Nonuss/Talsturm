@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { ultraTrees } from './ultratrees.js';
 import { classify, ultraForest } from './ultra.js';
-import { leafMaterial } from './ultraflora.js';
+import { leafMaterial, laubTextur } from './ultraflora.js';
+import { laubbaum } from './laubbaum.js';
+import { SUN_DIR } from './sky.js';
 import { TreePool } from './treepool.js';
 
-const FIRS = ['TreeA', 'TreeB', 'TreeC'], ONE = [1, 1, 1];
+const FIRS = ['TreeA', 'TreeB', 'TreeC'], LAUB = { BeechA: 51, BeechB: 67 }, ONE = [1, 1, 1];
 // Helligkeit je Baum verschieden, dazu Tönung der Welt (biome.js)
 function treeTint(t, out) {
   const k = 0.82 + 0.3 * (((t.x * 0.37 + t.z * 0.71) % 1 + 1) % 1), w = t.tint || ONE;
@@ -32,7 +34,7 @@ export class Forest {
   /** Ultra: Fotomaterialien und Gegenlicht im Laub (ultra.js) */
   setUltra(u, sunDir) {
     this.ultra = u; ultraForest(this.mat, u, sunDir);
-    if (u.flora) this.leaf = { nadel: leafMaterial(u.flora.tex.nadel, sunDir), laub: leafMaterial(u.flora.tex.laub, sunDir) };
+    if (u.flora) this.leaf = { nadel: leafMaterial(u.flora.tex.nadel, sunDir), laub: leafMaterial(u.flora.tex.laub, sunDir, undefined, true) };
   }
 
   /** Gruppe mit allen Instanzen eines Trailstücks. */
@@ -98,12 +100,17 @@ export class Forest {
   }
 
   // Stufen je Baumart: Ultra nah die Fotokarten (ultraflora.js), mittel die feine Fichte; sonst nah das Modell.
-  // Fern überall die grobe Fichte mit rund 480, ganz fern mit rund 70 Dreiecken. Buchen bleiben, wie sie sind.
+  // Fern überall die grobe Fichte mit rund 480, ganz fern mit rund 70 Dreiecken. Laubbäume auf jeder Stufe aus Ästen und Blattkarten (laubbaum.js).
   _levels(name) {
     const v = FIRS.indexOf(name), base = this.models[name], cls = (g) => { if (this.ultra) classify('Tree', g); return { geo: g }; };
     base.computeBoundingBox();
+    if (LAUB[name]) {
+      const M = this.leaf?.laub || (this.laub ||= leafMaterial(laubTextur(), SUN_DIR, undefined, true));
+      const teil = (fern) => { const g = laubbaum(name, LAUB[name], fern); return [cls(g.trunk), { geo: g.leaf, mat: M.mat, depth: M.depth }]; };
+      return { near: teil(false), far: teil(true), height: base.boundingBox.max.y };
+    }
     const height = base.boundingBox.max.y, fl = this.leaf && this.ultra.flora.models[name];
-    const L = fl && (/^Beech/.test(name) ? this.leaf.laub : this.leaf.nadel);
+    const L = fl && this.leaf.nadel;
     const near = fl ? [cls(fl.trunk), { geo: fl.leaf, mat: L.mat, depth: L.depth }] : [cls(this.q.ultra && v >= 0 ? ultraTrees(this.models, 0)[v] : base)];
     if (v < 0) return { near, far: [cls(base)], height };
     return { near, mid: this.q.ultra ? [cls(ultraTrees(this.models, 1)[v])] : null, far: [cls(ultraTrees(this.models, 2)[v])], last: [cls(ultraTrees(this.models, 3)[v])], height };

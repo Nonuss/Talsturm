@@ -1,297 +1,232 @@
-// Scirotrail: Trailkarte als Bild (Canvas), wie eine Panoramakarte aus dem Tal: Gipfel oben, Tal unten,
-// die Länge gestaucht, die Breite gestreckt. Grund einmal zeichnen (Relief, Wald, Trails, Lifte, Plätze),
-// darüber je Aufruf der Punkt „Du bist hier“.
+// Scirotrail: Trailkarte als Bild (Canvas), wie eine gedruckte Panoramakarte aus dem Tal: Gipfel oben, Tal unten, der Berg wird
+// nach unten breiter. Lage und Beschriftung kommen aus maplayout.js (dort ist sichergestellt, dass sich nichts überschneidet).
 import { parkHill, forestDensity } from '../terrain/parkterrain.js';
 import { mulberry32 } from '../mathutil.js';
 import { axisY } from '../trail/park/park.js';
+import { MAP_W, MAP_H, BAND, TOP, FONT, toMap, fromMap, kxAt, trailLines, mapLabels } from './maplayout.js';
 
-export const MAP_W = 1200, MAP_H = 2000;
-const TOP = 210, BOT = 1760, S0 = -40, S1 = 3540, KX = 2.15, CX = MAP_W / 2;
-const KS = (BOT - TOP) / (S1 - S0);
+export { MAP_W, MAP_H };
 export const DIFF = {
-  gruen: { c: '#3E9B4F', t: 'Leicht' },
-  blau: { c: '#2E6FD0', t: 'Mittel' },
-  rot: { c: '#D23B2E', t: 'Schwer' },
+  gruen: { c: '#2F8A43', t: 'Leicht' },
+  blau: { c: '#2A67C9', t: 'Mittel' },
+  rot: { c: '#CB3528', t: 'Schwer' },
   schwarz: { c: '#16191A', t: 'Sehr schwer' },
 };
-const PAPER = '#EEE9DD', INK = '#17211B', FERN = '#C6D64A';
-const TITLE = '800 120px "Big Shoulders Stencil Display", sans-serif';
+const PAPER = '#EEE9DD', INK = '#17211B', FERN = '#C6D64A', CREME = '#FFFDF5', LEHM = '#A8552C';
 
-/** Weltpunkt (x, z) auf die Karte. */
-export const toMap = (x, z) => [CX + x * KX, TOP + (-z - S0) * KS];
-
-/** Grund der Karte: Papier, Relief, Wald, Lifte, Trails, Plätze, Schrift, Legende. */
+/** Karte zeichnen. Rückgabe: { cv, labels } (labels mit Flächen für den Klick). */
 export function drawParkMap(line, lifts, pois = []) {
   const cv = document.createElement('canvas');
   cv.width = MAP_W; cv.height = MAP_H;
   const g = cv.getContext('2d');
-  paper(g);
-  relief(g, line);
-  const mask = trailMask(line, lifts);
-  forest(g, line, mask);
-  for (const t of line.trails) trail(g, t);
-  plazas(g, line);
+  const { labels, marks } = mapLabels(line, lifts, pois, (font, text) => { g.font = font; return g.measureText(text).width; });
+  himmel(g);
+  berg(g, line);
+  wald(g, line, lifts, marks, labels);
+  for (const P of Object.values(line.plazas)) platz(g, P);
+  // erst alle hellen Ränder, dann die Farben: so bleiben Kreuzungen sauber
+  g.lineCap = g.lineJoin = 'round';
+  for (const [w, farbe] of [[17, () => 'rgba(255,253,245,0.96)'], [9.5, (t) => DIFF[t.diff].c]]) for (const [t, pts] of trailLines(line)) { g.strokeStyle = farbe(t); g.lineWidth = w; zug(g, pts); g.stroke(); }
   for (const L of lifts) lift(g, L);
-  labels(g, line, lifts, pois);
-  header(g);
-  legend(g);
-  folds(g);
-  return cv;
+  for (const l of labels) if (l.strich) for (const [w, c] of [[9, CREME], [4, INK]]) { g.strokeStyle = c; g.lineWidth = w; zug(g, [l.at, l.strich]); g.stroke(); }
+  for (const m of marks) zeichen(g, m);
+  for (const l of labels) schild(g, l);
+  titel(g);
+  leiste(g);
+  papier(g);
+  return { cv, labels };
 }
 
-function paper(g) {
-  g.fillStyle = PAPER;
-  g.fillRect(0, 0, MAP_W, MAP_H);
-  // Papierfaser: feines Rauschen
-  const rnd = mulberry32(31);
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = rnd() < 0.5 ? 'rgba(120,100,70,0.05)' : 'rgba(255,255,255,0.18)';
-    g.fillRect(rnd() * MAP_W, rnd() * MAP_H, 1 + rnd() * 2, 1);
-  }
+function zug(g, pts) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); }
+
+/** Gratlinie über die ganze Breite: Höhe y0, Ausschlag h, fest je Zahl. */
+function grat(g, seed, y0, h, farbe) {
+  const r = mulberry32(seed), P = Array.from({ length: 5 }, () => [r() * 6.28, r()]);
+  g.beginPath(); g.moveTo(0, MAP_H);
+  for (let x = 0; x <= MAP_W; x += 12) { let y = 0; P.forEach(([p, a], i) => { const f = 2 ** i * 0.0021; y += (1 - Math.abs(Math.sin(x * f + p)) * 1.5) * (0.6 + 0.4 * a) / 1.75 ** i; }); g.lineTo(x, y0 - y * h * 0.5); }
+  g.lineTo(MAP_W, MAP_H); g.closePath(); g.fillStyle = farbe; g.fill();
 }
 
-/** Relief: Licht von links oben, Wiesen hell, Flanken grau; in kleinem Raster gerechnet, weich hochskaliert. */
-function relief(g, line) {
-  const C = 4, nx = Math.ceil(MAP_W / C), ny = Math.ceil((BOT - TOP + 60) / C);
-  const img = new ImageData(nx, ny), d = img.data;
-  const h = new Float32Array((nx + 1) * (ny + 1));
+function himmel(g) {
+  const v = g.createLinearGradient(0, 0, 0, 900); v.addColorStop(0, '#B9D3DC'); v.addColorStop(0.55, '#E3E7DF'); v.addColorStop(1, PAPER);
+  g.fillStyle = v; g.fillRect(0, 0, MAP_W, MAP_H);
+  grat(g, 11, 430, 190, '#BECDCF'); grat(g, 23, 560, 170, '#A6BBB6'); grat(g, 37, 800, 190, '#8FAA93'); grat(g, 52, 1180, 210, '#7E9E74');
+}
+
+/** Umriss des Bergs: Kuppe über dem Gipfel, Flanken etwas außerhalb der äußersten Trails. */
+function umriss(g) {
+  const r = mulberry32(8), z = Array.from({ length: 40 }, () => (r() - 0.5) * 16), rand = (s) => { const q = Math.max(0, s) / 230, i = Math.floor(q), f = (q - i) * (q - i) * (3 - 2 * (q - i)); return 264 + (z[i % 40] * (1 - f) + z[(i + 1) % 40] * f) * 1.3; };
+  g.beginPath(); g.moveTo(MAP_W / 2, TOP - 78);
+  const seite = (q) => { const P = []; for (let s = 40; s <= 4100; s += 20) P.push([toMap(q * rand(s), -s)[0], toMap(0, -s)[1]]); return P; };
+  g.bezierCurveTo(MAP_W / 2 + 230, TOP - 70, seite(1)[0][0] - 190, TOP - 30, ...seite(1)[0]);
+  for (const p of seite(1)) g.lineTo(...p);
+  for (const p of seite(-1).reverse()) g.lineTo(...p);
+  g.bezierCurveTo(seite(-1)[0][0] + 190, TOP - 30, MAP_W / 2 - 230, TOP - 70, MAP_W / 2, TOP - 78);
+  g.closePath();
+}
+
+/** Bergkörper mit Relief: Licht von links oben, oben karg und gelblich, unten saftig, unter Wald dunkler. */
+function berg(g, line) {
+  const C = 6, y0 = TOP - 84, nx = Math.ceil(MAP_W / C), ny = Math.ceil((MAP_H - y0) / C), W1 = nx + 1;
+  let h = new Float32Array(W1 * (ny + 1)); const wood = new Float32Array(W1 * (ny + 1));
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const x = (i * C - CX) / KX, s = (TOP - 30 + j * C - TOP) / KS + S0;
-    h[j * (nx + 1) + i] = parkHill(x, -s) - axisY(s);   // ohne das Gefälle der Achse, nur Rücken und Mulden
+    const [x, s] = fromMap(i * C, y0 + j * C), k = j * W1 + i;
+    if (Math.abs(x) > 330) continue;
+    h[k] = parkHill(x, -s) - axisY(s);   // ohne das Gefälle der Achse, nur Rücken und Mulden
+    wood[k] = Math.min(1, forestDensity(line, x, Math.max(0, s)) * 30);
   }
+  // zweimal glätten: große Formen statt Streifen
+  for (const F of [h, h, wood, wood]) { const o = F.slice(); for (let j = 1; j < ny; j++) for (let i = 2; i < nx - 1; i++) { const k = j * W1 + i; F[k] = (o[k] * 2 + o[k - 1] + o[k + 1] + o[k - 2] + o[k + 2] + o[k - W1] + o[k + W1]) / 8; } }
+  const img = new ImageData(nx, ny), d = img.data;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const x = (i * C - CX) / KX, s = (j * C - 30) / KS + S0;
-    const k = j * (nx + 1) + i, hx = (h[k + 1] - h[k]) / (C / KX), hs = (h[k + nx + 1] - h[k]) / (C / KS);
-    // Hang fällt mit s; Licht aus Richtung (-1, -1) auf der Karte
-    const slope = Math.hypot(hx, hs);
-    const lit = 1 + 3.2 * (-hx * 0.75 - hs * 0.45);
-    const rock = Math.min(1, Math.max(0, (Math.abs(x) - 225) / 30)) * Math.min(1, slope * 0.8);
-    const dens = forestDensity(line, x, s) * 30;
-    const wood = Math.min(1, dens);
-    let r = 196 - 40 * wood, gg = 206 - 26 * wood, b = 150 - 30 * wood;
-    r += (178 - r) * rock; gg += (176 - gg) * rock; b += (168 - b) * rock;
-    const f = Math.max(0.84, Math.min(1.1, lit));
-    const o = (j * nx + i) * 4;
-    d[o] = r * f; d[o + 1] = gg * f; d[o + 2] = b * f;
-    // Rand der Karte läuft ins Papier aus
-    const fx = Math.min(i * C, MAP_W - i * C) / 70;
-    d[o + 3] = 255 * Math.max(0, Math.min(1, fx)) * Math.max(0, Math.min(1, Math.min(j * C, ny * C - j * C) / 40));
+    const k = j * W1 + i, [x, s] = fromMap(i * C, y0 + j * C), hx = (h[k + 1] - h[k]) * kxAt(s) / C, hs = (h[k + W1] - h[k]) / 16;
+    const f = Math.max(0.86, Math.min(1.09, 1 - hx * 0.55 - hs * 1.1)), t = Math.max(0, Math.min(1, s / 3500)), w = wood[k], o = (j * nx + i) * 4;
+    const fels = Math.min(1, Math.max(0, (Math.abs(x) - 222) / 34)) * 0.75 * (1 - t * 0.6);
+    let r = 216 - 34 * t, gg = 214 - 6 * t, b = 160 - 22 * t;
+    r += (146 - r) * w * 0.62; gg += (176 - gg) * w * 0.62; b += (112 - b) * w * 0.62;
+    r += (176 - r) * fels; gg += (176 - gg) * fels; b += (166 - b) * fels;
+    d[o] = r * f; d[o + 1] = gg * f; d[o + 2] = b * f; d[o + 3] = 255;
   }
-  const tmp = document.createElement('canvas');
-  tmp.width = nx; tmp.height = ny;
-  tmp.getContext('2d').putImageData(img, 0, 0);
-  g.save();
-  g.imageSmoothingEnabled = true;
-  g.globalAlpha = 0.92;
-  g.drawImage(tmp, 0, TOP - 30, nx * C, ny * C);
-  g.restore();
+  const tmp = document.createElement('canvas'); tmp.width = nx; tmp.height = ny; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.save(); g.shadowColor = 'rgba(40,55,40,0.4)'; g.shadowBlur = 34; g.shadowOffsetX = 8; umriss(g); g.fillStyle = '#9DB37C'; g.fill(); g.restore();
+  g.save(); umriss(g); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(tmp, 0, y0, nx * C, ny * C); g.restore();
+  g.save(); umriss(g); g.strokeStyle = 'rgba(60,75,50,0.35)'; g.lineWidth = 3; g.stroke(); g.restore();
 }
 
-/** Wo Trails, Lifte und Plätze liegen (dort keine Bäume), als Bild in Kartengröße. */
-function trailMask(line, lifts) {
-  const cv = document.createElement('canvas');
-  cv.width = MAP_W; cv.height = MAP_H;
-  const g = cv.getContext('2d');
-  g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.lineWidth = 22;
-  for (const t of line.trails) { g.beginPath(); path(g, t); g.stroke(); }
-  g.lineWidth = 16;
-  for (const L of lifts) { const [a, b] = [toMap(L.A.x, L.A.z), toMap(L.B.x, L.B.z)]; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
-  for (const P of Object.values(line.plazas)) { const [x, y] = toMap(P.x, -P.s); g.beginPath(); g.ellipse(x, y, P.r * KX + 14, P.r * KS + 14, 0, 0, 7); g.fill(); }
-  return g.getImageData(0, 0, MAP_W, MAP_H).data;
-}
-
-/** Wald als kleine Bäume mit Schatten, Dichte aus dem Gelände. */
-function forest(g, line, mask) {
-  const rnd = mulberry32(77), step = 13;
-  const list = [];
-  for (let py = TOP - 10; py < BOT + 20; py += step * 0.8) for (let px = 20; px < MAP_W - 20; px += step) {
-    const x = px + (rnd() - 0.5) * step, y = py + (rnd() - 0.5) * step;
-    const wx = (x - CX) / KX, s = (y - TOP) / KS + S0;
-    if (Math.abs(wx) > 245 || y < TOP + 6) continue;
-    const p = Math.min(0.95, forestDensity(line, wx, s) * 30);
-    if (rnd() > p) continue;
-    const mi = (Math.round(y) * MAP_W + Math.round(x)) * 4 + 3;
-    if (mask[mi] > 0) continue;
-    list.push([x, y, 0.8 + rnd() * 0.5, rnd()]);
+/** Kleine Fichten mit Schatten; frei bleiben Trails, Lifte, Plätze und Schilder. */
+function wald(g, line, lifts, marks, labels) {
+  const cv = document.createElement('canvas'); cv.width = MAP_W / 4; cv.height = MAP_H / 4;
+  const m = cv.getContext('2d', { willReadFrequently: true }); m.scale(0.25, 0.25); m.lineCap = m.lineJoin = 'round';
+  m.lineWidth = 34; for (const pts of trailLines(line).values()) { zug(m, pts); m.stroke(); }
+  m.lineWidth = 26; for (const L of lifts) { zug(m, seil(L)); m.stroke(); }
+  for (const P of Object.values(line.plazas)) { const [x, y] = toMap(P.x, -P.s); m.beginPath(); m.ellipse(x, y, P.r * kxAt(P.s) + 20, 52, 0, 0, 7); m.fill(); }
+  for (const l of labels) m.fillRect(l.box[0] - 8, l.box[1] - 4, l.box[2] - l.box[0] + 16, l.box[3] - l.box[1] + 30);
+  for (const q of marks) m.fillRect(q.at[0] - 40, q.at[1] - 34, 80, 90);
+  const mask = m.getImageData(0, 0, cv.width, cv.height).data, r = mulberry32(77), list = [];
+  for (let py = TOP + 20; py < BAND - 8; py += 15) for (let px = 60; px < MAP_W - 60; px += 21) {
+    const x = px + (r() - 0.5) * 20, y = py + (r() - 0.5) * 14, [wx, s] = fromMap(x, y);
+    if (Math.abs(wx) > 246 || r() > Math.min(0.92, forestDensity(line, wx, s) * 30)) continue;
+    if (mask[(Math.floor(y / 4) * cv.width + Math.floor(x / 4)) * 4 + 3] > 0) continue;
+    list.push([x, y, 0.8 + r() * 0.55, r()]);
   }
   list.sort((a, b) => a[1] - b[1]);
   for (const [x, y, k, v] of list) {
-    const w = 6 * k, h = 15 * k;
-    g.fillStyle = 'rgba(30,40,25,0.25)';
-    g.beginPath(); g.ellipse(x + 4, y + 1, w * 0.9, 2.5, 0, 0, 7); g.fill();
-    g.fillStyle = v < 0.5 ? '#2F5A35' : '#386940';
-    g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w, y); g.lineTo(x - w, y); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(255,255,220,0.18)';
-    g.beginPath(); g.moveTo(x, y - h); g.lineTo(x, y); g.lineTo(x - w, y); g.closePath(); g.fill();
+    const w = 9.5 * k, h = 25 * k;
+    g.fillStyle = 'rgba(30,45,28,0.26)'; g.beginPath(); g.ellipse(x + 6, y, w * 0.95, 4, 0, 0, 7); g.fill();
+    g.fillStyle = v < 0.5 ? '#2F5A35' : '#3A6B41'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w, y); g.lineTo(x - w, y); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(240,248,200,0.2)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x, y); g.lineTo(x - w, y); g.closePath(); g.fill();
   }
 }
 
-function path(g, t) {
-  for (let i = 0; i <= t.end; i += 3) { const [x, y] = toMap(t.X[i], t.Z[i]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
-  const [x, y] = toMap(t.X[t.end], t.Z[t.end]);
-  g.lineTo(x, y);
-}
-
-function trail(g, t) {
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(255,253,245,0.95)'; g.lineWidth = 9;
-  g.beginPath(); path(g, t); g.stroke();
-  g.strokeStyle = DIFF[t.diff].c; g.lineWidth = 5;
-  if (t.diff === 'schwarz') g.setLineDash([]);
-  g.beginPath(); path(g, t); g.stroke();
-}
+const seil = (L) => Array.from({ length: 21 }, (_, i) => toMap(L.A.x + (L.B.x - L.A.x) * i / 20, L.A.z + (L.B.z - L.A.z) * i / 20));
 
 function lift(g, L) {
-  const [ax, ay] = toMap(L.A.x, L.A.z), [bx, by] = toMap(L.B.x, L.B.z);
-  g.strokeStyle = INK; g.lineWidth = L.def.kind === 'gondel' ? 3 : 2;
-  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-  const nx = -(by - ay), ny = bx - ax, nl = Math.hypot(nx, ny);
-  for (const T of L.towers) {
-    const [x, y] = toMap(T.x, T.z);
-    g.beginPath(); g.moveTo(x - nx / nl * 6, y - ny / nl * 6); g.lineTo(x + nx / nl * 6, y + ny / nl * 6); g.stroke();
-  }
-  for (const [x, y] of [[ax, ay], [bx, by]]) { g.fillStyle = INK; g.fillRect(x - 9, y - 7, 18, 14); g.fillStyle = FERN; g.fillRect(x - 9, y - 7, 18, 4); }
+  const P = seil(L), gondel = L.def.kind === 'gondel';
+  for (const [w, c] of [[gondel ? 11 : 9, 'rgba(255,253,245,0.85)'], [gondel ? 5 : 4, INK]]) { g.strokeStyle = c; g.lineWidth = w; zug(g, P); g.stroke(); }
+  // Kabinen am Seil
+  for (let i = gondel ? 2 : 3; i < 20; i += gondel ? 4 : 3) { const [x, y] = P[i]; g.fillStyle = CREME; g.fillRect(x - 11, y - 8, 22, 20); g.fillStyle = INK; g.fillRect(x - 8, y - 5, 16, 14); }
 }
 
-function plazas(g, line) {
-  for (const P of Object.values(line.plazas)) {
-    const [x, y] = toMap(P.x, -P.s);
-    g.fillStyle = 'rgba(214,196,160,0.95)';
-    g.strokeStyle = 'rgba(120,100,70,0.6)'; g.lineWidth = 2;
-    g.beginPath(); g.ellipse(x, y, P.r * KX * 0.75, Math.max(9, P.r * KS * 1.6), 0, 0, 7); g.fill(); g.stroke();
-  }
+function platz(g, P) {
+  const [x, y] = toMap(P.x, -P.s);
+  g.fillStyle = 'rgba(222,206,172,0.97)'; g.strokeStyle = 'rgba(120,100,70,0.55)'; g.lineWidth = 3;
+  g.beginPath(); g.ellipse(x, y, P.r * kxAt(P.s) * 0.8, 26, 0, 0, 7); g.fill(); g.stroke();
 }
 
-/** Beschriftung ohne Überlappung: Trails, Plätze, Lifte, Hütten. */
-function labels(g, line, lifts, pois) {
-  const boxes = [];
-  const free = (b) => b[0] > 10 && b[2] < MAP_W - 10 && !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-  // Plätze zuerst, groß
-  g.textBaseline = 'middle';
-  for (const P of Object.values(line.plazas)) {
-    const [x, y] = toMap(P.x, -P.s);
-    g.font = '700 30px "Big Shoulders Stencil Display", sans-serif';
-    const w = g.measureText(P.name.toUpperCase()).width + 20, b = [x - w / 2, y - 40, x + w / 2, y - 10];
-    boxes.push([x - P.r * KX * 0.75, y - 12, x + P.r * KX * 0.75, y + 12]);
-    if (!free(b)) b[1] += 54, b[3] += 54;
-    boxes.push(b);
-    g.fillStyle = INK; g.fillRect(b[0], b[1], w, 30);
-    g.fillStyle = PAPER; g.textAlign = 'center'; g.fillText(P.name.toUpperCase(), x, b[1] + 16);
-  }
-  for (const L of lifts) {
-    const [ax, ay] = toMap(L.A.x, L.A.z), [bx, by] = toMap(L.B.x, L.B.z);
-    const x = ax + (bx - ax) * 0.42, y = ay + (by - ay) * 0.42;
-    g.font = '600 20px "Instrument Sans", sans-serif';
-    const name = L.def.name, w = g.measureText(name).width + 16;
-    let b = [x + 10, y - 13, x + 10 + w, y + 13];
-    if (!free(b)) b = [x - 10 - w, y - 13, x - 10, y + 13];
-    boxes.push(b);
-    g.fillStyle = 'rgba(255,253,245,0.92)'; g.fillRect(b[0], b[1], w, 26);
-    g.fillStyle = INK; g.textAlign = 'left'; g.fillText(name, b[0] + 8, b[1] + 14);
-  }
-  for (const p of pois) {
-    const [x, y] = toMap(p.x, p.z);
-    g.fillStyle = '#B5653A'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
-    g.strokeStyle = PAPER; g.lineWidth = 2.5; g.stroke();
-    g.font = '600 19px "Instrument Sans", sans-serif';
-    const w = g.measureText(p.name).width + 14;
-    let b = [x + 14, y - 12, x + 14 + w, y + 12];
-    if (!free(b)) b = [x - 14 - w, y - 12, x - 14, y + 12];
-    boxes.push(b);
-    g.fillStyle = 'rgba(255,253,245,0.9)'; g.fillRect(b[0], b[1], w, 24);
-    g.fillStyle = '#6B3A1F'; g.textAlign = 'left'; g.fillText(p.name, b[0] + 7, b[1] + 13);
-  }
-  // Trails: Schild mit Farbe auf der Linie, erste freie Stelle
-  g.font = '700 21px "Instrument Sans", sans-serif';
-  for (const t of line.trails) {
-    const w = g.measureText(t.name).width + 18;
-    for (const f of [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8, 0.45, 0.55]) {
-      const i = Math.round(t.end * f), [x, y] = toMap(t.X[i], t.Z[i]), b = [x - w / 2, y - 14, x + w / 2, y + 14];
-      if (!free(b)) continue;
-      boxes.push(b);
-      g.fillStyle = DIFF[t.diff].c; g.fillRect(b[0], b[1], w, 28);
-      g.strokeStyle = 'rgba(255,253,245,0.95)'; g.lineWidth = 2; g.strokeRect(b[0], b[1], w, 28);
-      g.fillStyle = '#FFFDF5'; g.textAlign = 'center'; g.fillText(t.name, x, y + 1);
-      break;
-    }
-  }
+/** Station: dunkles Feld mit Gondel. Hütte oder Übungsfläche: Punkt. */
+function zeichen(g, m) {
+  const [x, y] = m.at;
+  if (m.art === 'ort') { g.fillStyle = CREME; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.fillStyle = LEHM; g.beginPath(); g.arc(x, y, 10.5, 0, 7); g.fill(); return; }
+  g.fillStyle = CREME; g.fillRect(x - 27, y - 27, 54, 54); g.fillStyle = INK; g.fillRect(x - 23, y - 23, 46, 46);
+  g.strokeStyle = FERN; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x - 15, y - 12); g.lineTo(x + 15, y - 16); g.moveTo(x, y - 14); g.lineTo(x, y - 5); g.stroke();
+  g.fillStyle = FERN; g.fillRect(x - 12, y - 5, 24, 19); g.fillStyle = INK; g.fillRect(x - 8, y - 1, 7, 7); g.fillRect(x + 1, y - 1, 7, 7);
 }
 
-function header(g) {
-  g.fillStyle = INK; g.fillRect(0, 0, MAP_W, 150);
-  g.fillStyle = FERN; g.fillRect(0, 150, MAP_W, 8);
-  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  g.fillStyle = PAPER; g.font = TITLE; g.fillText('SCIROTRAIL', 60, 122);
-  g.font = '600 26px "Instrument Sans", sans-serif'; g.fillStyle = FERN; g.textAlign = 'right';
-  g.fillText('Bikepark', MAP_W - 60, 72);
-  g.fillStyle = PAPER; g.fillText('Trailkarte', MAP_W - 60, 110);
+function schild(g, l) {
+  const [x0, y0, x1, y1] = l.box, w = x1 - x0, h = y1 - y0, my = (y0 + y1) / 2 + 2;
+  g.save(); g.shadowColor = 'rgba(20,30,20,0.35)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+  g.fillStyle = l.art === 'station' ? INK : l.art === 'trail' ? DIFF[l.diff].c : CREME; g.fillRect(x0, y0, w, h); g.restore();
+  g.textBaseline = 'middle'; g.font = FONT[l.art];
+  if (l.art === 'station') {
+    g.fillStyle = FERN; g.fillRect(x0, y0, 62, h);
+    g.fillStyle = INK; g.textAlign = 'center'; g.font = '700 46px "Instrument Sans", sans-serif'; g.fillText(l.key, x0 + 31, my);
+    g.fillStyle = PAPER; g.textAlign = 'left'; g.font = FONT.station; g.fillText(l.text.toUpperCase(), x0 + 81, my + 1);
+    return;
+  }
+  if (l.art === 'trail') { g.strokeStyle = CREME; g.lineWidth = 3; g.strokeRect(x0 + 1.5, y0 + 1.5, w - 3, h - 3); }
+  g.fillStyle = l.art === 'trail' ? CREME : l.art === 'ort' ? '#6B3A1F' : INK; g.textAlign = 'center'; g.fillText(l.text, (x0 + x1) / 2, my);
 }
 
-function legend(g) {
-  const y0 = BOT + 60;
-  g.fillStyle = 'rgba(23,33,27,0.06)'; g.fillRect(40, y0 - 30, MAP_W - 80, MAP_H - y0 - 10);
-  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '600 24px "Instrument Sans", sans-serif';
-  Object.values(DIFF).forEach((d, i) => {
-    const x = 80 + (i % 2) * 330, y = y0 + 10 + Math.floor(i / 2) * 50;
-    g.strokeStyle = '#FFFDF5'; g.lineWidth = 11; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 56, y); g.stroke();
-    g.strokeStyle = d.c; g.lineWidth = 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 56, y); g.stroke();
-    g.fillStyle = INK; g.fillText(d.t, x + 74, y);
-  });
-  const x = 760;
-  g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y0 + 10); g.lineTo(x + 56, y0 + 10); g.stroke();
-  g.fillStyle = INK; g.fillRect(x - 6, y0 + 3, 14, 14); g.fillText('Lift', x + 74, y0 + 10);
-  youMark(g, x + 26, y0 + 60, -Math.PI / 2, 1);
-  g.fillStyle = INK; g.fillText('Du bist hier', x + 74, y0 + 60);
+function titel(g) {
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = INK;
+  g.font = '800 168px "Big Shoulders Stencil Display", sans-serif'; g.fillText('SCIROTRAIL', 72, 178);
+  g.fillStyle = FERN; g.fillRect(76, 204, 90, 10);
+  g.fillStyle = INK; g.font = '600 38px "Instrument Sans", sans-serif'; g.fillText('Trailkarte', 188, 222);
 }
 
-/** Falzkanten: eine Mittelfalte und zwei Querfalten, leicht schattiert. */
-function folds(g) {
-  const v = (x, w) => { const gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(60,40,20,0.16)'); gr.addColorStop(0.52, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - w, 0, 2 * w, MAP_H); };
-  v(MAP_W / 2, 14);
-  for (const y of [MAP_H / 3, (2 * MAP_H) / 3]) { const gr = g.createLinearGradient(0, y - 8, 0, y + 8); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(60,40,20,0.1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, y - 8, MAP_W, 16); }
+/** Leiste unten: Farben der Trails, Pfeil des Spielers, Bedienung. */
+function leiste(g) {
+  g.fillStyle = INK; g.fillRect(0, BAND, MAP_W, MAP_H - BAND); g.fillStyle = FERN; g.fillRect(0, BAND, MAP_W, 8);
+  const y = (BAND + 8 + MAP_H) / 2; let x = 76;
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '600 36px "Instrument Sans", sans-serif'; g.lineCap = 'round';
+  for (const d of Object.values(DIFF)) {
+    for (const [w, c] of [[18, CREME], [10, d.c]]) { g.strokeStyle = c; g.lineWidth = w; zug(g, [[x, y], [x + 54, y]]); g.stroke(); }
+    g.fillStyle = PAPER; g.fillText(d.t, x + 78, y + 2); x += 78 + g.measureText(d.t).width + 48;
+  }
+  youMark(g, x + 22, y, -Math.PI / 2, 0.95); g.fillStyle = PAPER; g.fillText('Du bist hier', x + 62, y + 2);
+  g.textAlign = 'right'; g.fillStyle = FERN; g.fillText('Station anklicken oder 1 bis 5: hinspringen', MAP_W - 76, y + 2);
+}
+
+/** Papier: feine Faser, Rand, eine Mittelfalte und zwei Querfalten. */
+function papier(g) {
+  const r = mulberry32(31);
+  for (let i = 0; i < 12000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,75,50,0.05)' : 'rgba(255,255,255,0.10)'; g.fillRect(r() * MAP_W, r() * MAP_H, 1 + r() * 3, 1.5); }
+  const falz = (a, b, quer) => { const v = quer ? g.createLinearGradient(0, a, 0, b) : g.createLinearGradient(a, 0, b, 0); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.49, 'rgba(50,40,20,0.13)'); v.addColorStop(0.53, 'rgba(255,255,255,0.16)'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; if (quer) g.fillRect(0, a, MAP_W, b - a); else g.fillRect(a, 0, b - a, MAP_H); };
+  falz(MAP_W / 2 - 16, MAP_W / 2 + 16, false);
+  for (const y of [MAP_H / 3, (2 * MAP_H) / 3]) falz(y - 9, y + 9, true);
 }
 
 /** Pfeil „Du bist hier“, a = Richtung auf der Karte (0 nach rechts). */
-function youMark(g, x, y, a, pulse) {
-  g.save();
-  g.translate(x, y);
-  g.scale(1.35, 1.35);
-  g.fillStyle = `rgba(198,214,74,${0.25 * pulse})`;
-  g.beginPath(); g.arc(0, 0, 26 + 8 * (1 - pulse), 0, 7); g.fill();
-  g.rotate(a);
-  g.fillStyle = FERN; g.strokeStyle = INK; g.lineWidth = 3.5; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(18, 0); g.lineTo(-12, 12); g.lineTo(-5, 0); g.lineTo(-12, -12); g.closePath(); g.fill(); g.stroke();
+function youMark(g, x, y, a, k = 1.9) {
+  g.save(); g.translate(x, y); g.scale(k, k); g.rotate(a);
+  g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 0); g.lineTo(-12, 12); g.lineTo(-5, 0); g.lineTo(-12, -12); g.closePath();
+  g.strokeStyle = CREME; g.lineWidth = 9; g.stroke(); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.fillStyle = FERN; g.fill();
   g.restore();
 }
 
-/** Karte mit Punkt: base kopieren, Pfeil an Weltposition (x, z) mit Fahrtrichtung (dx, dz). */
-export function drawYou(out, base, x, z, dx, dz, pulse = 1) {
-  const g = out.getContext('2d');
-  g.drawImage(base, 0, 0);
-  const [px, py] = toMap(x, z), [qx, qy] = toMap(x + dx, z + dz);
-  youMark(g, px, py, Math.atan2(qy - py, qx - px), pulse);
+/** Pfeil als eigenes Bild, Spitze nach rechts (liegt als kleines Blatt über der Karte). */
+export function drawYou() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d'); g.fillStyle = 'rgba(198,214,74,0.35)'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+  youMark(g, 64, 64, 0, 2.1);
+  return cv;
+}
+
+/** Rahmen um ein Stationsschild unter dem Mauszeiger. */
+export function drawRahmen(w, h) {
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(w); cv.height = Math.ceil(h);
+  const g = cv.getContext('2d'); g.strokeStyle = INK; g.lineWidth = 16; g.strokeRect(8, 8, cv.width - 16, cv.height - 16); g.strokeStyle = FERN; g.lineWidth = 10; g.strokeRect(8, 8, cv.width - 16, cv.height - 16);
+  return cv;
 }
 
 /** Umschlag (Rückseite der rechten Hälfte, im gefalteten Zustand vorn). */
 export function drawCover() {
   const cv = document.createElement('canvas');
   cv.width = MAP_W / 2; cv.height = MAP_H;
-  const g = cv.getContext('2d'), W = cv.width;
+  const g = cv.getContext('2d'), W = cv.width, K = 1.9;
   g.fillStyle = INK; g.fillRect(0, 0, W, MAP_H);
+  g.save(); g.translate(W / 2 - 315 * K, -560); g.scale(K, K);
   // Bergumriss in Farnlicht
   g.strokeStyle = FERN; g.lineWidth = 5; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(30, 1150); g.lineTo(160, 900); g.lineTo(230, 980); g.lineTo(330, 700); g.lineTo(430, 880); g.lineTo(500, 820); g.lineTo(W - 30, 1150); g.stroke();
+  g.beginPath(); g.moveTo(30, 1150); g.lineTo(160, 900); g.lineTo(230, 980); g.lineTo(330, 700); g.lineTo(430, 880); g.lineTo(500, 820); g.lineTo(600, 1150); g.stroke();
   g.lineWidth = 3; g.setLineDash([12, 12]);
   g.beginPath(); g.moveTo(330, 700); g.bezierCurveTo(260, 820, 380, 900, 280, 1000); g.bezierCurveTo(200, 1080, 300, 1110, 250, 1150); g.stroke();
-  g.setLineDash([]);
+  g.restore();
   g.fillStyle = PAPER; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.font = '800 104px "Big Shoulders Stencil Display", sans-serif';
-  g.fillText('SCIRO', W / 2, 420); g.fillText('TRAIL', W / 2, 520);
-  g.font = '600 30px "Instrument Sans", sans-serif'; g.fillStyle = FERN;
-  g.fillText('Bikepark', W / 2, 590);
-  g.fillStyle = PAPER; g.fillText('Trailkarte', W / 2, 1300);
+  g.font = '800 230px "Big Shoulders Stencil Display", sans-serif';
+  g.fillText('SCIRO', W / 2, 330); g.fillText('TRAIL', W / 2, 545);
+  g.font = '600 60px "Instrument Sans", sans-serif'; g.fillText('Trailkarte', W / 2, 1800);
   g.fillStyle = FERN; g.fillRect(0, MAP_H - 60, W, 16);
   return cv;
 }
