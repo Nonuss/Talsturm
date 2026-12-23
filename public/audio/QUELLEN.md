@@ -13,6 +13,10 @@ Die übrigen Lieder sind am 23.12.2026 mit Gemini in Noahs Konto erstellt (nur I
 | musik_kuhweide.mp3 | Switchback Swagger | Kuhweide |
 | musik_grosselinie.mp3 | Apex Of The Ridge | Große Linie |
 | musik_freeride.mp3 | Copper Canyon Gravity | Freeride |
+| musik_sprunglinie.mp3 | Curb Jump | Sprunglinie |
+| musik_wurzelwerk1.mp3 | Root And Bone | Wurzelwerk oben |
+| musik_downhill1.mp3 | Gravity’s Edge | Downhill oben |
+| musik_downhill2.mp3 | Iron Teeth | Downhill unten |
 | musik_duality.mp3 | Alpine Duality | keine feste |
 
 | Datei | Quelle | Kennung |

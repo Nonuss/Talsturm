@@ -14,6 +14,10 @@ export const LIEDER = {
   kuhweide: { titel: 'Switchback Swagger', laut: 0.32, strecke: 'kuhweide' },
   grosselinie: { titel: 'Apex Of The Ridge', laut: 0.32, strecke: 'grosselinie' },
   freeride: { titel: 'Copper Canyon Gravity', laut: 0.32, strecke: 'freeride' },
+  sprunglinie: { titel: 'Curb Jump', laut: 0.32, strecke: 'sprunglinie' },
+  wurzelwerk1: { titel: 'Root And Bone', laut: 0.32, strecke: 'wurzelwerk1' },
+  downhill1: { titel: 'Gravity’s Edge', laut: 0.32, strecke: 'downhill1' },
+  downhill2: { titel: 'Iron Teeth', laut: 0.32, strecke: 'downhill2' },
   duality: { titel: 'Alpine Duality', laut: 0.32 },
 };
 export const ABSTAND = 3;
