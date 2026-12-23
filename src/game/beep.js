@@ -3,7 +3,8 @@ let ctx = null;
 
 /** Bei der ersten Taste oder Berührung aufrufen; vorher bleibt alles stumm. */
 export function unlockAudio() {
-  if (ctx || typeof window === 'undefined') return;
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }   // vom Controller angelegt, aber noch gesperrt
+  if (typeof window === 'undefined') return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (AC) { try { ctx = new AC(); } catch { ctx = null; } }
 }

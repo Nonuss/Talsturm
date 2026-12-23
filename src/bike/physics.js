@@ -263,7 +263,8 @@ export class BikePhysics {
       const st = inp.trick ? 0 : steer;
       // kurzer Hüpfer: Kurve läuft weiter, ab 0,1 s Luft dreht A/D
       const ka = smooth(0.1, 0.25, this.airTime);
-      const want = this.yawRate * (1 - ka) + (Math.abs(st) > 0.1 ? st * B.spin : clamp(dif * 3.5, -5, 5)) * ka;
+      // Controller: rechter Stick legt das Rad bis rund 50 Grad quer, losgelassen kommt es zurück
+      const want = this.yawRate * (1 - ka) + (Math.abs(st) > 0.1 ? st * B.spin : clamp((dif + (inp.tweak || 0) * 0.9) * 3.5, -5, 5)) * ka;
       yaw = this.yawRate + (want - this.yawRate) * Math.min(1, (Math.abs(st) > 0.1 ? 5 : 8) * dt);
       if (Math.abs(this.airSpin) < Math.PI) this.whip = Math.max(this.whip, Math.abs(dif));
       this.airSpin += yaw * dt;
@@ -462,7 +463,7 @@ export class BikePhysics {
         this.pitchV += (clamp(d * gain * smooth(0.2, 0.5, this.airTime), -B.flip, B.flip) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
       }
       // Pose (Shift plus Richtung): baut sich in rund 0,25 s auf
-      const want = inp.trick && this.airTime > 0.08 ? poseOf(inp) : null;
+      const want = this.airTime <= 0.08 ? null : inp.pose || (inp.trick ? poseOf(inp) : null);   // inp.pose: Controller, Drehen geht weiter
       if (want && (this.pose === 0 || want === this.poseKind)) { this.poseKind = want; this.pose = Math.min(1, this.pose + dt * 4); }
       else this.pose = Math.max(0, this.pose - dt * 5);
       if (this.pose > 0.8) this.poseT[this.poseKind] = (this.poseT[this.poseKind] || 0) + dt;
@@ -510,11 +511,11 @@ export class BikePhysics {
     }
     if (inp.hop && (grounded || this.airTime < 0.12)) this.preload = Math.min(1, this.preload + dt / 0.35);
     // voraus steiler als im Mittel, dahinter keine Kante: pumpen
-    else if (!inp.hop && this.hopPrev && this.preload > 0.05 && grounded && !this.manual && d > -0.03
+    else if (!inp.hop && this.hopPrev && this.preload > 0.05 && inp.hopOnly !== 'hop' && grounded && !this.manual && d > -0.03
       && (hg(0) - hg(2)) / 2 - (hg(-6) - hg(6)) / 12 > 0.03 && (hg(0) - hg(-1.5)) / 1.5 + (hg(-6) - hg(6)) / 12 < 0.2) {
       this.pumpT = 0.35; this.pumpK = 0.4 + 0.6 * this.preload; this.preload = 0;
       this.events.push({ type: 'pump' });
-    } else if (!inp.hop && this.hopPrev && this.preload > 0.05 && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
+    } else if (!inp.hop && this.hopPrev && this.preload > 0.05 && inp.hopOnly !== 'pump' && this.hopCool <= 0 && (grounded || this.airTime < 0.12)) {
       const up = grounded ? tN : UP;
       v.addScaledVector(up, 1.5 + 1.7 * this.preload);
       this.pitchV += 0.3 + 0.6 * this.preload;

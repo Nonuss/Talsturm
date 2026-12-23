@@ -24,6 +24,7 @@ import { loadGroundTextures } from './render/groundmat.js';
 import { Dust, dustRate } from './render/dust.js';
 import { readInput, attachKeys, SteerRamp } from './game/input.js';
 import { steerAssist } from './game/assist.js';
+import { Pad } from './game/gamepad.js';
 import { GameLoop, STEP } from './game/loop.js';
 import { ChaseCam } from './game/camera.js';
 import { Hud } from './game/hud.js';
@@ -130,6 +131,9 @@ loop.onEvent = (e) => {
   const gain = e.type === 'land' ? tricks.sum - (tricks.sum >= trickSum ? trickSum : 0) : 0;
   if (e.type === 'land' || e.type === 'crash') trickSum = tricks.sum;
   sound.event(e, gain); if (park) park.event(e);
+  if (auto) return;
+  if (e.type === 'crash') pad.rumble(1, 0.7, 420);
+  else if (e.type === 'land' && e.airTime > 0.3) pad.rumble(Math.min(1, e.impact / 8), e.clean ? 0.15 : 0.6, 90 + Math.min(160, e.impact * 20));
 };
 // Bikepark: Schild nur, wenn ein neuer Trail beginnt (Name und Farbe des Trails)
 let lastTrail = null;
@@ -209,7 +213,8 @@ function startRace() {
 }
 
 // Menü: Rückrufe für Titel, Pause und Ergebnis
-const keys = new Set();
+const keys = new Set(), pad = new Pad();
+try { pad.vib = store?.getItem('talsturm_vibration') !== 'aus'; } catch { /* ohne Speicher */ }
 let auto = null, paused = false, lastInp = null;
 const menu = new Menu();
 const toMenu = () => {
@@ -229,6 +234,12 @@ menu.ton = () => sound.on;
 menu.onTon = () => sound.toggle();
 menu.musik = () => musik.on;
 menu.onMusik = () => musikSchalten();
+menu.pad = pad;
+menu.onVibration = () => {
+  pad.vib = !pad.vib; pad.rumble(0.5, 0.5, 160);
+  try { store?.setItem('talsturm_vibration', pad.vib ? 'an' : 'aus'); } catch { /* ohne Speicher */ }
+  return pad.vib;
+};
 menu.rennen = () => parkBests(TRAILS, store);
 menu.funde = () => (eggs ? eggs.found : loadFound(store));
 menu.onParkRennen = (id) => {
@@ -257,10 +268,11 @@ menu.onGrafik = (choice) => {
   resize();
   menu.back();
 };
+addEventListener('keydown', () => { pad.on = false; if (park) park.taste = 'Leertaste'; });   // zuletzt benutztes Gerät gilt
 addEventListener('keydown', unlockAudio, { once: true });
 addEventListener('pointerdown', unlockAudio, { once: true });
 
-attachKeys(keys, (code) => {
+function onKey(code) {
   if (laden.isOpen) return;   // der Laden hört selbst auf die Tasten
   if (code === 'Escape') {
     if (menu.visible) menu.back();
@@ -271,7 +283,10 @@ attachKeys(keys, (code) => {
   if (code === 'KeyL') { musikSchalten(); return; }   // auch in der Gondel und mit offener Karte
   if (code === 'KeyN') { liedWeiter(); return; }
   if (code === 'KeyM' && pmap && !(phys.crashed > 0)) {   // Karte raus oder weg; solange sie offen ist, steht das Rad
-    if (pmap.toggle()) hud.toast('M steckt die Karte wieder ein.', 2);
+    if (pmap.toggle()) {
+      if (pad.on) pmap.wahl = pmap.zahl(1);
+      hud.toast(pad.on ? `Station wählen, ${pad.label('a')} springt hin, ${pad.label('b')} steckt die Karte ein.` : 'M steckt die Karte wieder ein.', pad.on ? 5 : 2);
+    }
     document.body.classList.toggle('karte', pmap.open);
     canvas.style.cursor = '';
     return;
@@ -292,7 +307,48 @@ attachKeys(keys, (code) => {
     const msg = specials.start(SPECIAL_KEYS[code], phys, terrain, a);
     if (msg) tricks.flash = { text: msg, t: 1.4 };
   }
-});
+}
+attachKeys(keys, onKey);
+
+// Controller: je Bild einlesen; Knöpfe laufen über dieselben Wege wie die Tasten
+const PAD_KEY = { menu: 'Escape', view: 'KeyM', y: 'KeyC', x: 'KeyR', left: 'KeyL', right: 'KeyN' };
+let oddTold = false;
+function padFrame(dt) {
+  const war = pad.on, q = pad.poll(dt, document.hidden ? null : navigator.getGamepads?.());
+  if (q.odd && !oddTold) { oddTold = true; hud.toast('Diesen Controller erkennt der Browser nicht richtig. Am besten geht es mit Xbox oder PlayStation.', 7); }
+  if (q.connected && !menu.visible) hud.toast('Controller verbunden. Die Belegung steht unten links bei „Steuerung“.', 5);
+  if (war && !pad.on && !document.hidden && !menu.visible && !laden.isOpen && !auto) { paused = true; menu.show('pause'); hud.toast('Controller getrennt.', 4); }   // Kabel oder Akku: nicht führerlos weiterfahren
+  if (!pad.on) return;
+  if (park) park.taste = pad.label('a');
+  if (q.press.length) unlockAudio();
+  const P = new Set(q.press);
+  if (laden.isOpen) {
+    if (q.nav) laden.nav(q.nav);
+    if (P.has('a')) laden.tun();
+    if (P.has('b') || P.has('menu')) laden.close();
+    pad.swallow(); return;
+  }
+  if (menu.visible) {
+    if (q.nav) menu.nav(q.nav);
+    if (Math.abs(pad.ry) > 0.25) menu.root.scrollTop += pad.ry * 900 * Math.min(dt, 0.05);   // lange Listen
+    if (P.has('a')) menu.druck(); else if (P.has('b') || P.has('menu')) menu.back();
+    pad.swallow(); return;
+  }
+  if (auto) return;
+  if (pmap && pmap.open && !P.has('menu')) {
+    if (q.nav) {
+      const i = Number(pmap.wahl?.key) || 0, n = q.nav === 'down' || q.nav === 'right' ? i % 5 + 1 : (i + 3) % 5 + 1;
+      pmap.wahl = pmap.zahl(n);
+    }
+    if (P.has('a') && pmap.wahl) springe(pmap.wahl.id); else if (P.has('b') || P.has('view')) onKey('KeyM');
+    pad.swallow(); return;
+  }
+  if (P.has('a') && park && park.space()) { cam.init = false; cam.egoInit = false; pad.swallow(); return; }
+  const luft = !phys.grounded && phys.airTime > 0.05, trick = luft ? pad.special(q.press) : null;
+  if (trick && !(park && park.ride)) { onKey(trick); return; }
+  if (pad.down.lb && luft) { for (const n of ['x', 'y', 'b']) P.delete(n); }   // in der Luft gehören sie zu LB
+  for (const n of P) if (PAD_KEY[n]) { onKey(PAD_KEY[n]); if (menu.visible) { pad.swallow(); break; } }
+}
 // Trailkarte: Station unter der Maus hervorheben, Klick springt hin
 function springe(id) {
   if (races.cur) races.abort();
@@ -345,16 +401,16 @@ function toSummit() {
 const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
-  let inp = readInput(keys, phys.grounded);
+  const gr = phys.grounded || phys.airTime < 0.12;   // kurzer Hüpfer zählt als Boden
+  let inp = pad.on ? pad.ride(phys.grounded) : readInput(keys, phys.grounded);
   if (auto) auto(inp, phys, line, loop.s, loop);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
   else {
-    const gr = phys.grounded || phys.airTime < 0.12;   // kurzer Hüpfer zählt als Boden
-    inp.steer = steerRamp.shape(inp.steer, dt, gr);   // Einschlag wächst mit der Haltedauer
-    steerAssist(inp, phys, loop.path, loop.ps);   // Lenkhilfe in Kurven
+    if (!pad.on) inp.steer = steerRamp.shape(inp.steer, dt, gr);   // Tasten: Einschlag wächst mit der Haltedauer
+    steerAssist(inp, phys, loop.path, loop.ps, pad.on ? 0.25 : undefined);   // Lenkhilfe in Kurven, am Stick schwächer
     inp.steer = steerRamp.smooth(inp.steer, dt, gr);   // danach weich wie eine Hand am Lenker
   }
-  if (specials.cur) { inp.steer = 0; inp.weight = 0; inp.trick = false; inp.hop = false; }   // der Trick dreht selbst
+  if (specials.cur) { inp.steer = 0; inp.weight = 0; inp.trick = false; inp.hop = false; inp.pose = null; inp.tweak = 0; }   // der Trick dreht selbst
   lastInp = inp;
   return inp;
 }
@@ -462,6 +518,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sic
 
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
+  padFrame(dtReal);
   musik.update(dtReal, paused || menu.visible || laden.isOpen || document.hidden || !!auto || !sound.on, !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke());
   if (laden.isOpen) { laden.render(dtReal); return 0; }
   sparen(dtReal);
@@ -531,5 +588,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };

@@ -115,6 +115,8 @@ Aufwand: gering (unter einer Sitzung), mittel (ein bis zwei Sitzungen), hoch (dr
 
 ### Steuerung (Vorschlag)
 
+> Überholt: Tasten seit 8.12., Controller seit 23.12.2026 (v32), siehe `FORTSCHRITT.md`.
+
 | Aktion | Tastatur | Gamepad | Handy |
 |---|---|---|---|
 | Lenken (Schräglage), in der Luft Whip | A / D | linker Stick seitlich | Joystick links seitlich |

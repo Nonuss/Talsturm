@@ -38,6 +38,7 @@ export class ParkPlay {
     this.time = 0;
     this.ride = null;   // { li, L, i, t }
     this.hintAt = null;
+    this.taste = 'Leertaste';   // mit Controller der Name des Knopfs (main.js)
     this.c = {};
     this.look = new THREE.Vector3(); this.at = new THREE.Vector3();
   }
@@ -67,7 +68,7 @@ export class ParkPlay {
     // Kabine 0 steht genau jetzt unten in der Station
     this.view.phase[li] = -this.time * L.def.v;
     this.ride = { li, L, i: 0 };
-    this.hud.toast(`${L.def.name} zur ${DEST[L.def.id]}. Leertaste: gleich oben aussteigen.`, 5);
+    this.hud.toast(`${L.def.name} zur ${DEST[L.def.id]}. ${this.taste}: gleich oben aussteigen.`, 5);
     return true;
   }
 
@@ -123,7 +124,7 @@ export class ParkPlay {
     if (S && BOARD[id] && S !== this.hintAt) {
       this.hintAt = S;
       const L = this.lifts.find((q) => q.def.id === BOARD[id]);
-      this.hud.toast(`${S.name}: anhalten und Leertaste drücken, ${L.def.name === 'Gondel' ? 'die Gondel' : 'der Sessellift'} fährt zur ${DEST[L.def.id]}.`, 6);
+      this.hud.toast(`${S.name}: anhalten und ${this.taste} drücken, ${L.def.name === 'Gondel' ? 'die Gondel' : 'der Sessellift'} fährt zur ${DEST[L.def.id]}.`, 6);
     }
     if (!S) this.hintAt = null;
   }

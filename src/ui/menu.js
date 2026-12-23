@@ -1,9 +1,10 @@
 // Menü-Ebene über dem Spiel: Titel, Pause, Ergebnis, Steuerung. Ganz per Tastatur bedienbar
-// (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js), Fokus immer sichtbar.
+// (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js) und mit Controller (nav, druck), Auswahl immer sichtbar.
 import { formatTime } from '../game/race.js';
 import { formatDelta } from '../game/racehud.js';
 import { NAMES } from '../quality.js';
 import { EGGS } from '../trail/eggs.js';
+import { padHelp } from '../game/gamepad.js';
 
 // Grafikstufen im Menü: Auto passt sich an, jede andere Wahl bleibt fest
 const GRAFIK = [
@@ -91,9 +92,29 @@ export class Menu {
     const dir = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
     if (!dir) return;
     e.preventDefault();
-    const b = this.buttons(), i = b.indexOf(document.activeElement);
-    b[(i + dir + b.length) % b.length]?.focus();
+    this.move(dir);
   }
+
+  /** Auswahl um dir Knöpfe weiter; auch ohne Fokus im Fenster (Controller). */
+  move(dir) {
+    const b = this.buttons(), a = b.indexOf(document.activeElement), i = a >= 0 ? a : b.findIndex((x) => x.classList.contains('sel')), n = b[(i + dir + b.length) % b.length];
+    if (!n) return;
+    for (const o of b) o.classList.toggle('sel', o === n);
+    n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Controller: Richtung ('up', 'down', 'left', 'right'); in der Rennliste stehen zwei Knöpfe je Zeile. */
+  nav(d) {
+    const g = this.root.querySelector('.m-grid'), b = this.buttons(), i = b.findIndex((x) => x.classList.contains('sel'));
+    const zwei = !!g && getComputedStyle(g).gridTemplateColumns.split(' ').length > 1, n = g ? g.children.length : 0;
+    if (!zwei) { if (d === 'up' || d === 'down') this.move(d === 'down' ? 1 : -1); return; }
+    if (d === 'left' || d === 'right') { if (i < n && (d === 'right' ? i % 2 === 0 && i + 1 < n : i % 2 === 1)) this.move(d === 'right' ? 1 : -1); return; }
+    const z = d === 'down' ? (i >= n ? 0 : Math.min(i + 2, n)) : (i >= n ? n - 1 : i < 2 ? n : i - 2);
+    this.move(z - i);
+  }
+
+  /** Controller: gewählten Knopf drücken. */
+  druck() { (this.root.querySelector('button.sel') || this.buttons()[0])?.click(); }
 
   _button(label, sub, act, parent) {
     const b = h('button', 'm-btn');
@@ -206,6 +227,9 @@ export class Menu {
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
     const ton = this._button('Ton', this.ton?.() ? 'An' : 'Aus', () => { ton.querySelector('.m-sub').textContent = this.onTon?.() ? 'An' : 'Aus'; }, nav);
     const musik = this._button('Musik', this.musik?.() ? 'An' : 'Aus', () => { musik.querySelector('.m-sub').textContent = this.onMusik?.() ? 'An' : 'Aus'; }, nav);
+    if (this.pad?.gp) {
+      const vib = this._button('Vibration', this.pad.vib ? 'An' : 'Aus', () => { vib.querySelector('.m-sub').textContent = this.onVibration?.() ? 'An' : 'Aus'; }, nav);
+    }
     this._button('Steuerung', '', () => this.show('steuerung'), nav);
     this._button('Fundstücke', '', () => this.show('funde'), nav);
     this._button('Zurück', '', () => this.back(), nav);
@@ -216,8 +240,8 @@ export class Menu {
   _steuerung({ direkt }) {
     const box = h('div', 'm-panel m-keys');
     box.append(h('h2', 'm-head', 'Steuerung'));
-    const dl = h('dl', 'm-keylist');
-    for (const [k, v] of KEYS) dl.append(h('dt', '', k), h('dd', '', v));
+    const dl = h('dl', 'm-keylist'), pad = this.pad?.on ? this.pad : null;   // zuletzt benutztes Gerät
+    for (const [k, v] of pad ? padHelp(pad) : KEYS) dl.append(h('dt', '', k), h('dd', '', v));
     const nav = h('nav', 'm-list');
     this._button(direkt ? 'Weiterfahren' : 'Zurück', '', () => this.back(), nav);
     box.append(dl, nav);

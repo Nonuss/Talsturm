@@ -3,8 +3,8 @@
 const LA0 = 2, LA1 = 0.4, GAIN = 4, DAMP = 0.35, K_TURN = 0.6;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Ändert inp.steer; P Physik, line Weg des Fahrers (Hauptlinie oder Zweig), s Strecke darauf. */
-export function steerAssist(inp, P, line, s) {
+/** Ändert inp.steer; kTurn: Stärke in Kurvenrichtung (am Stick schwächer als mit Tasten); P Physik, line Weg des Fahrers (Hauptlinie oder Zweig), s Strecke darauf. */
+export function steerAssist(inp, P, line, s, kTurn = K_TURN) {
   if (!P.grounded || P.crashed > 0) return inp;
   const v = P.speed;
   const n = line.nearest(P.pos.x, P.pos.z);
@@ -19,7 +19,7 @@ export function steerAssist(inp, P, line, s) {
   const own = inp.steer || 0;
   if (own * need < 0 && Math.abs(own) > 0.3) return inp;           // bewusst dagegen: eigene Eingabe
   // Taste in Kurvenrichtung: das Rad folgt der Linie weich (Tasten kennen nur ganz oder gar nicht)
-  const kc = own * need > 0 ? Math.max(k, K_TURN) : k;
+  const kc = own * need > 0 ? Math.max(k, kTurn) : k;
   inp.steer = own + (need - own) * kc;
   return inp;
 }

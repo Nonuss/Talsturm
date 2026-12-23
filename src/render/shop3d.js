@@ -208,6 +208,9 @@ export class Shop3D {
     e.preventDefault();
   }
 
+  /** Controller: hoch und runter wählt das Rad, seitlich die Farbe. */
+  nav(d) { this.key({ code: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[d], preventDefault() {} }); }
+
   render(dt) {
     dt = Math.min(dt, 0.1);
     const W = innerWidth, H = innerHeight, C = this.camera, schmal = W < 820;
