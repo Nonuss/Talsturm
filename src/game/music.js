@@ -11,6 +11,9 @@ export const LIEDER = {
   rennen: { titel: 'Apex Momentum', laut: 0.36 },
   grathang: { titel: 'The Ridge Between Clouds', laut: 0.34, strecke: 'grathang' },
   wiesenflow1: { titel: 'Wheels On The Trail', laut: 0.32, strecke: 'wiesenflow1' },
+  kuhweide: { titel: 'Switchback Swagger', laut: 0.32, strecke: 'kuhweide' },
+  grosselinie: { titel: 'Apex Of The Ridge', laut: 0.32, strecke: 'grosselinie' },
+  freeride: { titel: 'Copper Canyon Gravity', laut: 0.32, strecke: 'freeride' },
   duality: { titel: 'Alpine Duality', laut: 0.32 },
 };
 export const ABSTAND = 3;

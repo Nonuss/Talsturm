@@ -10,6 +10,9 @@ Die übrigen Lieder sind am 23.12.2026 mit Gemini in Noahs Konto erstellt (nur I
 |---|---|---|
 | musik_grathang.mp3 | The Ridge Between Clouds | Grathang |
 | musik_wiesenflow1.mp3 | Wheels On The Trail | Wiesenflow oben |
+| musik_kuhweide.mp3 | Switchback Swagger | Kuhweide |
+| musik_grosselinie.mp3 | Apex Of The Ridge | Große Linie |
+| musik_freeride.mp3 | Copper Canyon Gravity | Freeride |
 | musik_duality.mp3 | Alpine Duality | keine feste |
 
 | Datei | Quelle | Kennung |
