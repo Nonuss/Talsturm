@@ -1,14 +1,14 @@
 // Zeitrennen im Scirotrail (v26): jeder Trail ist ein Rennen. Die Uhr startet fliegend beim Durchfahren des Startbogens und
 // stoppt im Zielbogen vor dem nächsten Platz. Trail verlassen, Lift oder Neustart am Gipfel brechen ab. Ohne DOM und THREE.
 import { Race } from './race.js';
-import { PARK_MEDALS } from '../trail/park/medals.js';
+import { MEDALS } from '../trail/medals.js';
 
 const TWICE = { wiesenflow1: 'Wiesenflow oben', wiesenflow2: 'Wiesenflow unten', wurzelwerk1: 'Wurzelwerk oben', wurzelwerk2: 'Wurzelwerk unten', downhill1: 'Downhill oben', downhill2: 'Downhill unten' };
 
 /** Rennplan je Trail: Start hinter der Einfahrt, Ziel vor dem Platz, zwei Zwischenzeiten. */
 export function parkPlan(t) {
   const start = Math.round((t.stripA ?? 0) + 15), finish = Math.round((t.stripB ?? t.end) - 14), L = finish - start;
-  return { id: `park_${t.id}`, trail: t.id, name: TWICE[t.id] || t.name, diff: t.diff, start, finish, splits: [Math.round(start + L / 3), Math.round(start + L * 2 / 3)], medals: PARK_MEDALS[t.id] };
+  return { id: `park_${t.id}`, trail: t.id, name: TWICE[t.id] || t.name, diff: t.diff, start, finish, splits: [Math.round(start + L / 3), Math.round(start + L * 2 / 3)], medals: MEDALS[t.id] };
 }
 
 export class ParkRaces {
@@ -50,5 +50,5 @@ export class ParkRaces {
 
 /** Bestzeiten fürs Menü, auch ohne gebauten Berg: aus dem Speicher. */
 export function parkBests(trails, store) {
-  return trails.map((t) => { const r = new Race({ id: `park_${t.id}`, splits: [] }, store); return { id: t.id, name: TWICE[t.id] || t.name, diff: t.diff, best: r.best, medals: PARK_MEDALS[t.id] }; });
+  return trails.map((t) => { const r = new Race({ id: `park_${t.id}`, splits: [] }, store); return { id: t.id, name: TWICE[t.id] || t.name, diff: t.diff, best: r.best, medals: MEDALS[t.id] }; });
 }

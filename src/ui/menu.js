@@ -33,6 +33,8 @@ const KEYS = [
   ['C', 'Kamera wechseln'],
   ['M', 'Trailkarte im Scirotrail, dort zu einer Station springen'],
   ['T', 'Ton an oder aus'],
+  ['L', 'Musik an oder aus'],
+  ['N', 'nächstes Lied'],
   ['Esc', 'Pause'],
 ];
 

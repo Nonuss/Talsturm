@@ -184,7 +184,7 @@ if (races) {
   rhud = new RaceHud(false);
   document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => { parkArches = buildParkArches(races, terrain, Q); scene.add(parkArches); });
   races.on = (what, q, d) => {
-    if (what === 'start') { musik.neu(); rhud.show(true); rhud.time(0); beep(990, 0.25); }
+    if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); }
     else if (what === 'split') rhud.split(d.i, d.t, d.delta);
     else if (what === 'ziel') { rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
     else { rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
@@ -204,7 +204,7 @@ let lastTone = null;
 function startRace() {
   loop.place(RACE.start);
   tricks.reset();
-  race.start(); race.shown = false; lastTone = null; musik.neu();
+  race.start(); race.shown = false; lastTone = null;
   rhud.clear(); rhud.show(true);
 }
 
@@ -228,7 +228,7 @@ menu.grathang = GRATHANG.medals;
 menu.ton = () => sound.on;
 menu.onTon = () => sound.toggle();
 menu.musik = () => musik.on;
-menu.onMusik = () => musik.toggle();
+menu.onMusik = () => musikSchalten();
 menu.rennen = () => parkBests(TRAILS, store);
 menu.funde = () => (eggs ? eggs.found : loadFound(store));
 menu.onParkRennen = (id) => {
@@ -268,6 +268,8 @@ attachKeys(keys, (code) => {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
+  if (code === 'KeyL') { musikSchalten(); return; }   // auch in der Gondel und mit offener Karte
+  if (code === 'KeyN') { liedWeiter(); return; }
   if (code === 'KeyM' && pmap && !(phys.crashed > 0)) {   // Karte raus oder weg; solange sie offen ist, steht das Rad
     if (pmap.toggle()) hud.toast('M steckt die Karte wieder ein.', 2);
     document.body.classList.toggle('karte', pmap.open);
@@ -305,6 +307,15 @@ if (pmap) {
   canvas.addEventListener('pointermove', (e) => { if (pmap.open && !menu.visible) canvas.style.cursor = unter(e) ? 'pointer' : ''; });
   canvas.addEventListener('click', (e) => { const l = pmap.open && !menu.visible && unter(e); if (l) springe(l.id); });
 }
+// Musik: Knopf und Taste L schalten, Knopf und Taste N springen zum nächsten Lied
+const musikKnopf = document.getElementById('musik'), musikZeigen = () => musikKnopf.setAttribute('aria-pressed', String(musik.on));
+function musikSchalten() { const an = musik.toggle(); musikZeigen(); if (!menu.visible) hud.toast(an ? 'Musik an' : 'Musik aus', 1.5); return an; }
+function liedWeiter() { const t = musik.weiter(); musikZeigen(); if (t) hud.toast(t, 2.5); }
+musikKnopf.addEventListener('click', () => { musikKnopf.blur(); musikSchalten(); });
+document.getElementById('naechstes').addEventListener('click', (e) => { e.currentTarget.blur(); liedWeiter(); });
+musikZeigen();
+/** Strecke unter den Rädern: ihr Lied ist dran (im Endlos und an den Stationen keine). */
+const liedStrecke = () => (RACE ? RACE.id : PARK && !park?.ride && loop.path.id && loop.ps > 40 ? loop.path.id : null);
 // Kleiner Knopf unten: zeigt die Steuerung und danach geht die Fahrt weiter
 document.getElementById('steuerung').addEventListener('click', (e) => {
   e.currentTarget.blur();   // sonst löst die Leertaste beim Fahren den Knopf aus
@@ -451,7 +462,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sic
 
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
-  musik.update(dtReal, paused || menu.visible || laden.isOpen || document.hidden || !!auto || !sound.on, !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running));
+  musik.update(dtReal, paused || menu.visible || laden.isOpen || document.hidden || !!auto || !sound.on, !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke());
   if (laden.isOpen) { laden.render(dtReal); return 0; }
   sparen(dtReal);
   tune(dtReal);

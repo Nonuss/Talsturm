@@ -4,6 +4,14 @@ Alle Geräusche sind gemeinfrei (CC0) und mit `tools/ton_schneiden.py` zugeschni
 
 Die Musik stammt von Noah (bekommen am 22.12.2026): `musik_fahrt.mp3` ist „Sun Over The Ridge“, `musik_rennen.mp3` ist „Apex Momentum“. Nur Stille an den Rändern entfernt und auf 128 kbit/s umgerechnet.
 
+Die übrigen Lieder sind am 23.12.2026 mit Gemini in Noahs Konto erstellt (nur Instrumente) und mit `tools/lied.sh` auf gleiche Lautheit gebracht:
+
+| Datei | Titel | Strecke |
+|---|---|---|
+| musik_grathang.mp3 | The Ridge Between Clouds | Grathang |
+| musik_wiesenflow1.mp3 | Wheels On The Trail | Wiesenflow oben |
+| musik_duality.mp3 | Alpine Duality | keine feste |
+
 | Datei | Quelle | Kennung |
 |---|---|---|
 | wind.mp3 | Freesound | 42860 |

@@ -118,11 +118,10 @@ test('Zeit und Medaille', () => {
   assert.equal(medal(105, PLAN), 'silber');
   assert.equal(medal(120, PLAN), 'bronze');
   assert.equal(medal(121, PLAN), null);
-  // Grenzen aus der harten Bot-Zeit 4:05,02 (10.12.2026, weiche Lenkung): mal 1,03, 1,10 und 1,20
-  assert.deepEqual(GRATHANG.medals, { gold: 252.37, silber: 269.52, bronze: 294.02 });
-  assert.equal(medal(249, GRATHANG), 'gold');
-  assert.equal(medal(285, GRATHANG), 'bronze');
-  assert.equal(medal(295, GRATHANG), null);
+  // Grenzen aus der besten sturzfreien Zeit des Rennfahrers (tools/renn_bot.mjs)
+  const G = GRATHANG.medals;
+  assert.equal(medal(G.bot, GRATHANG), 'gold');
+  assert.equal(medal(245, GRATHANG), null, 'der gemütliche Bot bekommt keine Medaille mehr');
   assert.equal(medal(50, { medals: { gold: 0 } }), null);   // ohne Grenzen keine Medaille
 });
 

@@ -1,4 +1,5 @@
 // Scirotrail v26: Gäste, andere Radfahrer, Zeitrennen und Fundstücke (ohne Browser).
+import { MEDALS } from '../src/trail/medals.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeLine } from '../src/trail/make.js';
@@ -64,6 +65,10 @@ test('Zeitrennen: anderer Trail oder Lift bricht ab, Sprung ins Ziel zählt nich
   assert.deepEqual(log, ['start']);
   for (let i = 0; i < 400; i++) P.tick(0.01, line.trails[3], 200);
   assert.deepEqual(log, ['start', 'ab']);
+});
+
+test('Gold ist knapp, aber möglich: höchstens 3 Prozent über der gemessenen Bestzeit', () => {
+  for (const id in MEDALS) { const M = MEDALS[id]; assert.ok(M.gold > M.bot && M.gold <= M.bot * 1.03, id); }
 });
 
 test('Jeder Trail hat Medaillen und ein Ziel vor dem Platz', () => {

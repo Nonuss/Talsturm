@@ -6,10 +6,15 @@
   --text: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
-body.menu-open #hud, body.menu-open #steuerung, body.karte #steuerung { visibility: hidden; }
-#steuerung { position: fixed; left: 16px; bottom: 16px; z-index: 5; padding: 8px 12px; border: 0; border-radius: 2px; background: rgba(23,33,27,.55); color: var(--papier); font: 600 13px/1 var(--text); cursor: pointer; transition: background .2s; }
-#steuerung:hover, #steuerung:focus-visible { background: rgba(23,33,27,.9); }
-#steuerung:focus-visible { outline: 2px solid var(--farn); outline-offset: 2px; }
+body.menu-open #hud, body.menu-open #leiste, body.karte #leiste { visibility: hidden; }
+#leiste { position: fixed; left: 16px; bottom: 16px; z-index: 5; display: flex; gap: 4px; }
+#leiste button { display: flex; align-items: center; height: 32px; padding: 0 12px; border: 0; border-radius: 2px; background: rgba(23,33,27,.55); color: var(--papier); font: 600 13px/1 var(--text); cursor: pointer; transition: background .2s; }
+#leiste svg { width: 18px; height: 18px; margin: 0 -2px; fill: none; stroke: currentColor; stroke-width: 20; stroke-linecap: round; stroke-linejoin: round; }
+#musik .aus { display: none; }
+#musik[aria-pressed="false"] { color: rgba(238,233,221,.6); }
+#musik[aria-pressed="false"] .aus { display: inline; }
+#leiste button:hover, #leiste button:focus-visible { background: rgba(23,33,27,.9); }
+#leiste button:focus-visible { outline: 2px solid var(--farn); outline-offset: 2px; }
 
 .menu { position: fixed; inset: 0; z-index: 10; display: flex; color: var(--papier); font: 400 16px/1.4 var(--text); }
 .menu[hidden] { display: none; }

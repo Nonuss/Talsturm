@@ -56,7 +56,11 @@
     <div class="score"><b data-score>0</b><small>Punkte</small></div>
     <div class="num"><div><b data-speed>0</b><small>km/h</small></div><div><span data-dist>0</span><small>m</small></div></div>
   </div>
-  <button id="steuerung" type="button">Steuerung</button>
+  <div id="leiste">
+    <button id="steuerung" type="button">Steuerung</button>
+    <button id="musik" type="button" aria-label="Musik" title="Musik an oder aus (L)"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M88 184V56l128-32v128"/><circle cx="56" cy="184" r="32"/><circle cx="184" cy="152" r="32"/><path class="aus" d="M32 32l192 192"/></svg></button>
+    <button id="naechstes" type="button" aria-label="Nächstes Lied" title="Nächstes Lied (N)"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M56 40v176l136-88z"/><path d="M200 40v176"/></svg></button>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
