@@ -87,6 +87,7 @@ const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 3, GRIP_K = 1.3;   // Landun
 // Grenzen für einen Landesturz in Grad
 const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
 // Abfangen am Boden ab hier (Grad zur Bodenlinie)
+const MAN_UP = 26 * DEG, MAN_SLOPE = -24 * DEG, MAN_AIR = 0.8, MAN_LONG = 1.2;   // Manual: Winkel, steilster Hang; Flüge bis 0,8 s übersteht er, länger gehalten (ab 1,2 s) jeden
 const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
 /** Pose aus Shift plus Richtung: hoch Superman, runter No-Hander, links Can-Can, rechts Nac-Nac */
 export const POSES = { superman: 'Superman', nohander: 'No-Hander', cancan: 'Can-Can', nacnac: 'Nac-Nac' };
@@ -151,7 +152,7 @@ export class BikePhysics {
     this.frontBrakeT = 0;
     this.hopCool = 0; this.preload = 0; this.hopPrev = false; this.pumpT = 0; this.pumpK = 0; this.flipHold = 0;
     this.airSpin = 0; this.airFlip = 0; this.whip = 0; this.pose = 0; this.poseKind = null; this.poseT = {};
-    this.manual = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
+    this.manual = 0; this.manAir = false; this.manWait = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
     this.lev = [0, 0];
     this.dbgT = 0;
     // Lage am Boden: Nicken nach dem Gefälle, Federn im Sag
@@ -260,7 +261,7 @@ export class BikePhysics {
       const vh = Math.hypot(v.x, v.z);
       let dif = 0;
       if (vh > 1) { dif = Math.atan2(v.x, -v.z) - this.heading; dif = Math.atan2(Math.sin(dif), Math.cos(dif)); }
-      const st = inp.trick ? 0 : steer;
+      const st = inp.trick || this.manAir ? 0 : steer;
       // kurzer Hüpfer: Kurve läuft weiter, ab 0,1 s Luft dreht A/D
       const ka = smooth(0.1, 0.25, this.airTime);
       // Controller: rechter Stick legt das Rad bis rund 50 Grad quer, losgelassen kommt es zurück
@@ -448,7 +449,9 @@ export class BikePhysics {
 
     // ---- Nicken in der Luft: Pfeil hoch oder runter dreht, sonst zur Flugbahn
     if (!grounded) {
-      const wIn2 = inp.trick ? 0 : inp.weight || 0;
+      // Wheelie über eine Welle: der Fahrer hält das Rad weiter oben (kein Flip); nur kurz vor einem großen Sprung gezogen zählt als Schwung für den Backflip
+      if (this.grounded) { this.manAir = false; if (this.manual > 0) { this.lsT = 0; this.landingSlope(); this.manAir = this.lsAir < MAN_AIR || this.manualT > MAN_LONG; } }
+      const wIn2 = inp.trick || this.manAir ? 0 : inp.weight || 0;
       const air = smooth(0.06, 0.3, this.airTime);
       // Pfeil halten dreht Front- oder Backflip (bis B.flip rad/s)
       // kurz halten richtet nur aus, ab rund 0,3 s wird es ein Flip
@@ -457,9 +460,9 @@ export class BikePhysics {
       else {
         // ohne Eingabe zur Landestelle (rund 0,5 s)
         // über 150 Grad dreht er fertig statt zurück
-        let d = wrap(this.landingSlope() - this.pitch);
+        let d = wrap(this.landingSlope() + (this.manAir ? MAN_UP : 0) - this.pitch);
         if (Math.abs(d) > 2.6 && Math.abs(this.pitchV) > 1.5 && Math.sign(d) !== Math.sign(this.pitchV)) d += Math.sign(this.pitchV) * 2 * Math.PI;
-        const gain = Math.abs(this.pitchV) > 2 ? 4 : 2;   // aus einem Flip heraus zieht er schneller fertig
+        const gain = this.manAir || Math.abs(this.pitchV) > 2 ? 4 : 2;   // aus einem Flip heraus zieht er schneller fertig
         this.pitchV += (clamp(d * gain * smooth(0.2, 0.5, this.airTime), -B.flip, B.flip) - this.pitchV) * Math.min(1, (RIDER_DAMP + 4 * air) * dt);
       }
       // Pose (Shift plus Richtung): baut sich in rund 0,25 s auf
@@ -474,8 +477,12 @@ export class BikePhysics {
     // auf einem Zielwinkel zur Bodenlinie
     const wRaw = inp.weight || 0;
     if (grounded) {
-      const ref = this.refSlope(), fresh = (this.wPrev || 0) > -0.3 && wRaw < -0.3;
-      if (!this.manual && sp > 2 && ref > -14 * DEG && this.landT > 0.3 && (inp.brakeF || 0) + (inp.brakeR || 0) < 0.2) {
+      const ref = this.refSlope();
+      this.manAir = false;
+      // neu gezogen: gilt eine halbe Sekunde, falls es gerade noch nicht geht (Landung, Kante)
+      this.manWait = wRaw >= -0.3 || (inp.brakeF || 0) + (inp.brakeR || 0) >= 0.2 ? 0 : (this.wPrev || 0) > -0.3 ? 0.5 : Math.max(0, this.manWait - dt);
+      const fresh = this.manWait > 0;
+      if (!this.manual && sp > 2 && ref > MAN_SLOPE && this.landT > 0.3 && (inp.brakeF || 0) + (inp.brakeR || 0) < 0.2) {
         if (fresh || (inp.trick && wRaw < -0.3 && !this.trickPrev)) this.manual = 1;
         else if (inp.trick && wRaw > 0.3 && !this.trickPrev) { this.manual = -1; this.pitchV -= 1.6; v.addScaledVector(tN, 0.5); }   // Hinterrad lupfen
       }
@@ -485,11 +492,11 @@ export class BikePhysics {
       const hold = k > 0 ? wRaw < -0.3 : inp.trick && wRaw > 0.3;
       const other = k > 0 ? wf : wr;
       this.manualOff = other.contact ? this.manualOff + dt : 0;
-      if (!hold || !grounded || sp < 1.5 || this.manualOff > (this.manualT < 0.5 ? 0.6 : 0.25) || (inp.brakeF || 0) > 0.2) { this.manual = 0; this.manualOff = 0; }
+      if (!hold || !(grounded || this.manAir) || sp < 1.5 || this.manualOff > (k > 0 || this.manualT < 0.5 ? 0.6 : 0.25) || (inp.brakeF || 0) > 0.2) { this.manual = 0; this.manualOff = 0; this.manAir = false; this.manWait = 0; }
       else {
         this.manualT += dt;
-        const rel = this.pitch - this.refSlope(), target = (k > 0 ? 26 : -13) * DEG;   // gut sichtbar (8.12.)
-        this.pitchV += (clamp((target - rel) * 6, -2.5, 2.5) - this.pitchV) * Math.min(1, (k > 0 ? 20 : 70) * dt);   // vorn: Körper über den Lenker
+        const rel = this.pitch - this.refSlope(), target = k > 0 ? MAN_UP : -13 * DEG;   // gut sichtbar (8.12.)
+        if (grounded) this.pitchV += (clamp((target - rel) * 6, -2.5, 2.5) - this.pitchV) * Math.min(1, (k > 0 ? 20 : 70) * dt);   // vorn: Körper über den Lenker
       }
     } else this.manualT = 0;
     this.wPrev = wRaw; this.trickPrev = !!inp.trick;
@@ -584,12 +591,13 @@ export class BikePhysics {
     this.lsT = 8;
     const fx = Math.sin(this.heading), fz = -Math.cos(this.heading);
     let res = Math.atan2(v.y, Math.max(0.5, Math.hypot(v.x, v.z)));
+    this.lsAir = 9;   // Flugzeit bis dorthin (s)
     for (let t = 0.05; t < 2.5; t += 0.05) {
       const x = p.x + v.x * t, z = p.z + v.z * t, y = p.y + v.y * t - 0.5 * G * t * t;
       const g = T.ground(x, z, y);
       if (y - 0.75 <= g) {
         const a = T.ground(x + fx * 0.6, z + fz * 0.6, y), b = T.ground(x - fx * 0.6, z - fz * 0.6, y);
-        res = Math.atan2(a - b, 1.2);
+        res = Math.atan2(a - b, 1.2); this.lsAir = t;
         break;
       }
     }

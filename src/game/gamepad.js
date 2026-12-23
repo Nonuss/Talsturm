@@ -45,7 +45,7 @@ export class Pad {
   constructor() { this.on = false; this.kind = 'xbox'; this.gp = null; this.vib = true; this.clear(); this.down = {}; this.block = new Set(); this.navT = 0; this.navD = ''; }
 
   /** Zustand der Sticks vergessen (Neustart, Menü, Karte). */
-  clear() { this.hop = false; this.only = null; this.flick = 0; this.wait = 0; this.held = false; this.sect = -1; this.sectT = 0; this.used = false; this.stickHop = false; this.upWas = false; }
+  clear() { this.hop = false; this.only = null; this.flick = 0; this.wait = 0; this.held = false; this.sect = -1; this.sectT = 0; this.used = false; this.stickHop = false; this.upWas = false; this.lean = false; }
   /** Gehaltene Knöpfe erst nach dem Loslassen wieder werten (A im Menü löst sonst beim Fahren einen Sprung aus). */
   swallow() { for (const n of NAMES) if (this.down[n]) this.block.add(n); this.clear(); }
   label(n) { return LABELS[this.kind][n] || n; }
@@ -114,13 +114,19 @@ export class Pad {
     return t;
   }
 
-  /** Eingaben für die Physik wie readInput() in input.js; grounded wie dort. */
-  ride(grounded = true) {
+  /** Eingaben für die Physik wie readInput() in input.js; grounded wie dort. manual: Wheelie läuft, auch über kurze Hüpfer. */
+  ride(grounded = true, manual = false) {
     const D = this.down, r = { steer: 0, weight: 0, pedal: curve(this.rt, 0.06, 1), brakeF: 0, brakeR: 0, hop: this.hop, hopOnly: this.only, trick: false, drift: false, pose: null, tweak: 0 };
     const br = curve(this.lt, 0.06, 1);
     r.brakeF = BRAKE_KEYS.both[0] * br; r.brakeR = BRAKE_KEYS.both[1] * br;
     const x = this.lx, y = this.ly;
-    if (grounded) {
+    // Wheelie halten: einmal hinten, bleibt er beim Mitlenken und Nachlassen, bis der Stick deutlich zurückgeht
+    if (y < 0.35) this.lean = false; else if (y > 0.6 && y > Math.abs(x) * 0.7) this.lean = true;
+    if (manual && this.lean) {
+      r.steer = curve(x);
+      r.weight = Math.min(-0.4, -groundWeight(y));
+      r.drift = grounded && !!D.rb && !D.lb;
+    } else if (grounded) {
       r.steer = curve(x);
       r.weight = Math.abs(y) > Math.abs(x) * 0.7 ? -groundWeight(y) || 0 : 0;   // beim Lenken kein Manual aus Versehen
       r.trick = r.weight > 0.3;   // Stick ganz vor: Nose Manual

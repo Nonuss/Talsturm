@@ -402,7 +402,7 @@ const steerRamp = new SteerRamp();
 const STOP = { steer: 0, weight: 0, pedal: 0, brakeF: 0, brakeR: 0, hop: false, trick: false };
 function input(dt = 1 / 120) {
   const gr = phys.grounded || phys.airTime < 0.12;   // kurzer Hüpfer zählt als Boden
-  let inp = pad.on ? pad.ride(phys.grounded) : readInput(keys, phys.grounded);
+  let inp = pad.on ? pad.ride(phys.grounded, phys.manual > 0) : readInput(keys, phys.grounded);
   if (auto) auto(inp, phys, line, loop.s, loop);   // Menühintergrund oder Testhilfe über window.__game.setAuto
   else if (menu.visible) inp = { ...STOP, brakeF: BRAKE_KEYS.both[0], brakeR: BRAKE_KEYS.both[1] };   // Ergebnisbild: im Zielraum ausrollen
   else {
