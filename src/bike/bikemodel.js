@@ -9,6 +9,7 @@ const REIFEN = { enduro: 'grob', downhill: 'grob', trail: 'fein', dirt: 'fein' }
 export const GLEICH = ['Cockpit', 'Crank', 'PedalL', 'PedalR', 'WheelF', 'WheelR', 'TireF', 'TireR'];
 const LACK = new THREE.Color('#b5653a'), AKZENT = new THREE.Color('#c6d64a'), SCHWARZ = new THREE.Color('#111312');
 const SCHRIFT = { Farnhart: ['800 92px "Big Shoulders Stencil Display", Impact, sans-serif', '2px'], Steinkar: ['italic 600 84px "Instrument Sans", system-ui, sans-serif', '10px'], Klapotetz: ['700 76px "JetBrains Mono", ui-monospace, monospace', '-3px'], Talsturm: ['800 96px "Big Shoulders Stencil Display", Impact, sans-serif', '8px'] };
+const HOCH = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();
 const nah = (c, i, q) => Math.abs(c.getX(i) - q.r) + Math.abs(c.getY(i) - q.g) + Math.abs(c.getZ(i) - q.b) < 0.05;
 
 export class BikeModels {
@@ -31,6 +32,20 @@ export class BikeModels {
       return this;
     });
     return this.wait;
+  }
+
+  /** Stahlfeder (liegt entlang +Y ab dem oberen Teller) zwischen die Augen F und S des Dämpfers spannen; false: Luftdämpfer */
+  feder(mesh, model, F, S) {
+    const A = this.P[`CoilA_${model}`], B = this.P[`CoilB_${model}`];
+    mesh.visible = !!A;
+    if (!A) return false;
+    const F0 = this.P[`ShockF_${model}`], S0 = this.P[`ShockS_${model}`];
+    const oben = A.distanceTo(F0), d = DIR.subVectors(S, F), L = d.length() - oben - B.distanceTo(S0);
+    d.normalize();
+    mesh.position.copy(F).addScaledVector(d, oben);
+    mesh.quaternion.setFromUnitVectors(HOCH, d);
+    mesh.scale.set(1, L / A.distanceTo(B), 1);
+    return true;
   }
 
   /** Name des Netzes für ein Teil einer Form: eigene Fassung der Form, sonst die gemeinsame */
@@ -87,6 +102,11 @@ export class BikeModels {
     for (const n of GLEICH) {
       const o = new THREE.Mesh(this.netz(n, def.model, F), M.reifen[n] || M.rad);
       if (this.pedal[n]) o.position.copy(this.pedal[n]);
+      G.add(o);
+    }
+    if (this.geo[`ShockCoil_${def.model}`]) {
+      const o = new THREE.Mesh(this.netz('ShockCoil', def.model, F), M.rad);
+      this.feder(o, def.model, this.P[`ShockF_${def.model}`], this.P[`ShockS_${def.model}`]);
       G.add(o);
     }
     G.add(new THREE.Mesh(this.geo[`Decal_${def.model}`], this.decalMaterial(def, F)));

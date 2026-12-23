@@ -6,14 +6,28 @@ import sys
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blender_kit import export_glb, count_tris  # noqa: E402
-from blender_bike import build_bike  # noqa: E402
+import blender_bike as bb  # noqa: E402
+import blender_raeder as raeder  # noqa: E402
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
-obs, _ = build_bike()
-TEILE = {'Rahmen': ['Frame', 'Swingarm', 'ShockBody', 'ShockShaft', 'ForkUpper', 'ForkLower', 'Cockpit'], 'RadV': ['WheelF', 'TireF'], 'RadH': ['WheelR', 'TireR'], 'Kurbel': ['Crank', 'PedalR', 'PedalL']}
-ZIEL = {'Rahmen': (3600, 420), 'RadV': (1300, 150), 'RadH': (1300, 150), 'Kurbel': (420, 60)}
+obs, _ = bb.build_bike()
+# Rahmen, Hinterbau und Dämpfer wie beim Enduro aus dem Laden (v34), Feder in Ruhelänge an ihrem Platz
+for o in [o for o in obs if o.name in ('Frame', 'Swingarm', 'ShockBody', 'ShockShaft')]:
+    bpy.data.objects.remove(o)
+F, P = raeder.FORMEN['enduro'], raeder.aufbau('enduro')
+farn, raeder.FERN = raeder.FERN, bb.PAINTC   # Rahmen einfarbig: Streifen fransen beim Ausdünnen aus
+raeder.frame(F, P)
+raeder.FERN = farn
+raeder.swingarm(F, P)
+feder = raeder.shock(F, P)[-1]
+feder.location = P['COIL'][0]
+feder.rotation_mode = 'QUATERNION'
+feder.rotation_quaternion = (P['COIL'][1] - P['COIL'][0]).to_track_quat('Z', 'X')
+bpy.data.objects['P_ShockF'].location, bpy.data.objects['P_ShockS'].location = P['FM'], P['SM']
+TEILE = {'Rahmen': ['Frame', 'Swingarm', 'ShockBody', 'ShockShaft', 'ShockCoil', 'ForkUpper', 'ForkLower', 'Cockpit'], 'RadV': ['WheelF', 'TireF'], 'RadH': ['WheelR', 'TireR'], 'Kurbel': ['Crank', 'PedalR', 'PedalL']}
+ZIEL = {'Rahmen': (4600, 420), 'RadV': (1300, 150), 'RadH': (1300, 150), 'Kurbel': (420, 60)}
 keep = [o for o in bpy.data.objects if o.type == 'EMPTY']
 for name, parts in TEILE.items():
     sel = [o for o in bpy.data.objects if o.type == 'MESH' and o.name in parts]

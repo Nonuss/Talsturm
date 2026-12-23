@@ -204,6 +204,10 @@ export class RiderBike {
     if (this.want[0] !== def || this.want[1] !== f) return;   // inzwischen anders gewählt
     const M = this.models, F = def.farben[f];
     for (const n in this.teile) this.teile[n].geometry = M.netz(n, def.model, F);
+    if (!this.coil) { this.coil = new THREE.Mesh(undefined, this.teile.Frame.material); this.coil.castShadow = true; this.teile.Frame.parent.add(this.coil); }
+    this.coil.visible = !!M.geo[`ShockCoil_${def.model}`];
+    if (this.coil.visible) this.coil.geometry = M.netz('ShockCoil', def.model, F);
+    this.model = def.model;
     if (!this.decal) { this.decal = new THREE.Mesh(); this.teile.Frame.parent.add(this.decal); }
     this.decal.geometry = M.geo[`Decal_${def.model}`]; this.decal.material = M.decalMaterial(def, F);
     for (const [k, g] of [['ShockF', this.shockB], ['ShockS', this.shockS]]) {
@@ -244,6 +248,7 @@ export class RiderBike {
     this.shockB.quaternion.copy(T.q);
     this.shockS.position.copy(sS);
     this.shockS.quaternion.copy(T.q);
+    if (this.coil?.visible) this.models.feder(this.coil, this.model, P.ShockF, sS);   // Feder staucht sich mit
     // Lenkung: langsam aus der Gierrate (echter Einschlag in Kehren), bei Tempo sichtbar aus der Eingabe
     // (rund 15 Grad bei 10 km/h, 7 Grad bei 40 km/h); in der Luft dreht der Lenker beim Whip leicht mit
     const sp = Math.max(p.speed || 0, 1.5);
