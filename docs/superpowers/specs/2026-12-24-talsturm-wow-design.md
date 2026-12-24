@@ -12,5 +12,10 @@ Regeln: je Etappe eine Version, geprüft, committet, auf `neu` veröffentlicht, 
 | 4 | v42 | Wiederholung der letzten Sekunden mit Kameras und Fotomodus | fertig, online |
 | 5 | v43 | Aufgaben mit Münzen, dazu Helme und Trikots im Laden | fertig, online |
 | 6 | v44 | Leben: Vögel, Schmetterlinge, Rehe, Gleitschirme, Heißluftballone; Feinschliff und bekannte Fehler aus „Offen“ | fertig, online |
+| 7 | v45 | Winter in Talsturm: Schnee als sechste Stimmung (weiße Wiesen und Fichten, Schneefall, Spur im Schnee), nur Bild und Ton wie beim Regen | offen |
+| 8 | v46 | Rennserie: mehrere Rennen hintereinander gegen Vroni, Xaver und Burgi mit Punkten und Pokal | offen |
+| 9 | v47 | Feinschliff: Kern der Fichte vor der Kamera, Kante im Talboden des Scirotrails, schmaler Handybildschirm beim Slopestyle | offen |
+
+Etappen 7 bis 9 sind eigene Vorschläge des Bauchats aus Noahs Auftrag „noch viel viel mehr Sachen dazu“ (24.12.).
 
 Technik Etappe 1: Die Stimmung steht beim Laden der Seite fest (`?stimmung=`, sonst Einstellung `talsturm_stimmung`). `SUN_DIR` in `src/render/sky.js` ist ein gemeinsamer Vektor, den alle Shader als Verweis nutzen: vor dem Weltaufbau setzen, dann passen Fernberge, Wiese, Wasser und Nebel. Bildzeit je Stufe messen, Nacht und Regen dürfen auf Sparsam nur Farbe sein.
