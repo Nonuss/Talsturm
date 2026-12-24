@@ -24,10 +24,22 @@ function winterlaub(L, laub = false) {
   return L;
 }
 
+/** Der dunkle Kern der Fichten (erkennbar an seiner Farbe) löst sich vor der Kamera auf wie die Zweige; Stämme bleiben. */
+function kernNah(mat) {
+  const vor = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    vor?.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+{ float nd = length(vViewPosition); if (nd < 3.5 && vColor.g < 0.08 && vColor.g > 1.7 * vColor.r && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.2, 3.5, nd)) discard; }`);
+  };
+  mat.customProgramCacheKey = () => key + 'kern';
+  return mat;
+}
+
 export class Forest {
   constructor(models, q, scene) {
     this.models = models; this.q = q; this.scene = scene;
-    this.mat = beschneien(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), 0.96, 0.25, 2.4);
+    this.mat = kernNah(beschneien(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), 0.96, 0.25, 2.4));
     this.plants = new Set();
     this._o = new THREE.Object3D(); this._c = new THREE.Color();
     // Ersatzformen
@@ -41,7 +53,7 @@ export class Forest {
 
   /** Ultra: Fotomaterialien und Gegenlicht im Laub (ultra.js) */
   setUltra(u, sunDir) {
-    this.ultra = u; ultraForest(this.mat, u, sunDir);
+    this.ultra = u; ultraForest(this.mat, u, sunDir); kernNah(this.mat);
     if (u.flora) this.leaf = { nadel: winterlaub(leafMaterial(u.flora.tex.nadel, sunDir, undefined, true)), laub: winterlaub(leafMaterial(u.flora.tex.laub, sunDir, undefined, true), true) };
   }
 

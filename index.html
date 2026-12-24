@@ -57,6 +57,7 @@
     #hud .race-split b, #hud .race-split em { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
     #hud .race-split .faster { color: #3f7a2e; } #hud .race-split .slower { color: #b8321f; }
     @media (prefers-reduced-motion: reduce) { #hud [data-sign], #hud .race-cd, #hud .race-split { transition: none; } }
+    @media (max-width: 520px) { #hud .race-clock { left: auto; right: 16px; transform: none; } }   /* sonst liegt sie auf Platz und Sprung */
   </style>
 </head>
 <body>

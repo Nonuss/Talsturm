@@ -9,6 +9,8 @@ import { VALLEY } from '../terrain/valley.js';
 import { computeNormals } from './meshjobs.js';
 import { HAZE, SUN_DIR } from './sky.js';
 import { beschneien } from './schnee.js';
+import { M } from '../game/mood.js';
+import { GRASS_TONE } from './meadow.js';
 import { paletteAt } from '../trail/biome.js';
 
 export const STRIP = 256;
@@ -79,7 +81,7 @@ export function buildFlankStrip(line, z0, z1, side, q, far = false) {
     k += 6;
   }
   const N = computeNormals(P, index);
-  const colors = new Float32Array(P.length);
+  const colors = new Float32Array(P.length), gras = new Float32Array(rows * cols);
   for (let o = 0; o < rows * cols; o++) {
     const nx = N[o * 3], ny = N[o * 3 + 1], nz = N[o * 3 + 2];
     const lit = Math.max(0, nx * SUN_DIR.x + ny * SUN_DIR.y + nz * SUN_DIR.z);
@@ -88,13 +90,14 @@ export function buildFlankStrip(line, z0, z1, side, q, far = false) {
     let c = flankColor(x, z, rise[o], ny, lit, dist[o], pal);
     // am Fuß in das Gras der Gelände-Stücke überblenden (gleiche Farbe und Fleckung wie terrainmesh.js, linear)
     const t = smoothstep(INNER, INNER + 160, dist[o]);
+    gras[o] = 1 - t;
     if (t < 1) {
       const n = 0.85 + 0.25 * vnoise(x * 0.11, z * 0.11) + 0.08 * vnoise(x * 0.7, z * 0.7);
       c = mix(pal.grass.map((v) => Math.min(1, v * n) ** 2.2), c, t);
     }
     colors[o * 3] = c[0]; colors[o * 3 + 1] = c[1]; colors[o * 3 + 2] = c[2];
   }
-  return { positions: P, colors, normals: N, index };
+  return { positions: P, colors, normals: N, index, gras };
 }
 
 // Fels-Detail (15.12.): Felstextur dreiseitig nach Welt-Lage auf steilen Flächen, auf Hoch und Ultra auch als Relief.
@@ -134,6 +137,18 @@ function rockDetail(mat, relief) {
   mat.customProgramCacheKey = () => 'flankrock' + (relief ? 1 : 0);
 }
 
+/** Wiese am Fuß der Flanke mit demselben Fleckenton wie der Boden (groundmat.js), sonst endet er am Rand in einer geraden Linie. */
+function wiesenTon(mat) {
+  const vor = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    vor?.call(mat, sh, r);
+    sh.vertexShader = 'attribute float gras; varying float vGras; varying vec2 vTon;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGras = gras; vTon = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vGras; varying vec2 vTon;\n${GRASS_TONE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nif (vGras > 0.0) diffuseColor.rgb *= mix(vec3(1.0), grassTone(vTon)${M.regen ? ' * vec3(0.62, 0.6, 0.58)' : ''}, vGras);`);
+  };
+  mat.customProgramCacheKey = () => key + 'ton' + (M.regen ? 'N' : '');
+}
+
 /** Hält die Flanken von 300 m hinter bis 2.000 m vor dem Fahrer, baut höchstens einen Streifen je Bild. */
 export class Flanks {
   constructor(scene, line, q, landAhead = 700) {
@@ -141,6 +156,7 @@ export class Flanks {
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
     beschneien(this.mat, 0.97, 0.34, 0.09);
     if (!q.lowq) rockDetail(this.mat, q.ultra || q.post);
+    if (q.tier !== 'minimal' && q.plants !== 0) wiesenTon(this.mat);
     this.root = new THREE.Group();
     scene.add(this.root);
     this.strips = new Map();   // j -> { far, meshes }
@@ -162,6 +178,7 @@ export class Flanks {
     g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
     g.setAttribute('color', new THREE.BufferAttribute(m.colors, 3));
+    g.setAttribute('gras', new THREE.BufferAttribute(m.gras, 1));
     g.setIndex(new THREE.BufferAttribute(m.index, 1));
     g.computeBoundingSphere();
     st.meshes[i] = new THREE.Mesh(g, this.mat);
