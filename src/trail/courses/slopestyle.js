@@ -8,15 +8,15 @@ export const SLOPESTYLE = {
   seed: 9107,
   start: 3,
   splits: [],
-  finish: 640,
+  finish: 665,
   zones: [
     { kind: 'schneise', diff: 'rot', name: 'Startrampe', len: 60, grade: 0.32, width: 3.4, radius: 40, path: [[1e9, 0]] },
-    { kind: 'schneise', diff: 'schwarz', name: 'Slopestyle', len: 520, grade: 0.27, width: 4, radius: 60, path: [[1e9, 0]] },
-    { kind: 'ziel', diff: 'schwarz', name: 'Zielsprung', len: 50, grade: 0.25, width: 5, radius: 60, path: [[1e9, 0]] },
+    { kind: 'schneise', diff: 'schwarz', name: 'Slopestyle', len: 465, grade: 0.27, width: 4, radius: 60, path: [[1e9, 0]] },
+    { kind: 'ziel', diff: 'schwarz', name: 'Zielsprung', len: 125, grade: 0.42, width: 5, radius: 60, path: [[1e9, 0]] },
     { kind: 'ziel', diff: 'blau', name: 'Zielarena', len: 1e9, grade: 0.05, width: 8, radius: 60, path: [[1e9, 0]] },
   ],
   features: [
-    ...S.map((s, i) => ({ type: 'table', s, v: 11.2, h: 2.9, phi: 40, D: 0.7, tol: 0.8, big: true, side: i % 2 ? 1 : -1 })),
-    { type: 'stepdown', s: 580, v: 11.4, h: 3.6, hl: 2.0, phi: 36, D: 0.5, tol: 0.7, lt: 16, tMax: 26, lrMax: 9, big: true, side: 1 },
+    ...S.map((s, i) => ({ type: 'table', s, v: 11.5, h: 3.4, phi: 42, D: 0.7, tol: 0.8, lt: 16, tMax: 22, lrMax: 10, big: true, side: i % 2 ? 1 : -1 })),
+    { type: 'table', s: 610, v: 11, h: 4.6, phi: 42, D: 0.7, tol: 0.8, lt: 20, tMax: 26, lrMax: 12, big: true, side: 1 },
   ],
 };

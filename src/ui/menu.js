@@ -2,6 +2,7 @@
 // (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js) und mit Controller (nav, druck), Auswahl immer sichtbar.
 import { GEGNER } from '../game/ghost.js';
 import { formatTime } from '../game/race.js';
+import { note } from '../game/contest.js';
 import { formatDelta } from '../game/racehud.js';
 import { NAMES } from '../quality.js';
 import { EGGS } from '../trail/eggs.js';
@@ -166,7 +167,29 @@ export class Menu {
     this.root.append(box);
   }
 
+  /** Slopestyle: Endnote, Noten je Sprung und die Tafel mit allen Startern. */
+  _wettbewerb(r) {
+    const card = h('div', 'm-card m-wett');
+    card.append(h('p', 'm-over', 'Slopestyle · Endnote'), h('div', 'm-time', note(r.p)));
+    const info = [`Platz ${r.platz} von ${r.tafel.length}`];
+    if (r.medal) info.push(MEDAL[r.medal]);
+    info.push(r.newBest ? 'Neue Bestnote' : `Bestnote ${note(r.best || 0)}`);
+    if (r.muenzen) info.push(`${r.muenzen} Münzen`);
+    card.append(h('p', 'm-info', info.join(' · ')));
+    const zwei = h('div', 'm-zwei'), li = (ol, a, b, cls) => { const e = h('li', cls || ''); e.append(h('span', '', a), h('b', '', b)); ol.append(e); };
+    const spr = h('ol', 'm-splits'), taf = h('ol', 'm-splits');
+    r.cards.forEach((c, i) => c && li(spr, `${c.text}${i === r.cards.length - 1 ? ' (doppelt)' : ''}`, note(c.note)));
+    r.tafel.forEach((x, i) => li(taf, `${i + 1}  ${x.name}`, note(x.n), x.du ? 'du' : ''));
+    zwei.append(spr, taf); card.append(zwei);
+    const nav = h('nav', 'm-list m-row');
+    this._button('Nochmal', '', () => this.onNeustart?.(), nav);
+    this._button('Menü', '', () => this.onMenu?.(), nav);
+    card.append(nav);
+    this.root.append(card);
+  }
+
   _ergebnis(r) {
+    if (r.contest) { this._wettbewerb(r); return; }
     const card = h('div', 'm-card');
     card.append(h('p', 'm-over', 'Grathang · Ziel'));
     card.append(h('div', 'm-time', formatTime(r.t)));
@@ -205,6 +228,10 @@ export class Menu {
       const dot = h('i', 'm-dot'); dot.style.background = DIFF[diff]; e.querySelector('.m-lbl').prepend(dot);
     };
     if (!park) row('Grathang', best, this.grathang, 'rot', () => this.onRennen?.());
+    if (!park && this.onSlopestyle) {
+      const b = this.slopestyle(), e = this._button('Slopestyle', b === null ? 'Sechs große Sprünge vor der Jury' : `Bestnote ${note(b)}`, () => this.onSlopestyle(), nav), dot = h('i', 'm-dot');
+      dot.style.background = DIFF.schwarz; e.querySelector('.m-lbl').prepend(dot);
+    }
     for (const t of this.rennen?.() || []) row(t.name, t.best, t.medals, t.diff, () => this.onParkRennen?.(t.id));
     const nav2 = h('nav', 'm-list m-row');
     this._button('Zurück', '', () => this.back(), nav2);

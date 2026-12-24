@@ -84,6 +84,28 @@ export class BikeSound {
     s.connect(fl).connect(g).connect(this.master); s.start();
   }
 
+  /** Rauschstoß: Dauer, Anstieg, Mittenfrequenz, Lautstärke. */
+  _stoss(dauer, an, freq, q, vol, delay = 0) {
+    if (!this.ready || !this.on || this.quiet) return;
+    const ctx = this.ctx, n = ctx.sampleRate * 2;
+    if (!this.rausch) { this.rausch = ctx.createBuffer(1, n, ctx.sampleRate); const D = this.rausch.getChannelData(0); for (let i = 0; i < n; i++) D[i] = Math.random() * 2 - 1; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime + delay;
+    s.buffer = this.rausch; s.loop = true; f.type = q ? 'bandpass' : 'lowpass'; f.frequency.value = freq; if (q) f.Q.value = q;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + an); g.gain.exponentialRampToValueAtTime(0.0006, t + dauer);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dauer + 0.05);
+  }
+  /** Jubel vieler Menschen, k 0 bis 1: Rauschen im Bereich der Stimmen, dazu einzelne Rufe. */
+  publikum(k) {
+    if (!this.ready) return;
+    this._stoss(1.6 + 2.4 * k, 0.25, 950, 0.7, 0.16 * k + 0.03); this._stoss(1.2 + 2 * k, 0.15, 2300, 1.1, 0.06 * k + 0.01, 0.1);
+    for (let i = 0; i < Math.round(k * 5); i++) this._play(i % 3 ? 'ja' : 'juhu', 0.12 + 0.1 * Math.random(), 0.85 + Math.random() * 0.35, 0.1 + Math.random() * 1.1);
+  }
+  /** Rakete: dumpfer Knall, wenn sie aufgeht, danach leises Knistern. */
+  knall() {
+    this._stoss(0.9, 0.006, 260, 0, 0.5, 1.1);
+    for (let i = 0; i < 7; i++) this._stoss(0.05, 0.002, 4200, 2, 0.07, 1.9 + Math.random() * 1.1);
+  }
+
   toggle() {
     this.on = !this.on;
     try { localStorage.setItem(KEY, this.on ? 'an' : 'aus'); } catch { /* privat */ }

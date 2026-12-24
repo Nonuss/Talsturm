@@ -33,6 +33,11 @@ import { Specials, SPECIAL_KEYS } from './game/specials.js';
 import { makeLine } from './trail/make.js';
 import { parkPois } from './trail/park/places.js';
 import { GRATHANG } from './trail/courses/grathang.js';
+import { SLOPESTYLE } from './trail/courses/slopestyle.js';
+import { Contest, note } from './game/contest.js';
+import { ContestHud } from './game/contesthud.js';
+import { Arena } from './render/arena.js';
+import { Fireworks } from './render/fireworks.js';
 import { Race, offCourse, formatTime } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
 import { buildRaceProps, buildStartProps, buildParkArches } from './render/raceprops.js';
@@ -73,12 +78,13 @@ const G = initialTier(store, qs.get('q'), hardware());
 setTier(G.tier);
 const tuner = new AutoTuner({ choice: G.fromUrl ? G.tier : G.choice, tier: G.tier, store });
 const seed = Number(qs.get('seed')) || 1 + Math.floor(Math.random() * 99999);
-const MODE = qs.get('mode');   // 'rennen' | 'endlos' | 'park' | null (Titelmenü)
+const MODE = qs.get('mode');   // 'rennen' | 'slopestyle' | 'endlos' | 'park' | null (Titelmenü)
+const SLOPE = MODE === 'slopestyle';   // Wettbewerb mit Jury statt Uhr
 const PARK = MODE === 'park';   // Bikepark Scirotrail
-const RACE = MODE === 'endlos' || PARK ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
+const RACE = MODE === 'endlos' || PARK ? null : SLOPE ? SLOPESTYLE : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
 
 // Stimmung dieser Fahrt: steht vor dem Weltaufbau fest, weil Himmel, Berge und Licht damit gebaut werden
-useMood(pickMood(qs.get('stimmung'), loadMood(store), !MODE || MODE === 'rennen' || !!qs.get('rennen')));
+useMood(pickMood(qs.get('stimmung') || (SLOPE && loadMood(store) === 'wechsel' ? 'abend' : ''), loadMood(store), !MODE || MODE === 'rennen' || !!qs.get('rennen')));
 SUN_DIR.set(...M.sun).normalize();
 
 const canvas = document.getElementById('c');
@@ -108,7 +114,7 @@ Promise.all([
   loadModels().then((m) => { if (m) world.setModels(m); }),
   loadGroundTextures(import.meta.env.BASE_URL, renderer).then((t) => world.setGroundTextures(t)),
   bikeReady,
-  PARK ? loadPeople() : null,
+  PARK || SLOPE ? loadPeople() : null,
   // Ultra: Fotomaterialien und Himmelslicht aus dem HDRI; das Halbkugellicht tritt dafür zurück
   Q.ultra ? loadUltra(renderer).then((u) => {
     if (!u) return;
@@ -156,6 +162,7 @@ loop.onEvent = (e) => {
   const gain = e.type === 'land' ? tricks.sum - (tricks.sum >= trickSum ? trickSum : 0) : 0;
   if (e.type === 'land' || e.type === 'crash') trickSum = tricks.sum;
   sound.event(e, gain); if (park) park.event(e);
+  if (contest) contest.event(e, loop.s);
   if (auto) return;
   if (e.type === 'crash') pad.rumble(1, 0.7, 420);
   else if (e.type === 'land' && e.airTime > 0.3) pad.rumble(Math.min(1, e.impact / 8), e.clean ? 0.15 : 0.6, 90 + Math.min(160, e.impact * 20));
@@ -194,6 +201,11 @@ let race = null, rhud = null;
 // Gegner und eigener Geist (v40): Figuren erst laden, wenn wirklich ein Rennen kommt
 const rivals = new Rivals(store, (id) => fetch(`${import.meta.env.BASE_URL}ghosts/${id}.json`).then((r) => (r.ok ? r.json() : null)));
 let ghostView = null;
+// Slopestyle: Jury, Arena mit Publikum; Feuerwerk auch nach goldenen Rennen
+let contest = null, chud = null, arena = null;
+const feuerwerk = new Fireworks(scene, Q);
+feuerwerk.f.knall = () => sound.knall();
+const feiern = (n) => feuerwerk.zeigen(n, phys.pos.x, phys.pos.y, phys.pos.z, phys.heading);
 rivals.neu = (L) => {
   if (ghostView) ghostView.set(L);
   else if (L.length) loadPeople().then((p) => { if (p) { ghostView ||= new GhostView(scene, p, !Q.lowq); ghostView.set(rivals.L); } });
@@ -205,16 +217,37 @@ const raceT = () => (race ? race.t : races && races.running ? races.running.t : 
 // Endlos: Starttor mit Starthaus kurz vor dem Fahrer (er startet bei 5 m)
 if (!RACE && !PARK) document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildStartProps(line, terrain, Q, 6.5)));
 if (RACE) {
-  race = new Race(RACE);
+  if (SLOPE) {
+    line.ensure(RACE.finish + 80);
+    const J = line.features.filter((f) => f.sLip && f.sLip < RACE.finish);
+    contest = new Contest(RACE, J.map((f) => f.sLip), store);
+    contest.onScore = (c, summe) => {
+      chud.karte(c); arena?.note(c, summe);
+      sound.publikum(c.note / 10);
+      if (c.note >= 6) for (const side of [-1, 1]) { const q = line.at(loop.s + 14), u = side * (q.width / 2 + 1.5), x = q.x + Math.cos(q.heading) * u, z = q.z + Math.sin(q.heading) * u; feuerwerk.konfetti(x, terrain.height(x, z) + 0.5, z, side > 0 ? 0.12 : 0); }
+    };
+  }
+  race = contest || new Race(RACE);
   rhud = new RaceHud();
+  if (contest) { chud = new ContestHud(rhud); document.getElementById('hud').classList.add('is-slope'); }
   // Schrift der Banner erst nach dem Laden der Schablonenschrift zeichnen
-  document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildRaceProps(line, RACE, terrain, Q)));
+  document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => {
+    scene.add(buildRaceProps(line, RACE, terrain, Q));
+    if (SLOPE) { arena = new Arena(scene, line, RACE, terrain, Q); loadPeople().then((p) => p && arena.leute(p)); }
+  });
   loop.onTick = (s, u) => {
     const n = race.splits.length;
     race.tick(STEP, s);
-    if (race.state === 'run') rivals.tick(race.t, phys, s);
+    if (race.state === 'run' && !contest) rivals.tick(race.t, phys, s);
     if (race.splits.length > n) { const x = race.splits[n]; rhud.split(n, x.t, x.delta); }
-    if (race.state === 'done' && !race.shown) { race.shown = true; const q = race.result(); rivals.ziel(q.t, q.newBest); nachT = q.t; rhud.platz(null); menu.show('ergebnis', { ...q, muenzen: shop.rennen(q) }); }
+    if (race.state === 'done' && !race.shown) {
+      race.shown = true;
+      const q = race.result(), M = { ...q, muenzen: shop.rennen(q) }, n = q.medal === 'gold' ? 14 : contest ? (q.medal ? 8 : 3) : 0;
+      if (!contest) { rivals.ziel(q.t, q.newBest); nachT = q.t; }
+      rhud.platz(null);
+      if (contest) { sound.publikum(1); if (arena) { arena.jubelT = 9; arena.zurueck = 0; arena.tafel(note(q.p), `Platz ${q.platz}`); } }
+      if (n) { feiern(n); setTimeout(() => { if (race.state === 'done') menu.show('ergebnis', M); }, contest ? 3400 : 2400); } else menu.show('ergebnis', M);   // erst das Feuerwerk
+    }
     if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
   };
 }
@@ -227,7 +260,7 @@ if (races) {
   races.on = (what, q, d) => {
     if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); rivals.start(q.plan, q.plan.trail, q.race.best); }
     else if (what === 'split') rhud.split(d.i, d.t, d.delta);
-    else if (what === 'ziel') { rivals.ziel(d.t, d.newBest && !auto); nachT = d.t; setTimeout(() => { if (!races.running) rivals.stop(); }, 6000); rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
+    else if (what === 'ziel') { rivals.ziel(d.t, d.newBest && !auto); nachT = d.t; if (d.medal === 'gold' && !auto) feiern(12); setTimeout(() => { if (!races.running) rivals.stop(); }, 6000); rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
     else { rivals.stop(); rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
   };
   loop.onTick = () => { races.tick(STEP, loop.path, loop.ps, !(park && park.ride)); if (races.running) rivals.tick(races.running.t, phys, loop.path === races.cur.trail ? loop.ps : null); };
@@ -237,7 +270,7 @@ const raceTick = loop.onTick;
 loop.onTick = (s, u) => {
   specials.step(STEP, phys);
   const d = specials.take();
-  if (d) tricks.add(d.name, d.pts);
+  if (d) { tricks.add(d.name, d.pts); contest?.special(d.name, d.pts); }
   if (specials.fail) { specials.fail = false; phys.crash('Spezialtrick nicht zu Ende gedreht'); }
   if (raceTick) raceTick(s, u);
 };
@@ -247,7 +280,8 @@ function startRace() {
   tricks.reset();
   race.start(); race.shown = false; lastTone = null;
   rhud.clear(); rhud.show(true);
-  rivals.start(RACE, 'grathang', race.best);
+  if (contest) { contest.mul = shop.trickMul; chud.weg(); chud.stand(contest); arena?.tafel('SLOPESTYLE', 'Sechs Sprünge'); }
+  else rivals.start(RACE, 'grathang', race.best);
 }
 
 // Menü: Rückrufe für Titel, Pause und Ergebnis
@@ -256,7 +290,7 @@ try { pad.vib = store?.getItem('talsturm_vibration') !== 'aus'; } catch { /* ohn
 let auto = null, paused = false, lastInp = null;
 const menu = new Menu();
 const toMenu = () => {
-  if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('rennen'); location.href = u; return; }
+  if (!race || SLOPE) { const u = new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('rennen'); location.href = u; return; }
   race.stop(); rivals.stop(); rhud.clear(); rhud.show(false); paused = false;
   auto = autopilot; loop.place(RACE.start, true); tricks.reset();
   menu.show('titel', { best: race.best });
@@ -288,6 +322,8 @@ menu.onParkRennen = (id) => {
 };
 menu.onEndlos = () => { const u = new URL(location.href); u.searchParams.set('mode', 'endlos'); location.href = u; };
 menu.onPark = () => { const u = new URL(location.href); u.searchParams.set('mode', 'park'); u.searchParams.delete('rennen'); location.href = u; };
+menu.slopestyle = () => new Contest(SLOPESTYLE, [], store).best;
+menu.onSlopestyle = () => { const u = new URL(location.href); u.searchParams.set('mode', 'slopestyle'); u.searchParams.delete('rennen'); location.href = u; };
 menu.onRennen = () => { menu.hide(); auto = null; paused = false; startRace(); };
 menu.onWeiter = () => { menu.hide(); paused = false; };
 menu.onNeustart = () => {
@@ -520,7 +556,9 @@ function view(dt) {
   tricks.update(dt, phys);
   hud.tricks(tricks, phys);
   dbg.update(dt, phys, readInput(keys, phys.grounded));
-  if (race) { rhud.update(dt); rhud.time(race.t); }
+  if (race) { rhud.update(dt); if (contest) { chud.update(dt); if (race.state !== 'idle') chud.stand(contest); } else rhud.time(race.t); }
+  arena?.update(dt, camera);
+  feuerwerk.update(dt, camera, renderer.domElement.height);
   if (races) { rhud.update(dt); if (races.running) rhud.time(races.running.t); parkArches?.view(camera); }
   if (rhud && rivals.L.length) { const t = raceT(); rhud.platz(t === null ? null : rivals.stand(t), dt); ghostView?.update(dt, t ?? zielT(dt), camera, phys.pos, !(pmap && pmap.shown)); }
   if (eggs) { if (!auto) eggs.update(loop.s, phys.pos.x, phys.pos.z); eggView.update(dt, camera); }
@@ -595,7 +633,7 @@ function frame(dtReal) {
   return n;
 }
 
-if (MODE === 'rennen') startRace();
+if (MODE === 'rennen' || SLOPE) startRace();
 else if (race) { rhud.show(false); auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); unlockAudio(); }   // Ton gleich, wenn der Browser es erlaubt, sonst ab der ersten Eingabe
 else if (PARK) { if (!toRace(qs.get('rennen'))) toSummit(); }
 else loop.place(5);
@@ -636,5 +674,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };

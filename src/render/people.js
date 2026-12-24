@@ -235,15 +235,16 @@ export class PeopleBatch {
 }
 
 // Gemeinsame Werte aller Gruppen: Zeit und bis zu vier umgestoßene Gäste (Kennung, Neigung, Richtung)
-export const PEOPLE_U = { uT: { value: 0 }, uKnock: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-9, 0, 0, 1)) } };
+export const PEOPLE_U = { uT: { value: 0 }, uJubel: { value: 0 }, uKnock: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-9, 0, 0, 1)) } };
 const patch = (sh) => {
   Object.assign(sh.uniforms, PEOPLE_U);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec3 posB; attribute vec3 foot; attribute vec3 anim; uniform float uT; uniform vec4 uKnock[4];`)
+    attribute vec3 posB; attribute vec3 foot; attribute vec3 anim; uniform float uT; uniform float uJubel; uniform vec4 uKnock[4];`)
     .replace('#include <begin_vertex>', `
     float mk = sin(uT * anim.x * 2.0 + anim.y); mk = smoothstep(-0.35, 0.6, mk + 0.25 * sin(uT * anim.x * 5.3 + anim.y * 2.0));
     vec3 transformed = mix(position, posB, mk);
     transformed.y += 0.004 * sin(uT * 1.7 + anim.y) * step(0.6, transformed.y - foot.z);
+    transformed.y += uJubel * 0.24 * abs(sin(uT * (4.6 + anim.x * 2.0) + anim.y));   // hüpft beim Jubeln
     for (int i = 0; i < 4; i++) if (uKnock[i].y > 0.0 && abs(anim.z - uKnock[i].x) < 0.5) {   // umgestoßen: um die Füße kippen
       vec3 o = vec3(foot.x, foot.z, foot.y), d = transformed - o, w = vec3(uKnock[i].z, 0.0, uKnock[i].w);
       float a = uKnock[i].y * 1.52, l = dot(d, w);

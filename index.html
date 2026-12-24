@@ -47,6 +47,13 @@
     #hud .race-done.on { opacity: 1; }
     #hud .race-done[data-medal=gold] { border-top-color: #d9a52b; } #hud .race-done[data-medal=silber] { border-top-color: #9aa3a6; } #hud .race-done[data-medal=bronze] { border-top-color: #b5653a; }
     #hud .race-done b { font: 700 44px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; } #hud .race-done small, #hud .race-done span { font: 600 15px/1.2 "Instrument Sans", system-ui, sans-serif; }
+    #hud.is-slope [data-sign], #hud.is-slope .chain, #hud.is-slope .pts { display: none; }   /* die Jury zeigt den Trick */
+    #hud .jury { position: absolute; left: 50%; top: 84px; transform: translate(-50%, -8px); opacity: 0; transition: opacity .18s, transform .18s; display: grid; justify-items: center; gap: 8px; padding: 12px 22px 14px; border-radius: 2px; background: #eee9dd; color: #17211b; border-top: 5px solid #17211b; }
+    #hud .jury.on { opacity: 1; transform: translate(-50%, 0); } #hud .jury[data-gut=ja] { border-top-color: #c6d64a; }
+    #hud .jury small { font: 800 26px/1 "Big Shoulders Stencil Display", Impact, sans-serif; text-transform: uppercase; }
+    #hud .jury-noten { display: flex; gap: 22px; } #hud .jury-noten div { display: grid; justify-items: center; gap: 2px; min-width: 84px; }
+    #hud .jury-noten b { font: 700 30px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; } #hud .jury-noten span { font: 600 13px/1.2 "Instrument Sans", system-ui, sans-serif; }
+    @media (prefers-reduced-motion: reduce) { #hud .jury { transition: none; transform: translate(-50%, 0); } }
     #hud .race-split b, #hud .race-split em { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-style: normal; }
     #hud .race-split .faster { color: #3f7a2e; } #hud .race-split .slower { color: #b8321f; }
     @media (prefers-reduced-motion: reduce) { #hud [data-sign], #hud .race-cd, #hud .race-split { transition: none; } }
