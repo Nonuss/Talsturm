@@ -20,7 +20,7 @@ const GRAFIK = [
 
 const STIMMUNG = {
   wechsel: 'Jeder Start bringt ein anderes Licht', tag: 'Warme Sonne, klare Sicht', morgen: 'Tiefe Sonne und Nebel im Wald', abend: 'Glühender Himmel, lange Schatten',
-  nacht: 'Stirnlampe, Laternen und Sterne', regen: 'Nasser Boden und Pfützen',
+  nacht: 'Stirnlampe, Laternen und Sterne', regen: 'Nasser Boden und Pfützen', schnee: 'Verschneiter Berg, Lichterbäume und Schneemänner',
 };
 const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'funde', 'aufgaben']);   // Unteransichten mit Zurück
 const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };

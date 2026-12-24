@@ -19,6 +19,7 @@ import { Mist } from './mist.js';
 import { Meadow } from './meadow.js';
 import { M } from '../game/mood.js';
 import { Laternen } from './moodfx.js';
+import { beschneien } from './schnee.js';
 
 export { SUN_DIR };
 
@@ -77,12 +78,13 @@ export class GreyWorld {
     // gemeinsame Materialien und Formen
     this.mStrip = makeGroundMaterial({}, Q, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.mLand = makeGroundMaterial({}, Q);
-    this.mPost = new THREE.MeshLambertMaterial({ color: 0x8a6b4a });
+    this.mPost = beschneien(new THREE.MeshLambertMaterial({ color: 0x8a6b4a }), 0.95, 0.5);
     this.mPlank = makePlankMaterial(null);
     this.mSign = Object.fromEntries(Object.entries(DIFF_COL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c })]));
     this.forest = new Forest(null, Q, scene);
     this.lastPrune = 0;
     this.gBox = new THREE.BoxGeometry(1, 1, 1);
+    this.lichtBaeume = [];
   }
 
   /** up: Blick den Berg hinauf (Lift), dann wird das Fenster der Stücke und Flanken nach oben verschoben. */
@@ -149,7 +151,9 @@ export class GreyWorld {
     const fg = new THREE.Group();
     fg.userData.part = 'forest';
     g.add(fg);
-    fg.add(this.forest.build(scatter(this.terrain, this.line, s0, s1, Q)));
+    const sc = scatter(this.terrain, this.line, s0, s1, Q);
+    if (M.schnee) for (const t of sc.trees) if (t.h > 4.5 && t.r && this.terrain.trailDist(t.x, t.z) < 8) this.lichtBaeume.push(t);   // für die Lichterketten
+    fg.add(this.forest.build(sc));
     // Nacht: Laternen am Weg (im Bikepark an jedem Trail auf dieser Höhe)
     if (M.nacht) {
       this.laternen ??= new Laternen(this.terrain);

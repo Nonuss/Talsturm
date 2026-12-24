@@ -10,17 +10,17 @@ export const FELD = 95;   // Länge eines Feldes entlang des Trails, je Feld hö
 const SICHT = { ultra: 230, high: 190, mid: 160, low: 120, minimal: 80 };
 /** Wie viele Fluggeräte und Tiere je Stimmung und Stufe. */
 export function plan(tier, mood = M) {
-  const k = { ultra: 1, high: 1, mid: 0.8, low: 0.5, minimal: 0 }[tier] ?? 1, R = mood.regen, N = mood.nacht, frueh = mood.id === 'morgen' || mood.id === 'abend';
+  const k = { ultra: 1, high: 1, mid: 0.8, low: 0.5, minimal: 0 }[tier] ?? 1, R = mood.regen, W = mood.schnee, N = mood.nacht, frueh = mood.id === 'morgen' || mood.id === 'abend';
   return {
     ballon: R ? 0 : Math.ceil((N ? 3 : frueh ? 5 : 3) * Math.max(0.4, k)), schirm: R || N ? 0 : Math.ceil(3 * Math.max(0.34, k)), greif: R || N ? 0 : k ? 2 : 1,
-    schwarm: R || N ? 0 : Math.round(16 * k), falter: R || N ? 0 : Math.round((mood.id === 'tag' ? 22 : 10) * k), auf: R || N ? 0 : Math.round(8 * k), wild: true,
+    schwarm: R || N ? 0 : Math.round(16 * k), falter: R || N || W ? 0 : Math.round((mood.id === 'tag' ? 22 : 10) * k), auf: R || N ? 0 : Math.round(8 * k), wild: true,
   };
 }
 /** Was in Feld k steht: kuh auf der Alm, sonst wild oder nichts; fest je Welt und Feld. */
-export function feldArt(k, seed, alm) {
+export function feldArt(k, seed, alm, winter = M.schnee) {
   const h = hash(k, seed % 977);
-  if (alm) return h < 0.85 ? 'kuh' : null;
-  return h < 0.3 ? 'wild' : null;
+  if (alm && !winter) return h < 0.85 ? 'kuh' : null;   // im Winter stehen die Kühe im Stall
+  return h < (winter ? 0.42 : 0.3) ? 'wild' : null;
 }
 
 const O = new THREE.Object3D();

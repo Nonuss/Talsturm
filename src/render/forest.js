@@ -8,6 +8,8 @@ import { leafMaterial, laubTextur, nadelTextur, floraModels } from './ultraflora
 import { laubbaum } from './laubbaum.js';
 import { SUN_DIR } from './sky.js';
 import { TreePool } from './treepool.js';
+import { beschneien } from './schnee.js';
+import { M } from '../game/mood.js';
 
 const FIRS = ['TreeA', 'TreeB', 'TreeC'], LAUB = { BeechA: 51, BeechB: 67 }, ONE = [1, 1, 1];
 // Helligkeit je Baum verschieden, dazu Tönung der Welt (biome.js)
@@ -16,10 +18,16 @@ function treeTint(t, out) {
   out[0] = k * 0.98 * w[0]; out[1] = k * w[1]; out[2] = k * 1.02 * w[2];
 }
 
+/** Winter: Schnee auf den Zweigen; Buchen behalten wie in echt ihr braunes, trockenes Laub. */
+function winterlaub(L, laub = false) {
+  if (M.schnee) { beschneien(L.mat, laub ? 0.7 : 0.94, laub ? 0.35 : -0.55, 2.2, 'BLATT'); if (laub) L.mat.color.setRGB(2.1, 0.72, 0.5); }
+  return L;
+}
+
 export class Forest {
   constructor(models, q, scene) {
     this.models = models; this.q = q; this.scene = scene;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+    this.mat = beschneien(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), 0.96, 0.25, 2.4);
     this.plants = new Set();
     this._o = new THREE.Object3D(); this._c = new THREE.Color();
     // Ersatzformen
@@ -34,7 +42,7 @@ export class Forest {
   /** Ultra: Fotomaterialien und Gegenlicht im Laub (ultra.js) */
   setUltra(u, sunDir) {
     this.ultra = u; ultraForest(this.mat, u, sunDir);
-    if (u.flora) this.leaf = { nadel: leafMaterial(u.flora.tex.nadel, sunDir, undefined, true), laub: leafMaterial(u.flora.tex.laub, sunDir, undefined, true) };
+    if (u.flora) this.leaf = { nadel: winterlaub(leafMaterial(u.flora.tex.nadel, sunDir, undefined, true)), laub: winterlaub(leafMaterial(u.flora.tex.laub, sunDir, undefined, true), true) };
   }
 
   /** Gruppe mit allen Instanzen eines Trailstücks. */
@@ -45,6 +53,7 @@ export class Forest {
     this.pool ||= new TreePool(this.scene, this.q, this.mat, (n) => this._levels(n));
     grp.userData.trees = this.pool.add(trees.filter((t) => this.models[t.m]), treeTint);
     for (const it of [...rocks, ...plants]) {
+      if (M.schnee && /^(Fern|GrassTuft)/.test(it.m)) continue;   // liegt unter dem Schnee
       if (!this.models[it.m]) continue;
       if (!by.has(it.m)) by.set(it.m, []);
       by.get(it.m).push(it);
@@ -105,13 +114,13 @@ export class Forest {
     const v = FIRS.indexOf(name), base = this.models[name], cls = (g) => { if (this.ultra) classify('Tree', g); return { geo: g }; };
     base.computeBoundingBox();
     if (LAUB[name]) {
-      const M = this.leaf?.laub || (this.laub ||= leafMaterial(laubTextur(), SUN_DIR, undefined, true));
-      const teil = (fern) => { const g = laubbaum(name, LAUB[name], fern); return [cls(g.trunk), { geo: g.leaf, mat: M.mat, depth: M.depth }]; };
+      const B = this.leaf?.laub || (this.laub ||= winterlaub(leafMaterial(laubTextur(), SUN_DIR, undefined, true), true));
+      const teil = (fern) => { const g = laubbaum(name, LAUB[name], fern); return [cls(g.trunk), { geo: g.leaf, mat: B.mat, depth: B.depth }]; };
       return { near: teil(false), far: teil(true), height: base.boundingBox.max.y };
     }
     const height = base.boundingBox.max.y;
     if (v < 0) return { near: [cls(base)], far: [cls(base)], height };
-    const fl = (this.leaf ? this.ultra.flora.models : (this.fichten ||= floraModels(false)))[name], L = this.leaf?.nadel || (this.nadel ||= leafMaterial(nadelTextur(), SUN_DIR, undefined, true));
+    const fl = (this.leaf ? this.ultra.flora.models : (this.fichten ||= floraModels(false)))[name], L = this.leaf?.nadel || (this.nadel ||= winterlaub(leafMaterial(nadelTextur(), SUN_DIR, undefined, true)));
     const teil = (f) => [cls(f.trunk), { geo: f.leaf, mat: L.mat, depth: L.depth }];
     return { near: teil(fl), mid: teil(fl.fern), far: [cls(ultraTrees(this.models, 2)[v])], last: [cls(ultraTrees(this.models, 3)[v])], height };
   }

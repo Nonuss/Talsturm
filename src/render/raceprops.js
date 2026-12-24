@@ -2,6 +2,7 @@
 // Fahnen, Prallschutz an trailnahen Stämmen, Forstweg unter dem Road Gap. Lage als reine Rechnung (propLayout, in Node
 // getestet), Modelle aus Grundkörpern, sparsam für alle Grafikstufen (Pflöcke als eine Instanz-Gruppe, Band als ein Streifen).
 import * as THREE from 'three';
+import { beschneien } from './schnee.js';
 import { tapeOffset } from '../game/race.js';
 
 const STAKE = 4, TAPE_H = 0.85, ARCH_H = 3.4, NET_H = 1.6;
@@ -137,7 +138,7 @@ export function buildRaceProps(line, plan, terrain, Q) {
   const L = propLayout(line, plan, terrain), root = new THREE.Group(), shadows = Q.shadow > 0;
   root.name = 'rennausstattung';
   const M = {
-    wood: new THREE.MeshLambertMaterial({ color: COL.wood }), dark: new THREE.MeshLambertMaterial({ color: COL.dark }),
+    wood: beschneien(new THREE.MeshLambertMaterial({ color: COL.wood }), 0.95, 0.5), dark: new THREE.MeshLambertMaterial({ color: COL.dark }),
     stake: new THREE.MeshLambertMaterial({ color: COL.paper }), pad: new THREE.MeshLambertMaterial({ color: COL.clay }),
     tape: new THREE.MeshLambertMaterial({ map: stripeTex(), side: THREE.DoubleSide }),
     net: new THREE.MeshLambertMaterial({ color: COL.net, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
@@ -206,7 +207,7 @@ export function startLayout(line, terrain, s) {
 export function buildStartProps(line, terrain, Q, s) {
   const L = startLayout(line, terrain, s), root = new THREE.Group(), shadows = Q.shadow > 0;
   root.name = 'starthaus';
-  const M = { wood: new THREE.MeshLambertMaterial({ color: COL.wood }), dark: new THREE.MeshLambertMaterial({ color: COL.dark }) };
+  const M = { wood: beschneien(new THREE.MeshLambertMaterial({ color: COL.wood }), 0.95, 0.5), dark: new THREE.MeshLambertMaterial({ color: COL.dark }) };
   root.add(arch(L.start, 'START', M, shadows), startHouse(L.start, M, shadows));
   const flagMat = new THREE.MeshBasicMaterial({ map: textTex('TALSTURM', 96, 512, '#17211b', '#c6d64a', true), side: THREE.DoubleSide });
   for (const f of L.flags) {

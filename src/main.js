@@ -63,6 +63,7 @@ import { M, MOODS, useMood, pickMood, loadMood, saveMood } from './game/mood.js'
 import { SUN_DIR } from './render/sky.js';
 import { Lampe, Gluehen, Regen } from './render/moodfx.js';
 import { Leben } from './render/leben.js';
+import { Schneefall, Reifenspur, Winterdeko } from './render/schnee.js';
 import { nassZeit } from './render/groundmat.js';
 
 const qs = new URLSearchParams(location.search);
@@ -141,6 +142,19 @@ let hitCool = 0;
 const cam = new ChaseCam(camera, terrain);
 const lampe = M.nacht ? new Lampe(scene) : null, gluehen = M.nacht && Q.tier !== 'minimal' ? new Gluehen(scene, terrain, Q.lowq ? 60 : 130) : null;
 const regen = M.regen ? new Regen(scene, { ultra: 5200, high: 4200, mid: 3000, low: 1600, minimal: 700 }[Q.tier]) : null;
+const schneefall = M.schnee ? new Schneefall(scene, { ultra: 7000, high: 5200, mid: 3600, low: 1800, minimal: 800 }[Q.tier]) : null;
+const reifenspur = M.schnee ? new Reifenspur(scene, terrain) : null, winter = M.schnee ? new Winterdeko(scene, terrain, Q) : null;
+let lichtI = 0;
+/** Winter je Bild: Lichterketten auf Fichten am Weg, Schneemänner, Reifenspur. */
+function winterBild(dt, path) {
+  const B = world.lichtBaeume, pxl = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  if (B.length) { const t = B[lichtI = (lichtI + 1) % B.length], d = phys.pos.z - t.z; if (d < -300) B.splice(lichtI, 1); else if (d > -15 && d < 240 && Math.abs(t.x - phys.pos.x) < 160) winter.baum(t); }
+  const m = winter.update(dt, phys.pos, path, loop.ps, path ? phys.vel : null, pxl);
+  if (m) {   // umgefahren: zerstiebt zu Pulverschnee
+    for (let i = 0; i < 3; i++) dust.emit(hitV.set(m.x, m.y + 0.25 + i * 0.45, m.z), phys.vel, 420, 0.1, 5);
+    sound.event({ type: 'koerper', impact: 3.2 }); if (!auto) hud.toast('Schneemann umgefahren!', 2);
+  }
+}
 const lampP = new THREE.Vector3(), lampD = new THREE.Vector3();
 /** Lampe, Glühwürmchen und Regen je Bild; ride: Mitfahrt im Lift. */
 function stimmung(dt, ride) {
@@ -152,6 +166,8 @@ function stimmung(dt, ride) {
   }
   gluehen?.update(camera.position, t, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
   regen?.update(camera.position, ride ? null : phys.vel, t, dt, ride);
+  schneefall?.update(camera.position, ride ? null : phys.vel, t, dt, ride);
+  if (winter && ride) winterBild(dt, null);
   nassZeit.value = t % 600;
 }
 const loop = new GameLoop(phys, line, terrain);
@@ -650,13 +666,15 @@ function view(dt) {
   world.update(camera.position, loop.s, phys.pos, camera);
   stimmung(dt, false);
   leben.update(dt, camera, phys.pos, loop.path, loop.ps, phys.vel);
+  if (winter) winterBild(dt, loop.path);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
     rearP.set(W.ax - W.nx * phys.B.r, W.ay - W.ny * phys.B.r, W.az - W.nz * phys.B.r);
     const surf = terrain.surface(rearP.x, rearP.z);
     dust.emit(rearP, phys.vel, dustRate(phys.speed, phys.skid, surf && surf.name, Q), dt, phys.skid);
-  }
+    reifenspur?.zeichne(surf && surf.name === 'Holz' ? null : rearP, phys.skid);
+  } else if (dt > 0) reifenspur?.zeichne(null);
   // Ton: stumm in Pause, Menü und im Hintergrund
   sound.mute(paused || menu.visible || document.hidden || !!auto || !!(pmap && pmap.shown));
   const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
@@ -786,5 +804,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, aufgaben, leben, laden, radAnlegen, kleidAnlegen,
+  winter, reifenspur, pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, aufgaben, leben, laden, radAnlegen, kleidAnlegen,
 };

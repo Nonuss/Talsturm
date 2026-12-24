@@ -12,7 +12,7 @@ Regeln: je Etappe eine Version, geprüft, committet, auf `neu` veröffentlicht, 
 | 4 | v42 | Wiederholung der letzten Sekunden mit Kameras und Fotomodus | fertig, online |
 | 5 | v43 | Aufgaben mit Münzen, dazu Helme und Trikots im Laden | fertig, online |
 | 6 | v44 | Leben: Vögel, Schmetterlinge, Rehe, Gleitschirme, Heißluftballone; Feinschliff und bekannte Fehler aus „Offen“ | fertig, online |
-| 7 | v45 | Winter in Talsturm: Schnee als sechste Stimmung (weiße Wiesen und Fichten, Schneefall, Spur im Schnee), nur Bild und Ton wie beim Regen | offen |
+| 7 | v45 | Winter in Talsturm: Schnee als sechste Stimmung (weiße Wiesen und Fichten, Schneefall, Spur im Schnee), nur Bild und Ton wie beim Regen | fertig (24.12.) |
 | 8 | v46 | Rennserie: mehrere Rennen hintereinander gegen Vroni, Xaver und Burgi mit Punkten und Pokal | offen |
 | 9 | v47 | Feinschliff: Kern der Fichte vor der Kamera, Kante im Talboden des Scirotrails, schmaler Handybildschirm beim Slopestyle | offen |
 

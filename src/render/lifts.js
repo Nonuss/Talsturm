@@ -2,6 +2,7 @@
 // Die Lage jeder Kabine kommt aus trail/park/lifts.js (cabinAt), dieselbe Rechnung nutzt die Mitfahrt.
 import * as THREE from 'three';
 import { Kit } from './almforms.js';
+import { beschneien } from './schnee.js';
 import { cabinAt, cableY, STATIONS } from '../trail/park/lifts.js';
 
 const lin = (c) => c.map((v) => v ** 2.2);
@@ -104,7 +105,7 @@ export class LiftView {
     this.lifts = lifts;
     this.group = new THREE.Group();
     this.phase = lifts.map(() => 0);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+    const mat = beschneien(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide }), 0.95, 0.72);
     const mCable = new THREE.MeshBasicMaterial({ color: 0x1b1c1e, side: THREE.DoubleSide });
     const done = new Set();
     for (const L of lifts) {

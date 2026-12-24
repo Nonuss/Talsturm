@@ -38,7 +38,7 @@ export function scatter(terrain, line, s0, s1, q) {
     // sonst durch die unteren Äste), Buchenkronen hoch oben höchstens 2 m. Ganz nahe Bäume bleiben klein (0,3).
     const R = beech ? BEECH_R[v] : FIR_R[v];
     const scale = Math.min(beech ? 0.7 + 0.4 * (t.h - 14) / 16 : t.h / H / 1.6, (d + (beech ? 2 : 0.3)) / R);
-    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.3, scale), tint: pal && pal.crown });
+    trees.push({ m, v, x: t.x, z: t.z, y: terrain.height(t.x, t.z), rot: h2 * Math.PI * 2, scale: Math.max(0.3, scale), tint: pal && pal.crown, h: H * Math.max(0.3, scale), r: beech ? 0 : R * Math.max(0.3, scale) });
   }
   trees.sort((a, b) => b.z - a.z || a.x - b.x);
 

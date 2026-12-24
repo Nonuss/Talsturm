@@ -200,7 +200,7 @@ export class Sky {
   vec3 hz = vec3(0.6, 0.69, 0.79);
   // Schnee in den Rinnen der Felswände (nicht in senkrechten Stellen)
   float face = smoothstep(0.62, 0.48, nn.y);
-  float gully = smoothstep(0.5, 0.12, r1) * face * smoothstep(0.18, 0.4, nb.y) * smoothstep(650.0, 1150.0, vCP.y) * 0.6;   // Sommer: Altschnee nur hoch oben
+  float gully = smoothstep(0.5, 0.12, r1) * face * smoothstep(0.18, 0.4, nb.y) * ${M.schnee ? '1.15' : 'smoothstep(650.0, 1150.0, vCP.y) * 0.6'};   // Sommer: Altschnee nur hoch oben
   vec3 snowC = mix(mix(vec3(0.56, 0.66, 0.86), vec3(0.96, 0.975, 1.0), clamp(ln * 1.4, 0.0, 1.0)), hz, haze);
   diffuseColor.rgb = mix(diffuseColor.rgb, snowC, gully * 0.8);
   // Fels an steilen Stellen und auf Rippenkämmen im Schnee; Felsbänder etwas dunkler
@@ -282,6 +282,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
         else {
           c.copy(meadow).lerp(meadowDry, Math.min(1, Math.max(0, n2 * 1.4 - 0.2))).multiplyScalar(shade);
           if (y > 0.8 + nz * 0.08) c.lerp(tmp.setRGB(0.4, 0.37, 0.3).multiplyScalar(shade), 0.5);   // hoch oben: karger Rasen mit Geröll statt Schnee
+        }
+        if (M.schnee) {   // Winter: Wiesen und Rinnen weiß, Wald überzuckert, steile Wände bleiben Fels
+          const k = y < 0.22 + nz * 0.12 ? 0.42 + 0.2 * n3 : clamp((ny - 0.5 + (n2 - 0.5) * 0.5) * 3.6, 0.06, 0.97);
+          c.lerp(tmp.copy(snowSh).lerp(snow, Math.min(1, lit * 1.3)), k);
         }
         c.lerp(HAZE, haze);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;

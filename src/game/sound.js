@@ -66,13 +66,15 @@ export class BikeSound {
 
   /** Klang der Stimmung aus Rauschen und Tönen: Regen als Schleife, in der Nacht einzelne Grillen links und rechts. */
   _umgebung(ctx) {
-    if (!M.regen && !M.nacht) return;
+    if (!M.regen && !M.nacht && !M.schnee) return;
     const n = ctx.sampleRate * 6, b = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const D = b.getChannelData(c);
       if (M.regen) {
         for (let i = 0; i < n; i++) D[i] = (Math.random() * 2 - 1) * 0.16;
         for (let k = 0; k < 900; k++) { const o = Math.floor(Math.random() * (n - 700)), a = 0.1 + Math.random() ** 4 * 0.7, f = 0.05 + Math.random() * 0.16; for (let i = 0; i < 500; i++) D[o + i] += Math.sin(i * f) * a * Math.exp(-i / 70); }   // einzelne Tropfen
+      } else if (M.schnee) {   // Winterwind: tiefes, langsam atmendes Rauschen
+        let a = 0; for (let i = 0; i < n; i++) { a += ((Math.random() * 2 - 1) - a) * 0.035; const q = i / n * 6.2832; D[i] = a * 1.5 * (0.5 + 0.28 * Math.sin(q * 2 + c) + 0.2 * Math.sin(q * 5 + 2)); }
       } else for (let g = 0; g < 3; g++) {
         const f = 3900 + g * 370 + c * 140, a = 0.05 / (1 + g), takt = 0.62 + g * 0.21 + c * 0.08, ph = Math.random();
         for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, p = (t / takt + ph) % 1; if (p < 0.34) D[i] += Math.sin(6.2832 * f * t) * a * Math.sin(Math.PI * p / 0.34) * (0.5 + 0.5 * Math.sin(6.2832 * 33 * t)); }
@@ -80,7 +82,7 @@ export class BikeSound {
       for (let i = 0; i < 2000; i++) { const k = i / 2000; D[i] = D[i] * k + D[n - 2000 + i] * (1 - k); }   // Naht der Schleife
     }
     const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = b; s.loop = true; s.loopEnd = (n - 2000) / ctx.sampleRate; fl.type = 'lowpass'; fl.frequency.value = M.regen ? 5200 : 9000; g.gain.value = M.regen ? 0.5 : 0.4;
+    s.buffer = b; s.loop = true; s.loopEnd = (n - 2000) / ctx.sampleRate; fl.type = 'lowpass'; fl.frequency.value = M.regen ? 5200 : M.schnee ? 900 : 9000; g.gain.value = M.regen ? 0.5 : 0.4;
     s.connect(fl).connect(g).connect(this.master); s.start();
   }
 
@@ -153,10 +155,10 @@ export class BikeSound {
   /** Klang der Natur (v44): Vogelstimmen, im Fahrtwind leiser; Kuhglocken und ab und zu ein Muhen nach dem Abstand der nächsten Kuh. */
   natur(kuhD) {
     if (!this.ready) return;
-    const S = this.loops, v = this.speed || 0, still = M.regen || M.nacht;
+    const S = this.loops, v = this.speed || 0, still = M.regen || M.nacht || M.schnee;
     this._set(S.voegel.g.gain, still ? 0 : 0.2 * (1 - 0.75 * clamp((v - 3) / 14, 0, 1)) * (M.id === 'morgen' ? 1.4 : 1), 0.5);
     const n = clamp(1 - kuhD / 75, 0, 1);
-    this._set(S.glocken.g.gain, M.nacht ? 0 : 0.5 * n * n, 0.25);
+    this._set(S.glocken.g.gain, M.nacht || M.schnee ? 0 : 0.5 * n * n, 0.25);
     this.muhT = (this.muhT ?? 4) - 1 / 60;
     if (n > 0.55 && this.muhT < 0) { this._play('muh', 0.16 + 0.3 * n * n, 0.92); this.muhT = 9 + Math.random() * 16; }
   }

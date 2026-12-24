@@ -2,6 +2,7 @@
 // Schilder an Pumptrack und Übungslinie. Lagen aus trail/park/places.js und skillpark.js.
 import * as THREE from 'three';
 import { Kit } from './almforms.js';
+import { beschneien } from './schnee.js';
 import { HOUSES, terrace, toWorld } from '../trail/park/places.js';
 import { DORF } from '../terrain/forms.js';
 import { PUMP, LANE } from '../trail/park/skillpark.js';
@@ -70,7 +71,7 @@ export class ParkProps {
       // Radständer neben der Terrasse
       if (h.tables) { const D = DORF[h.m], p = toWorld(h, D.hx + 2.2, D.z1 + 1.5); rack(K, p.x, H(p.x, p.z), p.z, h.rot + Math.PI / 2); }
     }
-    const geo = K.geo(), mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+    const geo = K.geo(), mesh = new THREE.Mesh(geo, beschneien(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 0.96, 0.45));
     mesh.castShadow = shadow; mesh.receiveShadow = true;
     this.group.add(mesh);
     this.terrain = terrain;

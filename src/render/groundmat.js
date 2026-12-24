@@ -4,6 +4,7 @@
 // dem Abstand. Zweite Kachelgröße mal 3,7 gegen sichtbare Wiederholung. Sparsam: ohne Texturen.
 import * as THREE from 'three';
 import { GRASS_TONE } from './meadow.js';
+import { beschneien } from './schnee.js';
 import { M } from '../game/mood.js';
 
 export const GROUND_TILES = [2.5, 3, 2, 4];
@@ -84,6 +85,15 @@ const FRAG_COLOR = `{
   gNass = 0.35 * w.x + 0.2 * w.y + 0.12 * w.z + 0.5 * w.w;
   diffuseColor.rgb *= mix(vec3(0.62, 0.6, 0.58), vec3(0.3, 0.29, 0.28), gPf);
 #endif
+#ifdef WINTER
+  // Schneedecke: Wiese und Wald ganz weiß, auf der Fahrlinie festgefahren mit durchscheinender Erde, steiler Fels bleibt frei
+  { float sf = gtN(gp * 0.7) * 0.55 + gtN(gp * 3.1 + 7.0) * 0.3 + gtN(gp * 11.0) * 0.15, su = dot(normalize(vNormal), viewMatrix[1].xyz);
+    float weg = w.x * (1.0 - smoothstep(0.25, 0.8, vLane));
+    float dk = mix(1.0, 0.62 + 1.5 * (sf - 0.47), weg) * mix(1.0, 0.86 + 0.3 * sf, w.x);
+    dk = clamp(dk, 0.0, 1.0) * mix(smoothstep(0.3, 0.6, su + (sf - 0.5) * 0.3), smoothstep(0.62, 0.84, su + (sf - 0.5) * 0.35), w.w);
+    vec3 sc = mix(vec3(0.74, 0.79, 0.87), vec3(0.64, 0.63, 0.65), weg * 0.9) * (0.93 + 0.14 * gtN(gp * 0.23));
+    diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.1, 0.98, 0.88), sc, dk); gSn = dk * (1.0 - 0.7 * weg); }
+#endif
 #ifdef GROUND_NRM
   vec2 dn = vec2(0.0);
   if (w.x > 0.01) dn += 1.5 * w.x * (mix(texture2D(nErde, gp / uTile.x).xy, texture2D(nLose, gp / 2.1).xy, lk) * 2.0 - 1.0);
@@ -93,6 +103,9 @@ const FRAG_COLOR = `{
   gDn = dn * gFade;
 #ifdef NASS
   gDn *= 1.0 - 0.95 * gPf;
+#endif
+#ifdef WINTER
+  gDn *= 1.0 - 0.72 * gSn;
 #endif
 #endif
 }
@@ -108,16 +121,24 @@ const NASS_GLANZ = `#ifdef NASS
   outgoingLight += uHimmel * (gPf * (0.22 + 0.75 * fr + 0.35 * ring) + gNass * fr * 0.55); }
 #endif
 `;
+// Glitzern im Schnee: einzelne Kristalle blitzen je nach Blickrichtung auf
+const GLITZER = `#if defined(WINTER) && defined(GROUND_NRM)
+{ float gd = length(vGPos - cameraPosition);
+  if (gd < 16.0 && gSn > 0.5) { vec2 gc = floor(vGPos.xz * 38.0); float gh = gtH(gc), gv = fract(gh * 57.0 + dot(normalize(vGPos - cameraPosition), vec3(7.0, 11.0, 5.0)));
+    outgoingLight += vec3(1.0, 0.97, 0.92) * step(0.985, gh) * smoothstep(0.9, 1.0, gv) * (1.0 - smoothstep(7.0, 16.0, gd)) * 0.9; } }
+#endif
+`;
 export const nassZeit = { value: 0 };   // je Bild von main.js
 
 /** Bodenmaterial. textures: Ergebnis von loadGroundTextures, {} für Platzhalter oder null für einfarbig. */
 export function makeGroundMaterial(textures, q, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, ...opts });
-  if (!textures || q.tier === 'minimal' || q.plants === 0) return mat;
+  if (!textures || q.tier === 'minimal' || q.plants === 0) return beschneien(mat, 1, 0.35, 0.8, 'BRAUN');
   const uniforms = { uTile: { value: new THREE.Vector4(...GROUND_TILES) }, uAmt: { value: 0.85 } };
   NAMES.forEach((n) => { uniforms['t' + CAP(n)] = { value: GREY }; uniforms['n' + CAP(n)] = { value: UP }; });
   mat.defines = mat.defines || {};
   if (M.regen) { mat.defines.NASS = ''; uniforms.uZeit = nassZeit; uniforms.uHimmel = { value: new THREE.Color().setRGB(0.42, 0.46, 0.5) }; }
+  if (M.schnee) mat.defines.WINTER = '';
   if (!q.lowq) { mat.defines.GROUND_TWO = ''; mat.defines.GROUND_NRM = ''; }
   mat.userData.ground = {
     uniforms,
@@ -132,17 +153,17 @@ export function makeGroundMaterial(textures, q, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 gDn = vec2(0.0); float gPf = 0.0; float gNass = 0.0;\n' + FRAG_COLOR)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 gDn = vec2(0.0); float gPf = 0.0; float gNass = 0.0; float gSn = 0.0;\n' + FRAG_COLOR)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef NASS\nroughnessFactor = mix(roughnessFactor - gNass, 0.06, gPf);\n#endif')
-      .replace('#include <opaque_fragment>', NASS_GLANZ + '#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', NASS_GLANZ + GLITZER + '#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'ground' + (q.lowq ? 'L' : 'H') + (M.regen ? 'N' : '');
+  mat.customProgramCacheKey = () => 'ground' + (q.lowq ? 'L' : 'H') + (M.regen ? 'N' : '') + (M.schnee ? 'W' : '');
   return mat;
 }
 
 /** Holzbretter der Stege: Maserung entlang der Brettlänge (Würfel-UV). */
 export function makePlankMaterial(textures) {
   const t = textures && textures.holz;
-  return new THREE.MeshStandardMaterial({ color: t ? 0xe6d6c0 : 0x8c6239, map: t ? t.col : null, normalMap: t ? t.nrm : null, roughness: 0.9, metalness: 0 });
+  return beschneien(new THREE.MeshStandardMaterial({ color: t ? 0xe6d6c0 : 0x8c6239, map: t ? t.col : null, normalMap: t ? t.nrm : null, roughness: 0.9, metalness: 0 }), 0.6, 0.62, 5);
 }

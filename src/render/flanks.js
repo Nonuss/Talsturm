@@ -8,6 +8,7 @@ import { hillRelief } from '../terrain/terrain.js';
 import { VALLEY } from '../terrain/valley.js';
 import { computeNormals } from './meshjobs.js';
 import { HAZE, SUN_DIR } from './sky.js';
+import { beschneien } from './schnee.js';
 import { paletteAt } from '../trail/biome.js';
 
 export const STRIP = 256;
@@ -138,6 +139,7 @@ export class Flanks {
   constructor(scene, line, q, landAhead = 700) {
     this.line = line; this.q = q; this.landAhead = landAhead;
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    beschneien(this.mat, 0.97, 0.34, 0.09);
     if (!q.lowq) rockDetail(this.mat, q.ultra || q.post);
     this.root = new THREE.Group();
     scene.add(this.root);

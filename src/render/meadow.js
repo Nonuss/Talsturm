@@ -151,6 +151,7 @@ const VERT_BODY = (grass, stein) => /* glsl */ `
   float dist = length(pw - c);
   float fade = (1.0 - smoothstep(uRing.y * 0.62, uRing.y, dist)) * smoothstep(uRing.x * 0.6, uRing.x + 0.01, dist);
   float keep = ${stein ? 'max(0.0, -F.z) * fade' : (grass ? 'max(0.0, F.z) * 1.25' : 'F.w') + ' * smoothstep(0.05, 0.55, F.y) * smoothstep(0.66, 0.78, ny) * fade'};
+  ${grass && M.schnee ? 'keep *= 0.03 + 0.26 * smoothstep(0.45, 0.75, gtN(pw * 0.21 + 5.0));   // Winter: nur einzelne Halme schauen aus dem Schnee' : ''}
   float stalk = ${grass ? 'step(0.9, r2) * uRing.w' : '0.0'};   // einzelne hohe Fruchtstände
   float sz = ${stein ? '(0.006 + 0.03 * r2 * r2 * r2 * r2) * step(r1, keep);' : ''} ${stein ? '//' : ''}(${grass ? '(0.27 + 0.33 * r2) * (0.5 + 0.7 * max(0.0, F.z)) * (0.72 + 0.6 * gtN(pw * 0.3 + 3.0)) * (1.0 + 0.45 * stalk)' : '0.7 + 0.45 * r2'}) * (0.4 + 0.6 * fade) * (0.4 + 0.6 * smoothstep(0.1, 1.8, F.y)) * step(r1, keep);
   // Wind: Böen laufen als Wellen über die Wiese, dazu leichtes Zittern je Büschel
@@ -183,7 +184,7 @@ function makeMat(uni, art) {
         ? `  // Halm: Fuß dunkel (Selbstschatten), Spitze hell; Fruchtstände strohfarben
   vec3 gr = mix(vec3(0.036, 0.06, 0.014), vec3(0.235, 0.3, 0.075), aH * (0.55 + 0.45 * aH)) * mix(1.0, 1.12, smoothstep(30.0, 120.0, dist));
   gr = mix(gr, vec3(0.34, 0.29, 0.15) * (0.4 + 0.6 * aH), stalk * 0.75);
-  vTone = gr * grassTone(pw) * uTint * (0.84 + 0.32 * r2);`
+  vTone = gr * grassTone(pw) * uTint * (0.84 + 0.32 * r2);${M.schnee ? ' vTone = mix(vec3(0.3, 0.22, 0.12) * (0.5 + 0.6 * r2), vec3(0.72, 0.76, 0.84), 0.35 + 0.6 * smoothstep(0.35, 1.0, aH));' : ''}`
         : `  // Farbe je Fleck: Margerite weiß, Arnika gelb, Glockenblume violett, Klee rosa, selten Mohn rot
   float hue = fract(sin(dot(floor(pw * 0.11), vec2(41.3, 17.7))) * 9123.17);
   float pick = fract(hue + r2 * 0.22);
@@ -197,7 +198,7 @@ function makeMat(uni, art) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')   // beide Seiten gleich hell
       .replace('#include <emissivemap_fragment>', FRAG(stein ? '0.0' : grass ? '0.4 * vH' : '0.3').emis);
   };
-  m.customProgramCacheKey = () => 'wiese27-' + art;
+  m.customProgramCacheKey = () => 'wiese27-' + art + (M.schnee ? 'W' : '');
   return m;
 }
 
@@ -254,8 +255,8 @@ export class Meadow {
     this.sunDir = sunDir; this.sunV = new THREE.Vector3();
     this.shared = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uSunV: { value: this.sunV }, uSunCol: { value: new THREE.Color(1.0, 0.88, 0.62).multiply(new THREE.Color().setRGB(...M.licht)) } };
     const list = rings.map((R, i) => [R, 11 + i * 7, 'gras']);
-    if (FLOWERS[q.tier]) list.push([{ ...FLOWERS[q.tier], feld: 0 }, 23, 'blume']);
-    if (STONES[q.tier]) list.push([STONES[q.tier], 41, 'stein']);
+    if (FLOWERS[q.tier] && !M.schnee) list.push([{ ...FLOWERS[q.tier], feld: 0 }, 23, 'blume']);
+    if (STONES[q.tier] && !M.schnee) list.push([STONES[q.tier], 41, 'stein']);
     this.rings = list.map(([R, seed, art]) => {
       const F = this.fields[R.feld || 0], cap = Math.ceil((2 * (R.r1 + R.T)) / R.T + 1) ** 2;
       const geo = tileGeometry(R, seed, art), tiles = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);

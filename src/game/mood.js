@@ -1,4 +1,4 @@
-// Stimmungen (Noah, 24.12.): Nachmittag wie bisher, Morgen, Abendrot, Nacht und Regen. Reine Werte, ohne THREE, in Node prüfbar.
+// Stimmungen (Noah, 24.12.): Nachmittag wie bisher, Morgen, Abendrot, Nacht, Regen und Winter. Reine Werte, ohne THREE, in Node prüfbar.
 // Die Stimmung steht beim Laden fest: Sonne, Himmel, Dunst und Lichtstärken werden vor dem Weltaufbau gesetzt.
 // sun: Richtung zur Sonne (nachts zum Mond). haze, peak: Faktoren auf Dunst und Fernberge der Welt. fog: Faktor auf die Sichtweite.
 // glut: Farbe der Gipfel im letzten oder ersten Licht (unten bleibt peak), peakHaze: Dunst vor den Fernbergen.
@@ -7,7 +7,7 @@ const TAG = {
   name: 'Nachmittag', sun: [-0.5, 0.4, -0.77], sunCol: null, sunK: 1, hemiCol: null, hemiK: 1, env: 1, exp: 1,
   zen: [0.09, 0.27, 0.62], mid: [0.3, 0.52, 0.84], hor: [0.7, 0.76, 0.82], halo: null, cloud: [1, 1, 1], cloudK: 1,
   haze: [1, 1, 1], peak: [1, 1, 1], glut: null, peakHaze: 0, fog: 1, skyHaze: 0, mist: 0, licht: [1, 1, 1], strahl: [1, 0.9, 0.76], strahlK: 1,
-  nacht: 0, regen: 0, gewicht: 4,
+  nacht: 0, regen: 0, schnee: 0, gewicht: 4,
 };
 export const MOODS = {
   tag: TAG,
@@ -23,6 +23,9 @@ export const MOODS = {
   regen: { ...TAG, name: 'Regen', sun: [-0.45, 0.62, -0.64], sunCol: [0.82, 0.9, 1], sunK: 0.3, hemiCol: [0.62, 0.7, 0.82], hemiK: 1.35, env: 0.85,
     zen: [0.26, 0.3, 0.35], mid: [0.36, 0.4, 0.45], hor: [0.5, 0.54, 0.58], halo: [0.1, 0.1, 0.1], cloud: [0.6, 0.64, 0.7],
     haze: [0.72, 0.7, 0.68], peak: [0.62, 0.68, 0.74], fog: 0.3, peakHaze: 0.66, skyHaze: 0.72, mist: 0.6, licht: [0.72, 0.76, 0.82], strahlK: 0, regen: 1, gewicht: 1 },
+  schnee: { ...TAG, name: 'Winter', sun: [-0.52, 0.34, -0.78], sunCol: [1, 0.87, 0.72], sunK: 1, hemiCol: [0.68, 0.77, 0.95], hemiK: 0.85, env: 0.7, exp: 0.96,
+    zen: [0.13, 0.27, 0.5], mid: [0.42, 0.56, 0.74], hor: [0.84, 0.82, 0.82], halo: [0.95, 0.78, 0.6], cloud: [0.98, 0.96, 0.98],
+    haze: [1.12, 1.08, 1.06], peak: [0.94, 0.97, 1.04], glut: [1.12, 1.02, 0.94], fog: 0.62, peakHaze: 0.14, skyHaze: 0.16, mist: 0.3, licht: [0.95, 0.96, 1], strahlK: 0.7, schnee: 1, gewicht: 2 },
 };
 /** Gewählte Stimmung; main.js setzt sie einmal vor dem Weltaufbau, Himmel, Staub, Wasser und Wiese lesen sie beim Bauen. */
 export const M = { ...TAG, id: 'tag' };
@@ -34,7 +37,7 @@ export const MOOD_KEY = 'talsturm_stimmung';
 export function pickMood(url, wahl, hell = false, rnd = Math.random) {
   if (MOODS[url]) return url;
   if (MOODS[wahl]) return wahl;
-  const ids = MOOD_IDS.filter((k) => !hell || !(MOODS[k].nacht || MOODS[k].regen));
+  const ids = MOOD_IDS.filter((k) => !hell || !(MOODS[k].nacht || MOODS[k].regen || MOODS[k].schnee));
   let r = rnd() * ids.reduce((a, k) => a + MOODS[k].gewicht, 0);
   for (const k of ids) if ((r -= MOODS[k].gewicht) < 0) return k;
   return ids[0];
