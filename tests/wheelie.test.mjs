@@ -34,7 +34,7 @@ test('Wheelie hält auf steilem Trail (30 Prozent)', () => {
 });
 
 test('Wheelie übersteht Wellen, bei denen das Rad kurz abhebt, ohne Flip', () => {
-  const r = ride((d) => -0.12 * d + (d > 6 ? 0.3 * Math.sin((d - 6) * 1.05) : 0), back, { v: 9, slope: 0.12 });
+  const r = ride((d) => -0.12 * d + (d > 6 ? 0.15 * Math.sin((d - 6) * 1.05) : 0), back, { v: 9, slope: 0.12 });
   assert.ok(r.air > 0.1, `hebt nicht ab, ${r.air.toFixed(2)} s`);
   assert.ok(r.man > 2 && !r.why, `${r.man.toFixed(2)} s ${r.why}`);
 });
@@ -56,12 +56,16 @@ test('Großer Sprung aus dem Wheelie: Stick zurück dreht weiter den Backflip', 
   assert.ok(r.flip > 3, `${r.flip.toFixed(1)} rad`);
 });
 
-test('Langer Wheelie über einen großen Sprung: Rad bleibt oben, kein ungewollter Backflip, neu gezogen schon', () => {
-  const h = (d) => d < 24 ? 0 : d < 29 ? 0.06 * (d - 24) ** 2 : -10;
+// Noah, 24.12.: Im Sprung bleibt das Rad nicht oben stehen, es dreht weiter; wer nicht loslässt, stürzt.
+const table = (d) => d < 16 ? 0 : d < 20 ? 0.075 * (d - 16) ** 2 : d < 25 ? 1.2 : d < 33 ? 1.2 - 1.2 * (d - 25) / 8 : 0;
+test('Sprung aus dem Wheelie: Stick weiter hinten dreht weiter und endet im Sturz', () => {
+  const r = ride(table, back, { v: 11, sec: 4 });
+  assert.ok(r.man > 0.8, `Wheelie davor ${r.man.toFixed(2)} s`);
+  assert.ok(r.air > 0.4 && r.why, `${r.air.toFixed(2)} s Luft, Sturz: ${r.why || 'keiner'}`);
+});
+
+test('Sprung aus dem Wheelie: wer in der Luft gleich loslässt, landet', () => {
   let off = 0;
-  const r = ride(h, back, { v: 15, sec: 3.4 });
-  assert.ok(r.air > 0.9 && r.flip < 1 && !r.why, `${r.air.toFixed(2)} s, ${r.flip.toFixed(1)} rad ${r.why}`);
-  // in der Luft kurz los und neu ziehen
-  const n = ride(h, (t, P) => { if (!P.grounded && P.airTime > 0.15 && !off) off = t; return [0, t > 0.4 && !(off && t < off + 0.06) ? 1 : 0]; }, { v: 15, sec: 3.4 });
-  assert.ok(n.flip > 3, `${n.flip.toFixed(1)} rad`);
+  const r = ride(table, (t, P) => { if (!P.grounded && P.airTime > 0.15) off = 1; return [0, t > 0.4 && !off ? 1 : 0]; }, { v: 11, sec: 4 });
+  assert.ok(off && r.air > 0.4 && !r.why, `${r.air.toFixed(2)} s Luft, ${r.why}`);
 });

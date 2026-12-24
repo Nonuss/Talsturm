@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MusikPlan, LIEDER, RUHE, ABSTAND } from '../src/game/music.js';
+import { MusikPlan, LIEDER, TITEL, RUHE, ABSTAND } from '../src/game/music.js';
 import { mulberry32 as rnd } from '../src/mathutil.js';
 
 const TEST = { a: {}, b: {}, c: {}, d: {}, e: { strecke: 'eins' }, f: { strecke: 'zwei' } };
@@ -66,10 +66,26 @@ test('Musik: Pause blendet aus, danach geht es an derselben Stelle weiter; Ruhe 
   assert.equal(z.spielt, true); assert.equal(z.von, false); assert.equal(z.lied, n);
 });
 
+test('Musik: im Hauptmenü läuft das Titellied, beim Fahren nie', () => {
+  const P = plan();
+  assert.equal(lauf(P, 0.2, { titel: true }).lied, 'titel');
+  assert.equal(lauf(P, 300, { titel: true }).pegel, 1, 'läuft weiter, auch in Untermenüs');
+  assert.equal(lauf(P, 1, { titel: true, still: true }).spielt, false, 'Musik aus: still');
+  lauf(P, 3, { titel: true });
+  assert.equal(lauf(P, 2, { rennen: true, strecke: 'eins' }).lied, 'e', 'Rennstart: Lied der Strecke');
+  lauf(P, 2, { titel: true });
+  assert.equal(P.lied, 'titel', 'zurück im Menü');
+  assert.equal(lauf(P, 2).lied, null, 'freies Fahren: blendet aus, dann Ruhe');
+  assert.ok(lauf(P, RUHE.start[0] + 2).lied);
+  for (let i = 0; i < 50; i++) assert.notEqual(P.weiter(), 'titel');
+  assert.ok(!P.verlauf.includes('titel'));
+});
+
 test('Musik: genug Lieder für den Abstand, Dateien liegen bereit und sind klein genug', () => {
   assert.ok(Object.keys(LIEDER).length > ABSTAND);
-  for (const n in LIEDER) {
+  const A = { ...LIEDER, ...TITEL };
+  for (const n in A) {
     const g = fs.statSync(new URL(`../public/audio/musik_${n}.mp3`, import.meta.url)).size;
-    assert.ok(g > 1e6 && g < 4e6, `${n}: ${g}`); assert.ok(LIEDER[n].titel);
+    assert.ok(g > 1e6 && g < 4e6, `${n}: ${g}`); assert.ok(A[n].titel);
   }
 });

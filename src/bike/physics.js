@@ -87,7 +87,7 @@ const ABS_K = 3, LAND_N = 0.5, LAND_G = 0.6, PUMP = 3, GRIP_K = 1.3;   // Landun
 // Grenzen für einen Landesturz in Grad
 const LAND_YAW = 60, LAND_NOSE = 65, LAND_TAIL = 72;
 // Abfangen am Boden ab hier (Grad zur Bodenlinie)
-const MAN_UP = 26 * DEG, MAN_SLOPE = -24 * DEG, MAN_AIR = 0.8, MAN_LONG = 1.2;   // Manual: Winkel, steilster Hang; Flüge bis 0,8 s übersteht er, länger gehalten (ab 1,2 s) jeden
+const MAN_UP = 26 * DEG, MAN_SLOPE = -24 * DEG, MAN_AIR = 0.6, MAN_HOP = 0.4;   // Manual: Winkel, steilster Hang; bis zu dieser Flugzeit (geschätzt, echt) ist es nur ein Hüpfer, den er übersteht
 const CATCH_NOSE = 22 * DEG, CATCH_TAIL = 42 * DEG;
 /** Pose aus Shift plus Richtung: hoch Superman, runter No-Hander, links Can-Can, rechts Nac-Nac */
 export const POSES = { superman: 'Superman', nohander: 'No-Hander', cancan: 'Can-Can', nacnac: 'Nac-Nac' };
@@ -152,7 +152,7 @@ export class BikePhysics {
     this.frontBrakeT = 0;
     this.hopCool = 0; this.preload = 0; this.hopPrev = false; this.pumpT = 0; this.pumpK = 0; this.flipHold = 0;
     this.airSpin = 0; this.airFlip = 0; this.whip = 0; this.pose = 0; this.poseKind = null; this.poseT = {};
-    this.manual = 0; this.manAir = false; this.manWait = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
+    this.manual = 0; this.manAir = this.manSwing = false; this.manWait = 0; this.manualT = 0; this.manualOff = 0; this.wPrev = 0; this.trickPrev = false;
     this.lev = [0, 0];
     this.dbgT = 0;
     // Lage am Boden: Nicken nach dem Gefälle, Federn im Sag
@@ -449,13 +449,15 @@ export class BikePhysics {
 
     // ---- Nicken in der Luft: Pfeil hoch oder runter dreht, sonst zur Flugbahn
     if (!grounded) {
-      // Wheelie über eine Welle: der Fahrer hält das Rad weiter oben (kein Flip); nur kurz vor einem großen Sprung gezogen zählt als Schwung für den Backflip
-      if (this.grounded) { this.manAir = false; if (this.manual > 0) { this.lsT = 0; this.landingSlope(); this.manAir = this.lsAir < MAN_AIR || this.manualT > MAN_LONG; } }
+      // Wheelie über eine Welle: der Fahrer hält das Rad oben. Bei einem Sprung dreht es mit Schwung nach hinten weiter (Noah, 24.12.): wer nicht loslässt, stürzt oder schafft den Backflip
+      if (this.grounded) { this.manAir = this.manSwing = false; if (this.manual > 0) { this.lsT = 0; this.landingSlope(); this.manAir = this.lsAir < MAN_AIR; this.manSwing = !this.manAir; } }
+      else if (this.manAir && this.airTime > MAN_HOP) { this.manAir = false; this.manSwing = true; }
       const wIn2 = inp.trick || this.manAir ? 0 : inp.weight || 0;
       const air = smooth(0.06, 0.3, this.airTime);
       // Pfeil halten dreht Front- oder Backflip (bis B.flip rad/s)
       // kurz halten richtet nur aus, ab rund 0,3 s wird es ein Flip
-      this.flipHold = Math.abs(wIn2) > 0.1 ? this.flipHold + dt : 0;
+      this.flipHold = Math.abs(wIn2) > 0.1 ? (this.manSwing ? 0.4 : this.flipHold + dt) : 0;
+      if (wIn2 > -0.1) this.manSwing = false;
       if (Math.abs(wIn2) > 0.1) this.pitchV += (-wIn2 * B.flip * (0.3 + 0.7 * smooth(0.12, 0.4, this.flipHold)) - this.pitchV) * Math.min(1, 10 * air * dt);
       else {
         // ohne Eingabe zur Landestelle (rund 0,5 s)

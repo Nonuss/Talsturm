@@ -519,7 +519,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sic
 /** Ein Bild der Schleife mit echter Bildzeit (Sekunden); Rückgabe: gerechnete Schritte. */
 function frame(dtReal) {
   padFrame(dtReal);
-  musik.update(dtReal, paused || menu.visible || laden.isOpen || document.hidden || !!auto || !sound.on, !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke());
+  const titel = auto === autopilot && (menu.visible || laden.isOpen);   // Hauptmenü mit Unteransichten und Radladen
+  musik.update(dtReal, document.hidden || !sound.on || (!titel && (paused || menu.visible || laden.isOpen || !!auto)), !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke(), titel);
   if (laden.isOpen) { laden.render(dtReal); return 0; }
   sparen(dtReal);
   tune(dtReal);
@@ -548,7 +549,7 @@ function frame(dtReal) {
 }
 
 if (MODE === 'rennen') startRace();
-else if (race) { rhud.show(false); auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); }
+else if (race) { rhud.show(false); auto = autopilot; loop.place(RACE.start, true); menu.show('titel', { best: race.best }); unlockAudio(); }   // Ton gleich, wenn der Browser es erlaubt, sonst ab der ersten Eingabe
 else if (PARK) { if (!toRace(qs.get('rennen'))) toSummit(); }
 else loop.place(5);
 view(0);

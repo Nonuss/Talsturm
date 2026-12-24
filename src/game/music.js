@@ -1,7 +1,7 @@
 // Musik: Strecken können ein eigenes Lied haben (LIEDER, Feld strecke), die übrigen laufen überall. Im Rennen läuft durchgehend Musik, beim freien
 // Fahren mit Pausen, nur Rad und Wind. Ein Lied kommt frühestens wieder, wenn ABSTAND andere liefen, auch beim Überspringen.
-// Schalter gemerkt unter talsturm_musik; ist der Ton aus, schweigt auch die Musik. In Pause, Menü und Hintergrund blendet
-// sie aus und läuft danach an derselben Stelle weiter.
+// Schalter gemerkt unter talsturm_musik; ist der Ton aus, schweigt auch die Musik. In Pause und Hintergrund blendet
+// sie aus und läuft danach an derselben Stelle weiter. Im Hauptmenü läuft das Titellied (TITEL) in Schleife, beim Fahren nie.
 import { audioCtx } from './beep.js';
 
 const KEY = 'talsturm_musik';
@@ -22,6 +22,7 @@ export const LIEDER = {
   wurzelwerk2: { titel: 'Boots in the Mire', laut: 0.32, strecke: 'wurzelwerk2' },
   duality: { titel: 'Alpine Duality', laut: 0.32 },
 };
+export const TITEL = { titel: { titel: 'Gravity and Gold', laut: 0.3 } };
 export const ABSTAND = 3;
 /** Ruhe in Sekunden vor dem ersten Lied und nach jedem Lied beim freien Fahren: [mindestens, dazu Zufall] */
 export const RUHE = { start: [8, 8], lied: [40, 50] };
@@ -48,17 +49,22 @@ export class MusikPlan {
     const L = Object.keys(this.lieder).filter((n) => this.frei(n)).sort((a, b) => this.verlauf.lastIndexOf(a) - this.verlauf.lastIndexOf(b));
     return L[Math.floor(this.zufall() * Math.max(1, Math.ceil(L.length / 2)))] ?? null;
   }
-  starte(n) { this.lied = n; this.next = null; this.pegel = 0; this.von = !!n; if (n) this.verlauf.push(n); if (this.verlauf.length > 40) this.verlauf.shift(); }
+  starte(n) { this.lied = n; this.next = null; this.pegel = 0; this.von = !!n; if (n && !TITEL[n]) this.verlauf.push(n); if (this.verlauf.length > 40) this.verlauf.shift(); }
   /** das laufende Lied ist zu Ende: im Rennen gleich das nächste, sonst Ruhe */
   ende() { if (!this.lied) return; if (this.rennen) this.starte(this.waehle()); else { this.lied = this.next = null; this.pegel = 0; this.warte('lied'); } }
   /** Überspringen: sofort das nächste Lied, auch aus der Ruhe heraus. Rückgabe: Name des neuen Lieds */
   weiter() { this.starte(this.waehle()); return this.lied; }
   /**
-   * still: Pause, Menü, Hintergrund oder Musik aus; rennen: Uhr oder Countdown läuft; strecke: Trail unter den Rädern.
+   * still: Pause, Hintergrund oder Musik aus; rennen: Uhr oder Countdown läuft; strecke: Trail unter den Rädern; titel: Hauptmenü offen.
    * Rückgabe { lied, pegel, spielt, von }: von heißt an den Anfang springen
    */
-  tick(dt, { still, rennen, strecke = null }) {
-    if (!still) {
+  tick(dt, { still, rennen, strecke = null, titel = false }) {
+    if (!still && titel) {
+      this.rennen = false;
+      if (!this.lied) this.starte('titel');
+      if (this.lied === 'titel') { this.next = null; this.pegel = Math.min(1, this.pegel + dt / 1.5); }
+      else if ((this.pegel -= dt / 0.7) <= 0) this.starte('titel');
+    } else if (!still) {
       const start = rennen && !this.rennen, neu = strecke && strecke !== this.strecke;
       this.rennen = !!rennen;
       if (strecke) this.strecke = strecke;
@@ -67,9 +73,11 @@ export class MusikPlan {
         const e = this.eigenes(this.strecke);
         if (e) { if (this.lied) this.next = e; else if (rennen) this.starte(e); else this.ruhe = Math.min(this.ruhe, 4); }
       }
+      // aus dem Hauptmenü: das Titellied blendet aus, danach gilt der normale Ablauf
+      if (this.lied === 'titel' && !this.next && (this.pegel -= dt / 0.7) <= 0) { this.lied = null; this.pegel = 0; this.warte('start'); }
       if (rennen && !this.lied) this.starte(this.waehle());
       if (this.next) { if ((this.pegel -= dt / (rennen ? 0.7 : 2)) <= 0) this.starte(this.next); }
-      else if (this.lied) this.pegel = Math.min(1, this.pegel + dt / (rennen ? 0.6 : 2.5));
+      else if (this.lied === 'titel') { /* blendet oben aus */ } else if (this.lied) this.pegel = Math.min(1, this.pegel + dt / (rennen ? 0.6 : 2.5));
       else if ((this.ruhe -= dt) <= 0) this.starte(this.waehle());
     } else this.pegel = Math.max(0, this.pegel - dt / 0.6);
     const von = this.von && !still; if (von) this.von = false;
@@ -92,22 +100,22 @@ export class Musik {
   _lied(n) {
     if (this.el[n]) return this.el[n];
     const ctx = audioCtx(), a = new Audio(`${import.meta.env.BASE_URL}audio/musik_${n}.mp3`), g = ctx.createGain();
-    g.gain.value = 0;
+    g.gain.value = 0; a.loop = !!TITEL[n];
     a.addEventListener('ended', () => { if (this.plan.lied === n) { this.el[n].laeuft = false; this.plan.ende(); } });
     ctx.createMediaElementSource(a).connect(g).connect(ctx.destination);
     return this.el[n] = { a, g, laeuft: false };
   }
 
   /** je Bild mit echter Bildzeit, auch in Pause und Menü */
-  update(dt, still, rennen, strecke) {
+  update(dt, still, rennen, strecke, titel = false) {
     const ctx = audioCtx();
-    if (!ctx) return;
-    const z = this.plan.tick(Math.min(dt, 0.25), { still: still || !this.on, rennen, strecke });
+    if (!ctx || ctx.state !== 'running') return;   // vor der ersten Eingabe sperrt der Browser den Ton
+    const z = this.plan.tick(Math.min(dt, 0.25), { still: still || !this.on, rennen, strecke, titel });
     for (const n in this.el) if (n !== z.lied) this._stopp(this.el[n]);
     if (!z.lied || (!z.spielt && !this.el[z.lied])) return;
     const L = this._lied(z.lied);
     if (z.von) L.a.currentTime = 0;
-    L.g.gain.setTargetAtTime(LIEDER[z.lied].laut * z.pegel * z.pegel, ctx.currentTime, 0.05);
+    L.g.gain.setTargetAtTime((LIEDER[z.lied] || TITEL[z.lied]).laut * z.pegel * z.pegel, ctx.currentTime, 0.05);
     if (!z.spielt) this._stopp(L);
     else if (!L.laeuft) { L.laeuft = true; L.a.play().catch(() => { L.laeuft = false; }); }
   }
