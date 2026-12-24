@@ -62,6 +62,7 @@ import { MapView } from './render/mapview.js';
 import { M, MOODS, useMood, pickMood, loadMood, saveMood } from './game/mood.js';
 import { SUN_DIR } from './render/sky.js';
 import { Lampe, Gluehen, Regen } from './render/moodfx.js';
+import { Leben } from './render/leben.js';
 import { nassZeit } from './render/groundmat.js';
 
 const qs = new URLSearchParams(location.search);
@@ -210,6 +211,9 @@ if (eggs) {
     if (neu) { beep(784, 0.09); setTimeout(() => beep(1175, 0.2), 110); }
   };
 }
+// Tiere und Fluggeräte (v44); in den Rennen mit Absperrband nur am Himmel
+const leben = new Leben(scene, terrain, Q, { tiere: !RACE });
+if (!RACE) { const base = terrain.colliders; terrain.colliders = (z, cb, x) => { base(z, cb, x); leben.colliders(z, cb, x); }; }
 const youDir = { x: 0, z: 0, dx: 0, dz: -1 };
 loop.onZone = (z) => {
   if (!PARK) { hud.zone(z); return; }
@@ -565,7 +569,7 @@ function replayBild(dtReal) {
   stimmung(dt, false);
   if (dt > 0 && m.staub > 0) dust.emit(repV.set(m.hx, m.hy, m.hz), P.vel, m.staub, dt, m.skid);
   dust.update(dt, camera, renderer.domElement.height);
-  arena?.update(dt, camera); feuerwerk.update(dt, camera, renderer.domElement.height); parkArches?.view(camera); eggView?.update(dt, camera);
+  arena?.update(dt, camera); feuerwerk.update(dt, camera, renderer.domElement.height); parkArches?.view(camera); eggView?.update(dt, camera); leben.update(dt, camera, P.pos, null, 0, null);
   if (m.uhr > 0) ghostView?.update(dt, m.uhr, camera, P.pos, true);
   if (post.mode === 'voll') { riderP.set(m.x, m.y + 0.3, m.z); post.frame({ rider: riderP, speed: rep.spielt ? Math.hypot(m.vx, m.vy, m.vz) * 0.5 : 0, dof: 0.7, focus: camera.position.distanceTo(riderP) }); }
   post.render();
@@ -626,7 +630,7 @@ function view(dt) {
     world.update(camera.position, -c.z, c, camera, true);
     sound.mute(true);
     dust.update(dt, camera, renderer.domElement.height);
-    stimmung(dt, true);
+    stimmung(dt, true); leben.update(dt, camera, camera.position, null, 0, null);
     return;
   }
   const sp = specials.pose();
@@ -645,6 +649,7 @@ function view(dt) {
   bike.egoClip(camera.position, cam.egoOn ? 0.37 : 0);   // Ego: nur die Arme vom Fahrer im Bild, Schultern dicht am Auge fallen weg
   world.update(camera.position, loop.s, phys.pos, camera);
   stimmung(dt, false);
+  leben.update(dt, camera, phys.pos, loop.path, loop.ps, phys.vel);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
@@ -655,7 +660,7 @@ function view(dt) {
   // Ton: stumm in Pause, Menü und im Hintergrund
   sound.mute(paused || menu.visible || document.hidden || !!auto || !!(pmap && pmap.shown));
   const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
-  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name);
+  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name); sound.natur(leben.kuhD);
   dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
   tricks.update(dt, phys);
@@ -781,5 +786,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, aufgaben, laden, radAnlegen, kleidAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, aufgaben, leben, laden, radAnlegen, kleidAnlegen,
 };

@@ -1,23 +1,16 @@
-// Prüfhilfe für den Browser (nur Entwicklung): Laubbäume im Spiel ansehen, Bilder an Port 5277.
-// const T = await import('/tools/browser_baum.js'); await T.buchen('mode=park&q=ultra', 'b_ultra');
-import { spiel } from './browser_raeder.js';
-import { send } from './browser_bench.js';
-
-/** Sucht die freistehendste Buche an einer Stelle des Trails und zeigt sie aus vier Lagen: nah, mitten, fern, von unten. */
-export async function buchen(query, name, [trail, s] = [4, 2150], lagen = [[13, 2], [26, 5], [70, 14], [4, 1.6]], K = 0.86) {
-  const { G, fr } = await spiel(query), out = [];
-  G.paused = true; G.loop.place(s, true, false, G.line.trails ? G.line.trails[trail] : undefined); G.frame(1 / 60); await G.ready(9000);
-  const pool = G.world.forest.pool, alle = [];
-  for (const e of [...pool.sets].flat()) for (let i = 0; i < e.n; i++) alle.push({ m: e.name, x: e.mats[i * 16 + 12], y: e.mats[i * 16 + 13], z: e.mats[i * 16 + 14], scale: e.sc[i] });
-  const B = alle.filter((t) => /^Beech/.test(t.m)); if (!B.length) { fr.remove(); return ['keine Buche', alle.length, Object.keys(pool)]; }
-  const p = G.phys.pos, frei = (t) => Math.min(25, ...alle.filter((o) => o !== t).map((o) => Math.hypot(o.x - t.x, o.z - t.z)));
-  const t = B.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 220).sort((a, b) => frei(b) - frei(a))[0] || B[0], H = 15 * t.scale;
-  let i = 0;
-  for (const [d, up] of lagen) {
-    const a = 0.6, x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d;
-    const set = () => { G.camera.position.set(x, Math.max(t.y, G.terrain.height(x, z)) + up, z); G.camera.lookAt(t.x, t.y + H * (d < 8 ? 0.75 : 0.5), t.z); G.camera.fov = 62; G.camera.updateProjectionMatrix(); G.camera.updateMatrixWorld(); };
-    set(); G.world.update(G.camera.position, G.loop.s, G.phys.pos, G.camera); set();
-    await send(`${name}_${++i}`, await G.shot('image/jpeg', K));
-  }
-  out.push(t.m, +t.x.toFixed(0), +t.z.toFixed(0), B.length); fr.remove(); return out;
+// Prüfhilfe für den Browser (nur Entwicklung): Fichten aller Feinheitsstufen nebeneinander vor hellem Himmel.
+import * as THREE from 'three';
+import { floraModels, nadelTextur, leafMaterial } from '../src/render/ultraflora.js';
+import { ultraTrees } from '../src/render/ultratrees.js';
+import { SUN_DIR } from '../src/render/sky.js';
+export function baeume(G, { ort = [0, 5.2, 24], ziel = [0, 5.2, 0], fov = 45 } = {}) {
+  const S = new THREE.Scene(), F = floraModels(false), L = leafMaterial(nadelTextur(), SUN_DIR, undefined, true), T = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  S.background = new THREE.Color(0x9fb8d0); S.add(new THREE.HemisphereLight(0xbfd4ff, 0x5a5a3a, 1.6));
+  const sun = new THREE.DirectionalLight(0xffe2b8, 3); sun.position.set(8, 9, 12); S.add(sun);
+  ['TreeA', 'TreeB', 'TreeC'].forEach((n, i) => { const x = i * 6.5 - 13; S.add(...[new THREE.Mesh(F[n].trunk, T), new THREE.Mesh(F[n].leaf, L.mat)].map((m) => { m.position.x = x; return m; })); });
+  [new THREE.Mesh(F.TreeA.fern.trunk, T), new THREE.Mesh(F.TreeA.fern.leaf, L.mat)].forEach((m) => { m.position.x = 6.5; S.add(m); });
+  const far = new THREE.Mesh(ultraTrees(G.world.models || G.world.forest.models, 2)[0], T); far.position.x = 12.5; S.add(far);
+  const c = new THREE.PerspectiveCamera(fov, 1280 / 720, 0.1, 200); c.position.set(...ort); c.lookAt(...ziel);
+  G.renderer.render(S, c);
+  return [F.TreeA.leaf.index.count / 3, F.TreeA.fern.leaf.index.count / 3];
 }

@@ -39,3 +39,6 @@ Die übrigen Lieder sind am 23. und 24.12.2026 mit Gemini in Noahs Konto erstell
 | juhu1, juhu2 | Freesound | 30996, 557125 |
 | schreck1, schreck2 | Freesound | 510014, 429637 |
 | au1, au2 | Freesound | 800984, 743351 |
+| voegel.mp3 | BigSoundBank | 2715 (geladen 24.12.2026) |
+| glocken.mp3 | BigSoundBank | 3220 (geladen 24.12.2026) |
+| muh1, muh2 | BigSoundBank | 2382, 2384 (geladen 24.12.2026) |

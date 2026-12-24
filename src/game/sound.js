@@ -5,10 +5,10 @@ import { audioCtx } from './beep.js';
 import { M } from './mood.js';
 
 const KEY = 'talsturm_ton', PAD = 0.12;   // Rand der Schleifen (tools/ton_schneiden.py)
-const LOOPS = { wind: 8, reifen_erde: 7, reifen_kies: 7, freilauf: 5, rutschen: 0.85 };
+const LOOPS = { wind: 8, reifen_erde: 7, reifen_kies: 7, freilauf: 5, rutschen: 0.85, voegel: 24, glocken: 16 };
 const SETS = {
   landung: ['landung1', 'landung2', 'landung3'], aufprall: ['aufprall1', 'aufprall2', 'aufprall3'], kette: ['kette1', 'kette2', 'kette3'],
-  ja: ['ja1', 'ja2', 'ja3', 'ja4'], juhu: ['juhu1', 'juhu2'], schreck: ['schreck1', 'schreck2'], au: ['au1', 'au2'],
+  ja: ['ja1', 'ja2', 'ja3', 'ja4'], juhu: ['juhu1', 'juhu2'], schreck: ['schreck1', 'schreck2'], au: ['au1', 'au2'], muh: ['muh1', 'muh2'],
 };
 // Reifen je Boden: Anteil Kies, Klangfarbe (Tiefpass Hz), Lautstärke, Tonhöhe
 const TIRE = {
@@ -148,6 +148,17 @@ export class BikeSound {
     // Kette schlägt an den Rahmen, wenn es ruppig wird
     this.slapT -= 1 / 60;
     if (roll && shake > 0.45 && this.slapT <= 0) { this._play('kette', 0.1 + 0.2 * shake); this.slapT = 0.22 + Math.random() * 0.3; }
+  }
+
+  /** Klang der Natur (v44): Vogelstimmen, im Fahrtwind leiser; Kuhglocken und ab und zu ein Muhen nach dem Abstand der nächsten Kuh. */
+  natur(kuhD) {
+    if (!this.ready) return;
+    const S = this.loops, v = this.speed || 0, still = M.regen || M.nacht;
+    this._set(S.voegel.g.gain, still ? 0 : 0.2 * (1 - 0.75 * clamp((v - 3) / 14, 0, 1)) * (M.id === 'morgen' ? 1.4 : 1), 0.5);
+    const n = clamp(1 - kuhD / 75, 0, 1);
+    this._set(S.glocken.g.gain, M.nacht ? 0 : 0.5 * n * n, 0.25);
+    this.muhT = (this.muhT ?? 4) - 1 / 60;
+    if (n > 0.55 && this.muhT < 0) { this._play('muh', 0.16 + 0.3 * n * n, 0.92); this.muhT = 9 + Math.random() * 16; }
   }
 
   /** Ereignis: Landung, harte Landung, Aufprall, Sturz, Körper schlägt auf (koerper). pts: Punkte der Tricks dieses Sprungs. */

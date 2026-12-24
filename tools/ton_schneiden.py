@@ -13,6 +13,8 @@ LOOP = {
     'reifen_erde': ('down240952', 19.5, 7.0, 1.0, 'highpass=f=90'), 'reifen_kies': ('kies1285', 1.6, 7.0, 1.0, 'highpass=f=120'),
     'wind': ('down42860', 9.0, 8.0, 1.5, 'lowpass=f=2600'), 'freilauf': ('hub0140', 1.0, 5.0, 0.4, 'highpass=f=500'),
     'rutschen': ('brems524276', 11.85, 0.85, 0.3, 'highpass=f=150'),
+    # Natur (v44, BigSoundBank)
+    'voegel': ('b2715', 100.0, 24.0, 2.0, 'highpass=f=900'), 'glocken': ('b3220', 62.0, 16.0, 2.0, 'highpass=f=350'),
 }
 # Name: (Datei, von, bis, Filter)
 SHOT = {
@@ -23,6 +25,7 @@ SHOT = {
     'ja4': ('yayuh661146', 0.0, 0.75, 'highpass=f=90'), 'juhu1': ('woo30996', 0.5, 3.4, 'highpass=f=90'), 'juhu2': ('woo557125', 0.05, 0.7, 'highpass=f=90'),
     # Stürze: kurze, normale Laute (v29), keine langen Schreie
     'schreck1': ('woah510014', 0.0, 0.72, 'highpass=f=80'), 'schreck2': ('woah429637', 0.05, 1.12, 'highpass=f=80'),
+    'muh1': ('b2382', 0.0, 2.6, 'highpass=f=70'), 'muh2': ('b2384', 0.0, 2.8, 'highpass=f=70'),
     'au1': ('uff800984', 0.0, 0.5, 'highpass=f=80'), 'au2': ('au743351', 0.0, 0.58, 'highpass=f=80'),
 }
 

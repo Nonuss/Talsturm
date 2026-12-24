@@ -6,9 +6,9 @@ import { M } from '../game/mood.js';
 import * as THREE from 'three';
 import { Builder, V, tube, card, rng, DIMS, BARK } from './florakit.js';
 
-const CORE_F = [0.012, 0.026, 0.016];
+const CORE_F = [0.014, 0.034, 0.016];
 // Zweige im Nadelbild (u0, v0, u1, v1), Ansatz rechts, Spitze links
-const SPRAYS = [[0.15, 0.13, 0.86, 0.38], [0.17, 0.41, 0.84, 0.65], [0.32, 0.70, 0.68, 0.87]];
+const SPRAYS = [[0.03, 0.02, 0.94, 0.36], [0.06, 0.38, 0.91, 0.69], [0.28, 0.72, 0.72, 0.94]];
 // einzelne Blätter im Blattbild (x0, y0, x1, y1 in Bildkoordinaten), Stiel links
 const LEAVES = [[0.12, 0.1, 0.48, 0.34], [0.52, 0.08, 0.92, 0.36], [0.12, 0.37, 0.48, 0.62], [0.5, 0.37, 0.92, 0.63], [0.12, 0.64, 0.48, 0.9], [0.52, 0.64, 0.92, 0.9]];
 
@@ -21,6 +21,14 @@ function rgba(col, alpha, w, h) {
   cx.drawImage(col, 0, 0, w, h);
   const im = cx.getImageData(0, 0, w, h), d = im.data;
   for (let i = 0; i < d.length; i += 4) d[i + 3] = a[i];
+  cx.putImageData(im, 0, 0);
+  return cv;
+}
+
+/** Das Nadelfoto ist farblos: Helligkeit bleibt, Farbe wird Fichtengrün, helle Spitzen gelblicher. */
+function gruen(cv) {
+  const cx = cv.getContext('2d'), im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const l = d[i + 1] / 96, h = Math.max(0, l - 0.9); d[i] = 50 * l + 26 * h; d[i + 1] = 80 * l + 14 * h; d[i + 2] = 44 * l; }
   cx.putImageData(im, 0, 0);
   return cv;
 }
@@ -48,40 +56,75 @@ function cluster(leafCv) {
 /** Texturen der Bäume aus den geladenen Bildern */
 export function floraTextures(imgs, aniso) {
   const tex = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
-  const nadel = rgba(imgs.nadelCol, imgs.nadelAlpha, 1024, 1024), laub = rgba(imgs.laubCol, imgs.laubAlpha, 1024, 1024);
+  const nadel = gruen(rgba(imgs.nadelCol, imgs.nadelAlpha, 1024, 1024)), laub = rgba(imgs.laubCol, imgs.laubAlpha, 1024, 1024);
   return { nadel: tex(nadel), laub: tex(cluster(laub)) };
 }
 
-function fir(name, seed) {
-  const [H, R] = DIMS[name], r = rng(seed), T = new Builder(), L = new Builder(true), C = V(0, H * 0.45, 0);
-  tube(T, V(0, -0.4, 0), V(0, H * 0.96, 0), 0.22 * H / 12, 0.03, 7, BARK);
+/** Fichte aus Zweigkarten; sprays: Bildausschnitte. fern: halb so viele Quirle, breitere Karten, nicht gekreuzt (rund 300 Dreiecke). */
+function fir(name, seed, sprays = SPRAYS, fern = false) {
+  const [H, R] = DIMS[name], r = rng(seed), T = new Builder(), L = new Builder(true), C = V(0, -H * 0.1, 0);
+  L.innen = 0.42;
+  tube(T, V(0, -0.4, 0), V(0, H * 0.96, 0), 0.22 * H / 12, 0.03, fern ? 5 : 7, BARK);
   // Kern: dunkler Kegel aus zwei Stufen gegen Durchblick
-  tube(T, V(0, 1.4, 0), V(0, H * 0.55, 0), R * 0.42, R * 0.24, 8, CORE_F);
-  tube(T, V(0, H * 0.55, 0), V(0, H * 0.9, 0), R * 0.24, 0.05, 8, CORE_F);
-  const y0 = 0.9, n = Math.round((H - y0) / 0.42);
+  tube(T, V(0, 1.4, 0), V(0, H * 0.55, 0), R * (fern ? 0.36 : 0.24), R * 0.17, 8, CORE_F);
+  tube(T, V(0, H * 0.55, 0), V(0, H * 0.9, 0), R * 0.17, 0.04, 8, CORE_F);
+  const y0 = 0.9, n = Math.round((H - y0) / (fern ? 0.58 : 0.42));
   for (let w = 0; w < n; w++) {
     const y = y0 + (w + r() * 0.4) * (H - y0) / n, h = (y - y0) / (H - y0);
-    const len = Math.max(0.35, R * 1.05 * Math.pow(1 - h, 0.85) + 0.25);
-    const cnt = h > 0.85 ? 4 : 6, a0 = r() * Math.PI * 2;
+    const len = Math.max(0.35, R * 1.14 * Math.pow(1 - h, 0.85) + 0.25);
+    const cnt = h > 0.85 ? 4 : fern ? 7 : 6, a0 = r() * Math.PI * 2;
     for (let i = 0; i < cnt; i++) {
       const a = a0 + (i / cnt) * Math.PI * 2 + (r() - 0.5) * 0.5, out = V(Math.cos(a), 0, Math.sin(a));
       const droop = -0.15 - 0.35 * (1 - h) * r(), d = out.clone().setY(droop).normalize();
-      const p = V(out.x * 0.12, y, out.z * 0.12), side = V(-out.z, 0, out.x), sp = SPRAYS[(w + i) % 3];
-      const W = len * (0.55 + 0.2 * r()), sh = 0.6 + 0.24 * r() + 0.16 * h;
+      const aus = 0.78 + 0.34 * r();   // Äste ungleich lang, sonst wird die Krone zur Säule
+      const p = V(out.x * 0.06, y, out.z * 0.06), side = V(-out.z, 0, out.x), sp = sprays[(w + i) % sprays.length];
+      const W = len * (0.55 + 0.2 * r()) * (fern ? 1.7 : 1), sh = 0.6 + 0.24 * r() + 0.16 * h;
       L.cardCol = [sh * 1.12, sh * 1.06, sh * 0.9];   // Fichte: dunkles, natürliches Grün
-      card(L, p, d, side, len, W, sp, C, false, len * 0.18);
-      const s2 = side.clone().multiplyScalar(0.5).add(V(0, 0.85, 0)).normalize();   // gekreuzt, leicht aufgestellt
-      card(L, p, d, s2, len * 0.92, W * 0.8, SPRAYS[(w + i + 1) % 3], C, true, len * 0.15);
+      card(L, p, d, side, len * aus, W, sp, C, false, len * 0.2);
+      if (fern) continue;
+      const s2 = side.clone().multiplyScalar(0.88).add(V(0, 0.48, 0)).normalize();   // gekreuzt, leicht aufgestellt
+      card(L, p, d.clone().setY(d.y - 0.22).normalize(), s2, len * aus * 0.86, W * 0.8, sprays[(w + i + 1) % sprays.length], C, true, len * 0.15);
     }
   }
   return { trunk: T.geo(true), leaf: L.geo() };
 }
 
-/** Alle Ultra-Fichten: { TreeA: { trunk, leaf }, ... } */
-export function floraModels() {
-  const out = {};
-  for (const [k, s] of [['TreeA', 11], ['TreeB', 23], ['TreeC', 37]]) out[k] = fir(k, s);
+/** Alle Fichten: { TreeA: { trunk, leaf, fern: { trunk, leaf } }, ... }; foto: Ausschnitte des Nadelfotos (Ultra), sonst der gezeichneten Zweige */
+export function floraModels(foto = true) {
+  const out = {}, sp = foto ? SPRAYS : ZWEIGE;
+  for (const [k, s] of [['TreeA', 11], ['TreeB', 23], ['TreeC', 37]]) out[k] = { ...fir(k, s, sp), fern: fir(k, s, sp, true) };
   return out;
+}
+
+// Gezeichnete Fichtenzweige (Hoch bis Sparsam): drei Stück untereinander, Ansatz rechts, Spitze links
+const ZWEIGE = [[0, 0, 1, 1 / 3], [0, 1 / 3, 1, 2 / 3], [0, 2 / 3, 1, 1]];
+export function nadelTextur(aniso = 4) {
+  const W = 1024, H = 1024, cv = document.createElement('canvas'), r = rng(31); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.lineCap = 'round';
+  const GRUEN = ['#243d25', '#2d4b2b', '#385a33', '#466a3b', '#597c45'];
+  // Zweig von (x, y) in Richtung a: dichte kurze Nadeln beidseits, zur Spitze heller
+  const zweig = (x, y, a, L, nl) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    g.strokeStyle = '#4b3a26'; g.lineWidth = Math.max(2, L * 0.012); g.beginPath(); g.moveTo(x, y); g.lineTo(x + c * L * 0.96, y + s * L * 0.96); g.stroke();
+    for (let d = 0; d < L; d += 2.1) for (const q of [-1, 1]) {
+      const t = d / L, w = a + q * (0.95 - 0.35 * t + (r() - 0.5) * 0.6), l = nl * (0.75 + 0.45 * r()) * (1 - 0.35 * t * t);
+      g.strokeStyle = GRUEN[Math.min(4, Math.floor(r() * 3 + t * 2.2))]; g.lineWidth = 2.2;
+      const px = x + c * d, py = y + s * d; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(w) * l, py + Math.sin(w) * l); g.stroke();
+    }
+  };
+  for (let k = 0; k < 3; k++) {
+    const hh = H / 3, y0 = hh * (k + 0.5), LL = W * 0.93;
+    g.save(); g.beginPath(); g.rect(0, hh * k + 3, W, hh - 6); g.clip();
+    const n = 16 + 2 * k;
+    for (let i = 0; i < n; i++) for (const q of [-1, 1]) {
+      const t = (i + 0.5 * r()) / n, L = hh * 0.62 * Math.pow(1 - t, 0.6) * (0.5 + 0.6 * r()) + 26;
+      zweig(W * 0.98 - LL * t, y0, Math.PI + q * (0.95 - 0.3 * t + (r() - 0.5) * 0.35), L, 21);
+    }
+    zweig(W * 0.98, y0, Math.PI, LL, 21);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
+  return t;
 }
 
 /** Büscheltextur ohne Fotos (Hoch bis Sparsam): Blätter mit Mittelrippe gezeichnet, gleiche Anordnung wie auf Ultra. */
@@ -102,6 +145,9 @@ export function laubTextur(aniso = 4) {
   return t;
 }
 
+/** Alles näher als 0,8 m an der Kamera fällt weg, bis 3 m gepunktet */
+export const NAH = '{ float nd = distance(vLW, cameraPosition); if (nd < 3.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.8, 3.0, nd) + 0.02) discard; }';
+
 /** Material der Karten (Nadeln oder Laub): Ausschnitt per Alphatest, beidseitig, Licht scheint im Gegenlicht durch */
 export function leafMaterial(map, sunDir, sunCol = new THREE.Color(1.0, 0.86, 0.66), dicht = false) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.78, metalness: 0, vertexColors: true });
@@ -114,6 +160,8 @@ export function leafMaterial(map, sunDir, sunCol = new THREE.Color(1.0, 0.86, 0.
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 vd = normalize(vLW - cameraPosition); float tr = pow(max(0.0, dot(vd, uSunDir)), 4.0);
   totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (0.32 * tr + 0.05); }`);
+    // direkt vor der Kamera lösen sich Zweige gepunktet auf, sonst füllt eine Krone das ganze Bild
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${NAH}`);
     // Laub: kleinere Bildstufen werden beim Ausschneiden dünner, das gleicht die Deckkraft aus (Krone bleibt in der Ferne voll)
     // Leere Bildpunkte sind schwarz und mischen sich in die Ränder: durch die Deckkraft teilen holt die Blattfarbe zurück
     if (dicht) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `diffuseColor.rgb /= clamp(diffuseColor.a, 0.25, 1.0);

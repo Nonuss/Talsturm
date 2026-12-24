@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 /** Grenzen der Stufen in m: bis zur ersten Zahl nah, dann mittel, zuletzt fern. */
-export const DIST = { ultra: [70, 210, 380], high: [60, 60, 280], mid: [45, 45, 220], low: [32, 32, 170], minimal: [24, 24, 130] };
+export const DIST = { ultra: [70, 190, 380], high: [45, 130, 280], mid: [32, 95, 220], low: [22, 60, 170], minimal: [14, 40, 130] };
 const SHADOW_PAD = 12, MOVE = 3, TURN = Math.cos((2.5 * Math.PI) / 180);
 
 /** Stufe eines Baums nach dem Abstand (0 nah, 1 mittel, 2 fern, 3 ganz fern); reine Funktion für Tests. */

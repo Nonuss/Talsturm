@@ -1,13 +1,14 @@
 // Nebelschwaden im Nebelwald: weiche Flächen zwischen den Bäumen, die zur Kamera schauen, langsam ziehen und
 // nah an der Kamera ausblenden. Plätze fest je Streckenmeter (gleich bei jedem Vorbeifahren), Dichte aus biome.js (mist).
 import * as THREE from 'three';
+import { M } from '../game/mood.js';
 
 const VS = /* glsl */`
 attribute vec4 aPuff;   // x, y, z Mitte, w Größe
 attribute vec2 aK;      // Deckkraft, Zufall
 attribute vec3 aG;      // Boden unter der Mitte und sein Gefälle in x und z
 varying float vUp;
-uniform float uTime;
+uniform float uTime; uniform vec3 uLage;   // Bodennebel: ab, bis Höhe über dem Boden; voll erst ab diesem Abstand
 varying vec2 vUv; varying float vA; varying float vK; varying vec3 vW;
 #include <fog_pars_vertex>
 void main() {
@@ -18,14 +19,14 @@ void main() {
   vW = W;
   vUp = W.y - (aG.x + aG.y * (W.x - aPuff.x) + aG.z * (W.z - aPuff.z));
   float d = distance(W, cameraPosition);
-  vA = aK.x * smoothstep(3.0, 14.0, d);   // nah an der Kamera ausblenden (kein weißes Bild)
+  vA = aK.x * smoothstep(3.0, uLage.z, d);   // nah an der Kamera ausblenden (kein weißes Bild)
   vec4 mvPosition = viewMatrix * vec4(W, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 
 const FS = /* glsl */`
-uniform float uTime; uniform vec3 uCol; uniform vec3 uSun;
+uniform float uTime; uniform vec3 uCol; uniform vec3 uSun; uniform vec3 uLage;
 varying vec2 vUv; varying float vA; varying float vK; varying vec3 vW; varying float vUp;
 #include <common>
 #include <fog_pars_fragment>
@@ -37,7 +38,7 @@ void main() {
   float r = 1.0 - smoothstep(0.25, 1.0, length(p * vec2(1.0, 1.15)));
   vec2 q = vUv * vec2(3.0, 1.6) + vec2(uTime * 0.02 + vK * 9.0, vK * 4.0);
   float n = vn(q) * 0.6 + vn(q * 2.3 + 3.7) * 0.3 + vn(q * 5.1 - 1.3) * 0.1;
-  float a = r * smoothstep(0.25, 0.75, n) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(0.1, 2.6, vUp) * vA;   // weich in den Boden, auch am Hang
+  float a = r * smoothstep(0.25, 0.75, n) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(0.1, 2.6, vUp) * (1.0 - smoothstep(uLage.x, uLage.y, vUp)) * vA;   // weich in den Boden, auch am Hang
   vec3 V = normalize(vW - cameraPosition);
   vec3 col = uCol * (1.0 + 0.5 * pow(max(dot(V, uSun), 0.0), 6.0));   // im Gegenlicht heller
   gl_FragColor = vec4(col, a);
@@ -63,7 +64,7 @@ export class Mist {
     g.setAttribute('aPuff', this.aPuff); g.setAttribute('aK', this.aK);
     g.instanceCount = this.n;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: new THREE.Color() }, uSun: { value: sunDir } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: new THREE.Color() }, uSun: { value: sunDir }, uLage: { value: new THREE.Vector3(...(M.mist && !M.regen ? [1.2, 5.5, 38] : [12, 26, 14])) } }]),
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, fog: true,
     });
     this.mat.uniforms.uSun.value = sunDir;

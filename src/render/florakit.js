@@ -50,8 +50,9 @@ export function card(B, p, d, s, L, W, r, center, flipU = false, bend = 0) {
   const [u0, v0, u1, v1] = r, uA = flipU ? u0 : u1, uB = flipU ? u1 : u0, um = (u0 + u1) / 2;
   const pts = [[p, uA], [mid, um], [tip, uB]];
   for (const [q, u] of pts) {
-    B.vert(q.clone().addScaledVector(s, -hw), nrm(q), col, [u, 1 - v1]);
-    B.vert(q.clone().addScaledVector(s, hw), nrm(q), col, [u, 1 - v0]);
+    const f = B.innen ? (q === p ? B.innen : q === mid ? (1 + B.innen) / 2 : 1.12) : 1, c = f === 1 ? col : col.map((v) => v * f);   // innen dunkler, Spitze heller
+    B.vert(q.clone().addScaledVector(s, -hw), nrm(q), c, [u, 1 - v1]);
+    B.vert(q.clone().addScaledVector(s, hw), nrm(q), c, [u, 1 - v0]);
   }
   for (let k = 0; k < 2; k++) { const a = base + k * 2; B.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
 }
