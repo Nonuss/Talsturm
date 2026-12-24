@@ -328,6 +328,13 @@ export class RiderBike {
     return this.mg.localToWorld(out);
   }
 
+  /** Alle beweglichen Teile für die Wiederholung (ohne Modell: null) */
+  teileBewegt() {
+    if (!this.ready) return null;
+    if (!this.coil) { this.coil = new THREE.Mesh(undefined, this.teile.Frame.material); this.coil.castShadow = true; this.coil.visible = false; this.teile.Frame.parent.add(this.coil); }
+    return [this.debug.root, this.debug.inner, this.mg, this.rockG, this.bikeG, this.swing, this.wheelR, this.shockB, this.shockS, this.slide, this.wheelF, this.steer, this.crankG, this.pedL, this.pedR, this.coil, ...BONES.map((n) => this.bones[n])];
+  }
+
   /** Ego-Schnitt: nur Arme und Hände, ohne alles im Umkreis r um den Kamerapunkt p (r = 0: ganzer Fahrer) */
   egoClip(p, r) { EGO_CLIP.value.set(p.x, p.y, p.z, r); }
 

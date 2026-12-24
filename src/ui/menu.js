@@ -42,6 +42,7 @@ const KEYS = [
   ['T', 'Ton an oder aus'],
   ['L', 'Musik an oder aus'],
   ['N', 'nächstes Lied'],
+  ['V', 'Wiederholung der letzten Sekunden, mit Foto und Video'],
   ['Esc', 'Pause'],
 ];
 
@@ -144,7 +145,7 @@ export class Menu {
     this._button('Endlos', R.endlos?.punkte ? `${pkt(R.endlos.punkte)} · ${(R.endlos.weite / 1000).toLocaleString('de-AT', { maximumFractionDigits: 1 })} km weit` : 'Ein Berg, der nie gleich bleibt', () => this.onEndlos?.(), nav);
     this._button('Scirotrail', R.park?.punkte ? pkt(R.park.punkte) : 'Bikepark mit Gondel und zehn Trails', () => this.onPark?.(), nav);
     const L = this.rennen?.() || [], n = L.filter((x) => x.best).length + (best ? 1 : 0);
-    this._button('Rennen', n ? `${L.length + 1} Strecken · ${n} mit Bestzeit` : `${L.length + 1} Strecken gegen die Uhr`, () => this.show('rennen', { best }), nav);
+    this._button('Rennen', n ? `${L.length + 1} Strecken · ${n} mit Bestzeit` : `${L.length + 1} Strecken gegen die Uhr, dazu Slopestyle`, () => this.show('rennen', { best }), nav);
     // Nebensachen klein rechts unten, damit nur die drei Modi groß sind
     const side = h('nav', 'm-side');
     side.setAttribute('aria-label', 'Weiteres');
@@ -160,6 +161,7 @@ export class Menu {
     const nav = h('nav', 'm-list');
     this._button('Weiter', '', () => this.onWeiter?.(), nav);
     this._button('Neustart', '', () => this.onNeustart?.(), nav);
+    if (this.replayDa?.()) this._button('Wiederholung', 'Letzte Sekunden ansehen, Foto und Video', () => this.onReplay?.(), nav);
     if (this.park) this._button('Rennen', 'Trail wählen und am Startbogen losfahren', () => this.show('rennen', { park: true }), nav);
     this._button('Einstellungen', '', () => this.show('einstellungen'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
@@ -183,6 +185,7 @@ export class Menu {
     zwei.append(spr, taf); card.append(zwei);
     const nav = h('nav', 'm-list m-row');
     this._button('Nochmal', '', () => this.onNeustart?.(), nav);
+    if (this.replayDa?.()) this._button('Wiederholung', '', () => this.onReplay?.(), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
     card.append(nav);
     this.root.append(card);
@@ -211,6 +214,7 @@ export class Menu {
     }
     const nav = h('nav', 'm-list m-row');
     this._button('Nochmal', '', () => this.onNeustart?.(), nav);
+    if (this.replayDa?.()) this._button('Wiederholung', '', () => this.onReplay?.(), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
     card.append(nav);
     this.root.append(card);

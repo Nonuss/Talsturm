@@ -35,6 +35,8 @@ import { parkPois } from './trail/park/places.js';
 import { GRATHANG } from './trail/courses/grathang.js';
 import { SLOPESTYLE } from './trail/courses/slopestyle.js';
 import { Contest, note } from './game/contest.js';
+import { Recorder } from './game/replay.js';
+import { ReplayUI } from './ui/replayui.js';
 import { ContestHud } from './game/contesthud.js';
 import { Arena } from './render/arena.js';
 import { Fireworks } from './render/fireworks.js';
@@ -359,6 +361,7 @@ function onKey(code) {
     return;
   }
   if (menu.visible) return;   // Tasten bedienen dann nur das Menü
+  if (code === 'KeyV') { if (!auto) { if (replayDa()) replayAuf(); else hud.toast('Fahr erst ein Stück, dann gibt es etwas zu sehen.', 3); } return; }
   if (code === 'KeyL') { musikSchalten(); return; }   // auch in der Gondel und mit offener Karte
   if (code === 'KeyN') { liedWeiter(); return; }
   if (code === 'KeyM' && pmap && !(phys.crashed > 0)) {   // Karte raus oder weg; solange sie offen ist, steht das Rad
@@ -413,6 +416,14 @@ function padFrame(dt) {
     if (P.has('a')) menu.druck(); else if (P.has('b') || P.has('menu')) menu.back();
     pad.swallow(); return;
   }
+  if (rep.on) {   // A spielt, Y Kamera, X Foto, B zurück, Steuerkreuz spult, rechter Stick dreht, Trigger zoomen
+    if (P.has('b') || P.has('menu')) rep.zu(); else if (!rep.aufnahme) {
+      if (P.has('a')) rep.schalten(); if (P.has('y')) rep.naechste(); if (P.has('x')) foto();
+      if (q.nav === 'left' || q.nav === 'right') rep.spulen(q.nav === 'right' ? 0.15 : -0.15);
+      if (Math.hypot(pad.rx || 0, pad.ry) > 0.2) rep.drehen((pad.rx || 0) * dt * 2.4, pad.ry * dt * 1.6);
+    }
+    pad.swallow(); return;
+  }
   if (auto) return;
   if (pmap && pmap.open && !P.has('menu')) {
     if (q.nav) {
@@ -422,7 +433,7 @@ function padFrame(dt) {
     if (P.has('a') && pmap.wahl) springe(pmap.wahl.id); else if (P.has('b') || P.has('view')) onKey('KeyM');
     pad.swallow(); return;
   }
-  if (P.has('a') && park && park.space()) { cam.init = false; cam.egoInit = false; pad.swallow(); return; }
+  if (P.has('a') && !rep.on && park && park.space()) { cam.init = false; cam.egoInit = false; pad.swallow(); return; }
   const luft = !phys.grounded && phys.airTime > 0.05, trick = luft ? pad.special(q.press) : null;
   if (trick && !(park && park.ride)) { onKey(trick); return; }
   if (pad.down.lb && luft) { for (const n of ['x', 'y', 'b']) P.delete(n); }   // in der Luft gehören sie zu LB
@@ -494,6 +505,81 @@ function input(dt = 1 / 120) {
   lastInp = inp;
   return inp;
 }
+
+// Wiederholung: Lagen der letzten Sekunden, eigene Kameras, Foto und Video
+const rec = new Recorder(), repV = new THREE.Vector3(), repM = {};
+let nachZiel = 0;
+const rep = new ReplayUI(rec, terrain, canvas, { foto: () => foto(), video: globalThis.MediaRecorder && canvas.captureStream ? () => video() : null, zu: replayZu }, SLOPE ? 3.4 : 0);
+/** Ein Bild aufnehmen; nach dem Ziel noch kurz weiter. */
+function mitschnitt(dt) {
+  if (auto && !rec.immer || dt <= 0 || (park && park.ride) || (pmap && pmap.shown)) return;
+  nachZiel = menu.visible ? nachZiel + dt : 0;
+  if (nachZiel > 1.2) return;
+  if (!rec.nodes) { const n = bike.teileBewegt(); if (!n) return; rec.setNodes(n); }
+  rec.push(dt, () => {
+    const W = phys.w[1], surf = W.contact ? terrain.surface(W.ax, W.az) : null, p = phys.pos, v = phys.vel;
+    return Object.assign(repM, { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, heading: phys.heading, s: loop.s, luft: !phys.grounded && phys.airTime > 0.05 ? 1 : 0, sturz: phys.crashed > 0 ? 1 : 0,
+      uhr: raceT() ?? 0, staub: W.contact ? dustRate(phys.speed, phys.skid, surf && surf.name, Q) : 0, hx: W.ax - W.nx * phys.B.r, hy: W.ay - W.ny * phys.B.r, hz: W.az - W.nz * phys.B.r, skid: phys.skid, schnitt: 0 });
+  });
+}
+const replayDa = () => rec.dauer > 1.5 && !(park && park.ride) && !(pmap && pmap.shown) && !(race && race.state === 'countdown');
+let repAlt = null;
+function replayAuf() {
+  if (rep.on || !replayDa()) return;
+  const v = menu.visible ? [menu.view, menu.data] : null;
+  repAlt = { v, paused, nodes: rec.nodes.map((q) => [q.position.clone(), q.quaternion.clone(), q.scale.clone()]) };
+  menu.hide(); keys.clear(); paused = true; rep.auf();
+}
+function replayZu() {
+  rec.nodes.forEach((q, i) => { const a = repAlt.nodes[i]; q.position.copy(a[0]); q.quaternion.copy(a[1]); q.scale.copy(a[2]); });
+  cam.init = false; cam.egoInit = false; paused = repAlt.v ? repAlt.paused : true;
+  if (repAlt.v) menu.show(repAlt.v[0], repAlt.v[1]); else menu.show('pause');   // nie mitten in der Fahrt allein weiterrollen
+}
+/** Bild der Wiederholung: die Physik bekommt für das Zeichnen kurz die alte Lage, damit Welt, Licht und Staub passen. */
+function replayBild(dtReal) {
+  const { c, dt } = rep.bild(Math.min(dtReal, 0.1)), m = rec.apply(rep.t), P = phys, a = { h: P.heading, p: P.pos.clone(), v: P.vel.clone(), sp: P.speed };
+  bike.root.visible = true; bike.egoClip(camera.position, 0); cam.egoOn = false;
+  camera.position.set(c.x, c.y, c.z); camera.lookAt(repV.set(c.lx, c.ly, c.lz));
+  if (camera.fov !== c.fov || camera.near !== 0.2) { camera.fov = c.fov; camera.near = 0.2; camera.updateProjectionMatrix(); }
+  P.pos.set(m.x, m.y, m.z); P.vel.set(m.vx, m.vy, m.vz); P.heading = m.heading;
+  world.update(camera.position, m.s, P.pos, camera);
+  stimmung(dt, false);
+  if (dt > 0 && m.staub > 0) dust.emit(repV.set(m.hx, m.hy, m.hz), P.vel, m.staub, dt, m.skid);
+  dust.update(dt, camera, renderer.domElement.height);
+  arena?.update(dt, camera); feuerwerk.update(dt, camera, renderer.domElement.height); parkArches?.view(camera); eggView?.update(dt, camera);
+  if (m.uhr > 0) ghostView?.update(dt, m.uhr, camera, P.pos, true);
+  if (post.mode === 'voll') { riderP.set(m.x, m.y + 0.3, m.z); post.frame({ rider: riderP, speed: rep.spielt ? Math.hypot(m.vx, m.vy, m.vz) * 0.5 : 0, dof: 0.7, focus: camera.position.distanceTo(riderP) }); }
+  post.render();
+  P.pos.copy(a.p); P.vel.copy(a.v); P.heading = a.h;
+}
+function laden_(blob, name) { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
+/** Foto in mindestens 2560 Punkten Breite mit kleinem Schriftzug, als Datei speichern. */
+async function foto() {
+  const pr = renderer.getPixelRatio(), n = Math.max(pr, Math.min(3, 2560 / innerWidth));
+  const satz = (r) => { renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); post.setSize(innerWidth, innerHeight, r); };
+  satz(n); replayBild(0);
+  const o = document.createElement('canvas'); o.width = canvas.width; o.height = canvas.height;
+  const x = o.getContext('2d'); x.drawImage(canvas, 0, 0);
+  satz(pr); replayBild(0);
+  const h = Math.round(o.height * 0.042); x.font = `800 ${h}px "Big Shoulders Stencil Display", sans-serif`; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+  x.fillStyle = 'rgba(238,233,221,.92)'; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = h * 0.3; x.fillText('TALSTURM', o.width - h, o.height - h);
+  const b = await new Promise((r) => o.toBlob(r, 'image/jpeg', 0.93));
+  if (!b) { hud.toast('Das Foto ließ sich nicht speichern.', 3); return null; }
+  laden_(b, 'talsturm-foto.jpg'); hud.toast('Foto gespeichert.', 2.5); return b;
+}
+/** Video: spielt die Wiederholung einmal ab und nimmt das Bild auf (ohne Ton). */
+function video() {
+  if (rep.aufnahme) return;
+  const typ = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+  let r; try { r = new MediaRecorder(canvas.captureStream(60), { mimeType: typ, videoBitsPerSecond: 16e6 }); } catch { hud.toast('Dieser Browser kann kein Video aufnehmen.', 4); return; }
+  const teile = []; r.ondataavailable = (e) => { if (e.data.size) teile.push(e.data); };
+  const schluss = () => { rep.ende = null; rep.aufnahme = false; document.body.classList.remove('filmt'); if (r.state !== 'inactive') r.stop(); };
+  let fertig = false;
+  r.onstop = () => { if (!fertig || !teile.length) return; laden_(new Blob(teile, { type: typ }), `talsturm-video.${typ.includes('mp4') ? 'mp4' : 'webm'}`); hud.toast('Video gespeichert.', 3); };
+  rep.t = 0; rep.k = 1; rep.spielt = true; rep.aufnahme = true; document.body.classList.add('filmt');
+  rep.ende = () => { fertig = true; schluss(); }; rep.abbruch = schluss; r.start(500);
+}
+menu.replayDa = replayDa; menu.onReplay = replayAuf;
 
 function resize() {
   const pr = Math.min(devicePixelRatio, tuner.auto ? tuner.scale : Q.pr);   // nur Auto regelt die Auflösung
@@ -605,8 +691,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sic
 function frame(dtReal) {
   padFrame(dtReal);
   const titel = auto === autopilot && (menu.visible || laden.isOpen);   // Hauptmenü mit Unteransichten und Radladen
-  musik.update(dtReal, document.hidden || !sound.on || (!titel && (paused || menu.visible || laden.isOpen || !!auto)), !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke(), titel);
+  musik.update(dtReal, document.hidden || !sound.on || (!titel && ((paused && !rep.on) || menu.visible || laden.isOpen || !!auto)), !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke(), titel);
   if (laden.isOpen) { laden.render(dtReal); return 0; }
+  if (rep.on) { replayBild(dtReal); return 0; }
   sparen(dtReal);
   tune(dtReal);
   // Countdown hält die Schleife an, läuft in echter Zeit
@@ -629,7 +716,7 @@ function frame(dtReal) {
   if (park) park.tick(paused ? 0 : dtReal);
   dtMap = paused ? 0 : Math.min(dtReal, 0.1);
   const n = paused || (race && race.state === 'countdown') || (park && park.ride) || (pmap && pmap.shown) ? 0 : loop.frame(dts, input(dts));
-  loop.lerpView(() => { view(Math.min(dts, 0.25)); draw(); });
+  loop.lerpView(() => { view(Math.min(dts, 0.25)); if (n) mitschnitt(n * STEP); draw(); });
   return n;
 }
 
@@ -674,5 +761,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };
