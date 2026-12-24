@@ -12,6 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SUN_DIR } from './sky.js';
+import { M } from '../game/mood.js';
 import { smoothstep } from '../mathutil.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -129,7 +130,7 @@ export class Post {
         uniforms: {
           tDiffuse: { value: null }, tDepth: { value: null }, tAO: { value: null }, uInvProj: { value: new THREE.Matrix4() },
           uCamWorld: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uSunUV: { value: new THREE.Vector3() },
-          uSunCol: { value: new THREE.Color(1.0, 0.9, 0.76) }, uRider: { value: new THREE.Vector3() }, uMB: { value: 0 }, uDof: { value: 0 },
+          uSunCol: { value: new THREE.Color().setRGB(...M.strahl) }, uRider: { value: new THREE.Vector3() }, uMB: { value: 0 }, uDof: { value: 0 },
           uFocus: { value: 5 }, uRes: { value: new THREE.Vector2(1, 1) },
         },
         vertexShader: VS, fragmentShader: UFX,
@@ -146,7 +147,7 @@ export class Post {
       ufx.uniforms.tAO.value = gtao.pdRenderTarget.texture;   // ShaderPass kopiert Uniform-Texturen, deshalb erst hier
       this.gtao = gtao; this.ufx = ufx;
     }
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), full ? 0.08 : 0.24, 0.5, full ? 1 : 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), (full ? 0.08 : 0.24) + 0.16 * M.nacht, 0.5, full ? 1 : 0.92);
     const bsize = this.bloom.setSize.bind(this.bloom);   // Leuchten in halber Auflösung: weich genug, halb so teuer
     this.bloom.setSize = (w, h) => bsize(Math.max(1, Math.round(w * 0.5)), Math.max(1, Math.round(h * 0.5)));
     C.addPass(this.bloom);
@@ -186,7 +187,7 @@ export class Post {
     const t = this.v.copy(SUN_DIR).multiplyScalar(1000).add(c).project(cam);
     const front = t.z < 1 && cam.getWorldDirection(this.v2).dot(SUN_DIR) > 0.05;
     const off = Math.max(0, Math.max(Math.abs(t.x), Math.abs(t.y)) - 1);
-    u.uSunUV.value.set(t.x * 0.5 + 0.5, t.y * 0.5 + 0.5, front ? 0.14 * Math.exp(-off * 2.6) : 0);
+    u.uSunUV.value.set(t.x * 0.5 + 0.5, t.y * 0.5 + 0.5, front ? 0.14 * M.strahlK * Math.exp(-off * 2.6) : 0);
   }
 
   render() {

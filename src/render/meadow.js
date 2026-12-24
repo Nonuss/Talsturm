@@ -4,6 +4,7 @@
 // Höhe, Abstand zum Fahrbereich, Gras- und Blumendichte stehen in Höhenfeldern um die Kamera (Float-Textur, ringförmig
 // adressiert), die nur am Rand nachgefüllt werden. Farbe aus derselben Formel wie der Boden (GRASS_TONE), so geht die
 // Wiese ohne Kante in den fernen Boden über. Licht wie der Boden, dazu schwaches Durchscheinen im Gegenlicht.
+import { M } from '../game/mood.js';
 import * as THREE from 'three';
 import { mulberry32, smoothstep, vnoise } from '../mathutil.js';
 
@@ -251,7 +252,7 @@ export class Meadow {
     if (rings.some((r) => r.feld)) this.fields.push(new Field(terrain, far + 25));
     if (rings.some((r) => r.feld === 2)) { const F = new Field(terrain, 15); F.fine = true; this.fields.push(F); }
     this.sunDir = sunDir; this.sunV = new THREE.Vector3();
-    this.shared = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uSunV: { value: this.sunV }, uSunCol: { value: new THREE.Color(1.0, 0.88, 0.62) } };
+    this.shared = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uSunV: { value: this.sunV }, uSunCol: { value: new THREE.Color(1.0, 0.88, 0.62).multiply(new THREE.Color().setRGB(...M.licht)) } };
     const list = rings.map((R, i) => [R, 11 + i * 7, 'gras']);
     if (FLOWERS[q.tier]) list.push([{ ...FLOWERS[q.tier], feld: 0 }, 23, 'blume']);
     if (STONES[q.tier]) list.push([STONES[q.tier], 41, 'stein']);

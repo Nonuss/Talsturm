@@ -17,6 +17,8 @@ import { branchSpan } from './terrainmesh.js';
 import { makeWaterMaterial, waterRibbon } from './water.js';
 import { Mist } from './mist.js';
 import { Meadow } from './meadow.js';
+import { M } from '../game/mood.js';
+import { Laternen } from './moodfx.js';
 
 export { SUN_DIR };
 
@@ -101,7 +103,7 @@ export class GreyWorld {
     this.skyBox.update(camPos, riderPos, performance.now() / 1000);
     if (this.mWater) this.mWater.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     this.skyBox.biome(paletteAt(this.line, Math.max(0, d)));
-    this.mist.update(d, this.line, this.terrain, (s) => paletteAt(this.line, s).mist, this.scene.fog.color, performance.now() / 1000);
+    this.mist.update(d, this.line, this.terrain, (s) => Math.max(paletteAt(this.line, s).mist, M.mist), this.scene.fog.color, performance.now() / 1000);
     if (camera) { const P = paletteAt(this.line, Math.max(0, d)), G0 = GRASS0; this.meadow.update(camPos, camera, performance.now() / 1000, P.grass.map((v, i) => (v / G0[i]) ** 2.2)); }
   }
 
@@ -148,6 +150,12 @@ export class GreyWorld {
     fg.userData.part = 'forest';
     g.add(fg);
     fg.add(this.forest.build(scatter(this.terrain, this.line, s0, s1, Q)));
+    // Nacht: Laternen am Weg (im Bikepark an jedem Trail auf dieser Höhe)
+    if (M.nacht) {
+      this.laternen ??= new Laternen(this.terrain);
+      if (this.line.park) for (const t of this.line.trails) { const [a, b] = branchSpan(t, s0, s1); if (b - a > 0.01) fg.add(this.laternen.build(t, a, b)); }
+      else fg.add(this.laternen.build(this.line, s0, s1));
+    }
     if (this.line.park) this._parkSigns(fg, s0, s1);
     else this._signs(fg, s0, s1);
     // Stege und Brücken: im Bikepark je Trail auf dieser Höhe
@@ -380,7 +388,7 @@ export class GreyWorld {
 
   _dispose(g) {
     g.traverse((o) => { if (o.userData.trees) this.forest.drop(o.userData.trees); });
-    g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry !== this.gBox) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    g.traverse((o) => { if ((o.isMesh || o.isPoints) && !o.isInstancedMesh && o.geometry !== this.gBox) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
 
   dispose() {

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { vnoise, fbm, mulberry32, clamp } from '../mathutil.js';
 import { CRAG_GLSL } from './ultraglsl.js';
+import { M, heben } from '../game/mood.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.5, 0.4, -0.77).normalize();   // Richtung zur Sonne
 export const HAZE = new THREE.Color().setRGB(0.6, 0.69, 0.79);
@@ -17,6 +18,8 @@ export class Sky {
     const f = fogFor(q.view);
     scene.fog = new THREE.Fog(HAZE.clone(), f.near, f.far);
     this.fogFar = f.far;
+    this.direkt = !q.post && !!M.nacht;   // ohne Nachbearbeitung rechnet niemand den dunklen Himmel hell
+    this.hazeM = heben(M.haze, this.direkt);
     this.hemi = new THREE.HemisphereLight(q.ultra ? new THREE.Color().setRGB(0.76, 0.79, 0.84) : new THREE.Color().setRGB(0.55, 0.66, 0.9), new THREE.Color().setRGB(0.36, 0.32, 0.2), 1.05);
     const sun = new THREE.DirectionalLight(q.ultra ? new THREE.Color().setRGB(1.0, 0.91, 0.78) : new THREE.Color().setRGB(1.0, 0.86, 0.66), 3.0);
     sun.castShadow = q.shadow > 0 && !q.lowq && q.tier !== 'low';
@@ -31,6 +34,8 @@ export class Sky {
       sun.shadow.normalBias = 0.035;
       sun.shadow.radius = 2.5;
     }
+    if (M.sunCol) sun.color.setRGB(...M.sunCol);
+    if (M.hemiCol) { this.hemi.color.setRGB(...M.hemiCol); this.hemi.groundColor.lerp(this.hemi.color, 0.35).multiplyScalar(0.8); }
     this.sun = sun;
     scene.add(this.hemi, sun, sun.target);
     this._lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
@@ -44,13 +49,15 @@ export class Sky {
   /** Dunst der Welt am Fahrer (biome.js): Farbe und Dichte des Nebels gleiten mit. */
   biome(P) {
     const f = this.scene.fog;
-    f.color.setRGB(P.haze[0], P.haze[1], P.haze[2]);
-    f.far = this.fogFar * P.fog; f.near = 220 * Math.max(0.25, P.fog);
-    this.peakTint.value.setRGB(P.peak[0], P.peak[1], P.peak[2]); this.peakHaze.value = P.peakHaze; this.peakSand.value = P.sand;
-    this.sky.material.uniforms.uHzK.value = P.skyHaze;
+    const h = this.hazeM, k = Math.max(0.12, P.fog * M.fog);
+    f.color.setRGB(P.haze[0] * h[0], P.haze[1] * h[1], P.haze[2] * h[2]);
+    f.far = this.fogFar * k; f.near = 220 * Math.max(0.25, k);
+    this.peakTint.value.setRGB(P.peak[0] * M.peak[0], P.peak[1] * M.peak[1], P.peak[2] * M.peak[2]);
+    this.peakHaze.value = Math.max(P.peakHaze, M.peakHaze); this.peakSand.value = P.sand;
+    this.sky.material.uniforms.uHzK.value = Math.max(P.skyHaze, M.skyHaze);
     this.peaks.scale.y = 1 + (P.flankH - 1) * 0.5;   // Rotfels: Fernberge höher (Noah, 10.12.)
     // Nebelwald: gedämpfte Sonne, mehr Himmelslicht (bedeckt)
-    this.sun.intensity = 3.0 * P.sun; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun)) * (this.hemiScale ?? 1.7);   // unter Ultra kein Himmelslicht aus der Umgebung, dafür hellere Schatten
+    this.sun.intensity = 3.0 * P.sun * M.sunK; this.hemi.intensity = 1.05 * (1 + 0.35 * (1 - P.sun)) * (this.hemiScale ?? 1.7) * M.hemiK;   // unter Ultra kein Himmelslicht aus der Umgebung, dafür hellere Schatten
   }
 
   update(camPos, riderPos, time = 0) {
@@ -73,13 +80,19 @@ export class Sky {
   }
 
   _buildSky() {
+    const C = (c) => new THREE.Color().setRGB(...heben(c, this.direkt));
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uHz: { value: this.scene.fog.color }, uHzK: { value: 0 }, uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: new THREE.Color().setRGB(0.09, 0.27, 0.62) }, uMid: { value: new THREE.Color().setRGB(0.3, 0.52, 0.84) },
-        uHor: { value: new THREE.Color().setRGB(0.7, 0.76, 0.82) }, uHalo: { value: this.q.ultra ? new THREE.Color().setRGB(0.62, 0.54, 0.42) : new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: new THREE.Color(1, 1, 1) },
-        uCloudK: { value: 1 } },
+      uniforms: { uHz: { value: this.scene.fog.color }, uHzK: { value: 0 }, uSun: { value: SUN_DIR }, uTime: { value: 0 }, uZen: { value: C(M.zen) }, uMid: { value: C(M.mid) }, uNacht: { value: M.nacht },
+        uHor: { value: C(M.hor) }, uHalo: { value: M.halo ? C(M.halo) : this.q.ultra ? new THREE.Color().setRGB(0.62, 0.54, 0.42) : new THREE.Color().setRGB(1.0, 0.78, 0.5) }, uCloud: { value: C(M.cloud) },
+        uCloudK: { value: M.cloudK } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        varying vec3 vDir; uniform vec3 uHz; uniform float uHzK; uniform vec3 uSun; uniform float uTime; uniform vec3 uZen; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uHalo; uniform vec3 uCloud; uniform float uCloudK;
+        varying vec3 vDir; uniform vec3 uHz; uniform float uHzK; uniform vec3 uSun; uniform float uTime; uniform vec3 uZen; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uHalo; uniform vec3 uCloud; uniform float uCloudK; uniform float uNacht;
+        // Sterne: je Zelle der Himmelskugel höchstens einer, hellere seltener, leichtes Funkeln
+        float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+        float sterne(vec3 d, float n, float dichte){ vec3 q = d * n, i = floor(q), f = fract(q) - 0.5; float h = h13(i); if (h > dichte) return 0.0;
+          vec3 o = vec3(h13(i + 7.1), h13(i + 13.7), h13(i + 23.3)) * 0.6 - 0.3; float r = length(f - o), b = h13(i + 41.0);
+          return smoothstep(0.13, 0.0, r) * (0.25 + 1.6 * b * b * b * b) * (0.8 + 0.2 * sin(uTime * (2.0 + 5.0 * b) + b * 90.0)); }
         float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
         float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1,0)),f.x), mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),f.x), f.y); }
         float fbm(vec2 p){ float a=0.5, s=0.; for(int i=0;i<5;i++){ s+=a*n2(p); p=p*2.03+7.1; a*=0.5; } return s; }
@@ -91,7 +104,7 @@ export class Sky {
           vec3 col = mix(hor, mid, smoothstep(0.0, 0.28, t));
           col = mix(col, zen, smoothstep(0.2, 0.95, t));
           float s = max(dot(d, uSun), 0.);
-          col += uHalo * (pow(s, 1400.) * 40. + pow(s, 90.) * 0.55 + pow(s, 9.) * 0.16) * (1.0 - smoothstep(0.5, 0.95, uHzK));   // im dichten Nebel keine Sonnenscheibe
+          col += uHalo * (pow(s, 1400.) * 40. * (1.0 - uNacht) + pow(s, 90.) * 0.55 + pow(s, 9.) * 0.16) * (1.0 - smoothstep(0.5, 0.95, uHzK));   // im dichten Nebel keine Sonnenscheibe
 #ifdef ULTRA
           // Ultra: Haufenwolken aus zwei Ebenen, Eigenschatten aus der Dichte Richtung Sonne, helle Ränder im Gegenlicht,
           // feine Schleier hoch oben und Dunst über dem Horizont
@@ -115,6 +128,20 @@ export class Sky {
           vec3 ccol = mix(vec3(0.82, 0.88, 0.97), vec3(1.25, 1.18, 1.08), smoothstep(0.55, 0.9, c) * (0.4 + 0.6*pow(s, 3.))) * uCloud;
           col = mix(col, ccol, cl * uCloudK);
 #endif
+          if (uNacht > 0.5) {
+            float frei = smoothstep(0.0, 0.22, h);
+            vec3 bn = normalize(vec3(0.55, 0.42, 0.72)); float bd = dot(d, bn);   // Milchstraße: Band um einen Großkreis
+            float band = exp(-bd * bd * 22.0), wolk = n2(d.xz * 5.0 + d.y * 3.0) * 0.6 + n2(d.zy * 11.0) * 0.4;
+            col += vec3(0.05, 0.058, 0.085) * band * smoothstep(0.25, 0.8, wolk) * frei * (0.7 + 1.2 * uCloud.g / 0.065 * 0.3);
+            float st = sterne(d, 90.0, 0.10 + 0.22 * band) + 0.6 * sterne(d, 170.0, 0.10 + 0.35 * band);
+            col += vec3(0.86, 0.92, 1.0) * st * frei * 0.9;
+            // Mond: Scheibe mit Flecken, weicher Hof
+            float md = acos(clamp(dot(d, uSun), -1.0, 1.0)) / 0.030;
+            vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uSun)); vec2 muv = vec2(dot(d, mx), d.y - uSun.y) / 0.030;
+            float fleck = n2(muv * 1.6 + 3.0) * 0.6 + n2(muv * 4.0 + 9.0) * 0.4;
+            col = mix(col, vec3(1.15, 1.12, 1.0) * (0.62 + 0.55 * smoothstep(0.3, 0.7, fleck)), 1.0 - smoothstep(0.93, 1.0, md));
+            col += vec3(0.16, 0.2, 0.3) * exp(-md * 0.55) + vec3(0.03, 0.04, 0.065) * exp(-md * 0.09);
+          }
           col = mix(col, uHz, uHzK * (1.0 - 0.45 * max(h, 0.0) * (1.0 - uHzK)));   // Dunst der Welt, dicht: ganz bedeckt
           col += uHalo * (pow(s, 24.) * 0.35 + pow(s, 4.) * 0.08) * uHzK * uHzK;   // Sonne als matter Schein im Nebel
           gl_FragColor = vec4(col, 1.0);
@@ -142,6 +169,7 @@ export class Sky {
     // Stellen unter dem Schnee hervor. Ohne ULTRA wird nichts davon übersetzt: Bild wie bisher.
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSunM = { value: SUN_DIR };
+      sh.uniforms.uGlut = { value: M.glut ? new THREE.Vector4(M.glut[0] / M.peak[0], M.glut[1] / M.peak[1], M.glut[2] / M.peak[2], 1) : new THREE.Vector4(1, 1, 1, 0) };   // Alpenglühen
       sh.uniforms.uTint = this.peakTint;   // Tönung der Welt (biome.js)
       sh.uniforms.uHaze = { value: this.scene.fog.color }; sh.uniforms.uHazeK = this.peakHaze; sh.uniforms.uSand = this.peakSand;
       Object.assign(sh.uniforms, this.peakRock);
@@ -149,7 +177,7 @@ export class Sky {
         .replace('#include <common>', '#include <common>\nvarying vec3 vSP;\n#ifdef ULTRA\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n#endif')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = transformed;\n#ifdef ULTRA\nvCP = transformed;\nvCN = normal;\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec3 uHaze;\nuniform float uHazeK;\nuniform float uSand;\nvarying vec3 vSP;\n#ifdef ULTRA\nuniform vec3 uSunM;\nuniform sampler2D uRock;\nuniform float uRockOn;\nuniform float uRockMean;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform vec4 uGlut;\nuniform vec3 uHaze;\nuniform float uHazeK;\nuniform float uSand;\nvarying vec3 vSP;\n#ifdef ULTRA\nuniform vec3 uSunM;\nuniform sampler2D uRock;\nuniform float uRockOn;\nuniform float uRockMean;\nvarying vec3 vCP;\nvarying vec3 vCN;\nvarying vec3 vCW;\n' + CRAG_GLSL + '\n#endif')
         .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef ULTRA
 {
@@ -200,9 +228,10 @@ if (uSand > 0.01) {
   sc = mix(sc, vec3(1.12, 0.9, 0.72), smoothstep(0.86, 0.97, b2) * 0.55 * (1.0 - b1));
   diffuseColor.rgb *= mix(vec3(1.0), sc, uSand);
 }
+if (uGlut.w > 0.5) diffuseColor.rgb *= mix(vec3(1.0), uGlut.rgb, smoothstep(-250.0, 950.0, vSP.y + sin(vSP.x * 0.006) * 90.0 + sin(vSP.z * 0.004 + 1.0) * 120.0));
 diffuseColor.rgb = mix(diffuseColor.rgb * uTint, uHaze, uHazeK);`);
     };
-    mat.customProgramCacheKey = () => 'mount2' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
+    mat.customProgramCacheKey = () => 'mount3' + (mat.defines && mat.defines.ULTRA ? 'U' : '');
     const light = SUN_DIR;
     const peak = (x, z, baseY, R, H, seed, haze) => {
       const seg = Math.round(90 * (this.q.ultra ? 2.8 : this.q.sky ?? 1));   // Sparsam: gröber, Ultra: rund 11 m Gitter

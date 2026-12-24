@@ -49,6 +49,10 @@ import { Shop, Rekorde, LOHN } from './game/shop.js';
 import { Shop3D } from './render/shop3d.js';
 import { ParkPlay } from './game/parkplay.js';
 import { MapView } from './render/mapview.js';
+import { M, MOODS, useMood, pickMood, loadMood, saveMood } from './game/mood.js';
+import { SUN_DIR } from './render/sky.js';
+import { Lampe, Gluehen, Regen } from './render/moodfx.js';
+import { nassZeit } from './render/groundmat.js';
 
 const qs = new URLSearchParams(location.search);
 /** Grafikkarte, Kerne und Speicher für die Schätzung bei Auto (kurzer Blick über eine Wegwerf-Fläche). */
@@ -71,11 +75,15 @@ const MODE = qs.get('mode');   // 'rennen' | 'endlos' | 'park' | null (Titelmen�
 const PARK = MODE === 'park';   // Bikepark Scirotrail
 const RACE = MODE === 'endlos' || PARK ? null : GRATHANG;   // Rennen und Menühintergrund: feste Strecke mit Zeitnahme
 
+// Stimmung dieser Fahrt: steht vor dem Weltaufbau fest, weil Himmel, Berge und Licht damit gebaut werden
+useMood(pickMood(qs.get('stimmung'), loadMood(store), !MODE || MODE === 'rennen' || !!qs.get('rennen')));
+SUN_DIR.set(...M.sun).normalize();
+
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.msaa > 0 });
 // Ultra: neutrale Tonkurve (Farben wie auf einem Foto, keine harten Kontraste); sonst wie Gipfelsturm
 renderer.toneMapping = Q.ultra ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = Q.ultra ? 0.88 : 0.9;
+renderer.toneMappingExposure = (Q.ultra ? 0.88 : 0.9) * M.exp;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 20000);
@@ -103,7 +111,7 @@ Promise.all([
   Q.ultra ? loadUltra(renderer).then((u) => {
     if (!u) return;
     world.setUltra(u);
-    scene.environment = u.env; scene.environmentIntensity = 0.9;   // offener Himmel hellt Schatten auf (v27)
+    scene.environment = u.env; scene.environmentIntensity = 0.9 * M.env;   // offener Himmel hellt Schatten auf (v27)
     world.skyBox.hemiScale = 0.7;
   }) : null,
 ]).then(() => { modelsReady = true; });
@@ -118,6 +126,21 @@ const dust = new Dust(scene, Q);
 const rearP = new THREE.Vector3(), eyeP = new THREE.Vector3(), riderP = new THREE.Vector3(), focusP = new THREE.Vector3(), hitV = new THREE.Vector3();
 let hitCool = 0;
 const cam = new ChaseCam(camera, terrain);
+const lampe = M.nacht ? new Lampe(scene) : null, gluehen = M.nacht && Q.tier !== 'minimal' ? new Gluehen(scene, terrain, Q.lowq ? 60 : 130) : null;
+const regen = M.regen ? new Regen(scene, { ultra: 5200, high: 4200, mid: 3000, low: 1600, minimal: 700 }[Q.tier]) : null;
+const lampP = new THREE.Vector3(), lampD = new THREE.Vector3();
+/** Lampe, Glühwürmchen und Regen je Bild; ride: Mitfahrt im Lift. */
+function stimmung(dt, ride) {
+  const t = performance.now() / 1000;
+  if (lampe) {
+    camera.getWorldDirection(lampD);
+    if (cam.egoOn || ride) lampP.copy(camera.position); else { lampP.set(phys.pos.x, phys.pos.y + 1.1, phys.pos.z); lampD.set(Math.sin(phys.heading), -0.12, -Math.cos(phys.heading)); }
+    lampe.update(lampP, lampD, dt, !ride && !(pmap && pmap.shown));
+  }
+  gluehen?.update(camera.position, t, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
+  regen?.update(camera.position, ride ? null : phys.vel, t, dt, ride);
+  nassZeit.value = t % 600;
+}
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
 radAnlegen();
@@ -256,6 +279,9 @@ menu.onNeustart = () => {
 };
 menu.onMenu = toMenu;
 menu.grafik = { choice: G.fromUrl ? G.tier : G.choice, tier: Q.tier };
+menu.stimmung = () => ({ wahl: loadMood(store), jetzt: M.name, liste: Object.entries(MOODS).map(([k, v]) => [k, v.name]) });
+/** Stimmung gewählt: merken und neu laden, denn Himmel und Berge werden damit gebaut. */
+menu.onStimmung = (id) => { saveMood(store, id); sichern(); const u = new URL(location.href); u.searchParams.delete('stimmung'); if (id !== M.id) location.href = u; else menu.back(); };
 /** Grafik gewählt: speichern; ändert sich die Stufe, lädt das Spiel neu (die Welt wird mit der Stufe gebaut). */
 menu.onGrafik = (choice) => {
   saveChoice(store, choice);
@@ -441,6 +467,7 @@ function view(dt) {
     world.update(camera.position, -c.z, c, camera, true);
     sound.mute(true);
     dust.update(dt, camera, renderer.domElement.height);
+    stimmung(dt, true);
     return;
   }
   const sp = specials.pose();
@@ -458,6 +485,7 @@ function view(dt) {
   cam.update(dt, phys, loop.path, specials.camW > 0 ? { ...specials.cam, w: specials.camW } : null, eye);
   bike.egoClip(camera.position, cam.egoOn ? 0.37 : 0);   // Ego: nur die Arme vom Fahrer im Bild, Schultern dicht am Auge fallen weg
   world.update(camera.position, loop.s, phys.pos, camera);
+  stimmung(dt, false);
   // Staub am Aufstandspunkt des Hinterrads
   const W = phys.w[1];
   if (W.contact && dt > 0) {
@@ -589,5 +617,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };

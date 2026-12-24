@@ -2,6 +2,7 @@
 // Kies, Freilauf, Rutschen, Landungen, Kette, Stürze, dazu Jubel nach Tricks und kurze Schrecklaute beim Sturz (seit v29 keine Schreie mehr).
 // Taste T schaltet den Ton, gemerkt unter talsturm_ton. In Pause, Menü und Hintergrund verstummt alles.
 import { audioCtx } from './beep.js';
+import { M } from './mood.js';
 
 const KEY = 'talsturm_ton', PAD = 0.12;   // Rand der Schleifen (tools/ton_schneiden.py)
 const LOOPS = { wind: 8, reifen_erde: 7, reifen_kies: 7, freilauf: 5, rutschen: 0.85 };
@@ -58,8 +59,29 @@ export class BikeSound {
       }).catch((e) => console.warn('Ton fehlt:', e.message || e));
     }
     for (const n of Object.values(SETS).flat()) load(n).then((b) => { this.buf[n] = b; }).catch((e) => console.warn('Ton fehlt:', e.message || e));
+    this._umgebung(ctx);
     this.ready = true;
     return true;
+  }
+
+  /** Klang der Stimmung aus Rauschen und Tönen: Regen als Schleife, in der Nacht einzelne Grillen links und rechts. */
+  _umgebung(ctx) {
+    if (!M.regen && !M.nacht) return;
+    const n = ctx.sampleRate * 6, b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const D = b.getChannelData(c);
+      if (M.regen) {
+        for (let i = 0; i < n; i++) D[i] = (Math.random() * 2 - 1) * 0.16;
+        for (let k = 0; k < 900; k++) { const o = Math.floor(Math.random() * (n - 700)), a = 0.1 + Math.random() ** 4 * 0.7, f = 0.05 + Math.random() * 0.16; for (let i = 0; i < 500; i++) D[o + i] += Math.sin(i * f) * a * Math.exp(-i / 70); }   // einzelne Tropfen
+      } else for (let g = 0; g < 3; g++) {
+        const f = 3900 + g * 370 + c * 140, a = 0.05 / (1 + g), takt = 0.62 + g * 0.21 + c * 0.08, ph = Math.random();
+        for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, p = (t / takt + ph) % 1; if (p < 0.34) D[i] += Math.sin(6.2832 * f * t) * a * Math.sin(Math.PI * p / 0.34) * (0.5 + 0.5 * Math.sin(6.2832 * 33 * t)); }
+      }
+      for (let i = 0; i < 2000; i++) { const k = i / 2000; D[i] = D[i] * k + D[n - 2000 + i] * (1 - k); }   // Naht der Schleife
+    }
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = b; s.loop = true; s.loopEnd = (n - 2000) / ctx.sampleRate; fl.type = 'lowpass'; fl.frequency.value = M.regen ? 5200 : 9000; g.gain.value = M.regen ? 0.5 : 0.4;
+    s.connect(fl).connect(g).connect(this.master); s.start();
   }
 
   toggle() {

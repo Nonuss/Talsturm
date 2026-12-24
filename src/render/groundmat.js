@@ -4,6 +4,7 @@
 // dem Abstand. Zweite Kachelgröße mal 3,7 gegen sichtbare Wiederholung. Sparsam: ohne Texturen.
 import * as THREE from 'three';
 import { GRASS_TONE } from './meadow.js';
+import { M } from '../game/mood.js';
 
 export const GROUND_TILES = [2.5, 3, 2, 4];
 const NAMES = ['erde', 'wald', 'gras', 'fels', 'lose'];   // lose: steinige Erde am Rand der Fahrlinie
@@ -45,6 +46,9 @@ varying float vLane;
 uniform sampler2D tErde, tWald, tGras, tFels, tLose, nErde, nWald, nGras, nFels, nLose;
 uniform vec4 uTile;
 uniform float uAmt;
+#ifdef NASS
+uniform float uZeit; uniform vec3 uHimmel;
+#endif
 ${GRASS_TONE}vec3 gLayer(sampler2D T, vec2 uv) {
   vec3 m = max(textureLod(T, vec2(0.5), 12.0).rgb, vec3(0.002));
   vec3 a = texture2D(T, uv).rgb / m;
@@ -73,6 +77,13 @@ const FRAG_COLOR = `{
   if (w.w > 0.01) det += w.w * gLayer(tFels, gf / uTile.w);
   det += (1.0 - (w.x > 0.01 ? w.x : 0.0) - (w.y > 0.01 ? w.y : 0.0) - (w.z > 0.01 ? w.z : 0.0) - (w.w > 0.01 ? w.w : 0.0)) * vec3(1.0);
   diffuseColor.rgb *= mix(vec3(1.0), det, gFade) * mix(vec3(1.0), grassTone(gp), w.z);
+#ifdef NASS
+  // Regen: Boden dunkler und glatter, in Mulden der Erde stehen Pfützen
+  float pf = gtN(gp * 0.55) * 0.65 + gtN(gp * 1.7 + 4.0) * 0.35;
+  gPf = smoothstep(0.6, 0.68, pf) * smoothstep(0.35, 0.8, w.x) * (1.0 - smoothstep(60.0, 120.0, length(vGPos - cameraPosition)));
+  gNass = 0.35 * w.x + 0.2 * w.y + 0.12 * w.z + 0.5 * w.w;
+  diffuseColor.rgb *= mix(vec3(0.62, 0.6, 0.58), vec3(0.3, 0.29, 0.28), gPf);
+#endif
 #ifdef GROUND_NRM
   vec2 dn = vec2(0.0);
   if (w.x > 0.01) dn += 1.5 * w.x * (mix(texture2D(nErde, gp / uTile.x).xy, texture2D(nLose, gp / 2.1).xy, lk) * 2.0 - 1.0);
@@ -80,11 +91,24 @@ const FRAG_COLOR = `{
   if (w.z > 0.01) dn += w.z * (texture2D(nGras, gp / uTile.z).xy * 2.0 - 1.0);
   if (w.w > 0.01) dn += w.w * (texture2D(nFels, gf / uTile.w).xy * 2.0 - 1.0);
   gDn = dn * gFade;
+#ifdef NASS
+  gDn *= 1.0 - 0.95 * gPf;
+#endif
 #endif
 }
 `;
 // Bildzeile v läuft mit Welt-z, also wirkt die Normalenkarte in x und z
 const FRAG_NORMAL = '#ifdef GROUND_NRM\nnormal = normalize(normal + (viewMatrix * vec4(gDn.x, 0.0, gDn.y, 0.0)).xyz);\n#endif\n';
+
+// Spiegelung des grauen Himmels in Pfützen und auf nasser Erde (am flachen Blick stärker), mit Ringen der Tropfen
+const NASS_GLANZ = `#ifdef NASS
+{ vec3 vd = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(normal, vd), 0.0, 1.0), 4.0);
+  float ring = 0.0; vec2 rp = vGPos.xz * 2.6; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(127.1, 311.7))) * 43758.5);
+  float rt = fract(uZeit * (0.7 + rh * 0.6) + rh * 9.0), rr = length(fract(rp) - 0.5) - rt * 0.45; ring = smoothstep(0.05, 0.0, abs(rr)) * (1.0 - rt);
+  outgoingLight += uHimmel * (gPf * (0.22 + 0.75 * fr + 0.35 * ring) + gNass * fr * 0.55); }
+#endif
+`;
+export const nassZeit = { value: 0 };   // je Bild von main.js
 
 /** Bodenmaterial. textures: Ergebnis von loadGroundTextures, {} für Platzhalter oder null für einfarbig. */
 export function makeGroundMaterial(textures, q, opts = {}) {
@@ -93,6 +117,7 @@ export function makeGroundMaterial(textures, q, opts = {}) {
   const uniforms = { uTile: { value: new THREE.Vector4(...GROUND_TILES) }, uAmt: { value: 0.85 } };
   NAMES.forEach((n) => { uniforms['t' + CAP(n)] = { value: GREY }; uniforms['n' + CAP(n)] = { value: UP }; });
   mat.defines = mat.defines || {};
+  if (M.regen) { mat.defines.NASS = ''; uniforms.uZeit = nassZeit; uniforms.uHimmel = { value: new THREE.Color().setRGB(0.42, 0.46, 0.5) }; }
   if (!q.lowq) { mat.defines.GROUND_TWO = ''; mat.defines.GROUND_NRM = ''; }
   mat.userData.ground = {
     uniforms,
@@ -107,10 +132,12 @@ export function makeGroundMaterial(textures, q, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 gDn = vec2(0.0);\n' + FRAG_COLOR)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL);
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 gDn = vec2(0.0); float gPf = 0.0; float gNass = 0.0;\n' + FRAG_COLOR)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef NASS\nroughnessFactor = mix(roughnessFactor - gNass, 0.06, gPf);\n#endif')
+      .replace('#include <opaque_fragment>', NASS_GLANZ + '#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'ground' + (q.lowq ? 'L' : 'H');
+  mat.customProgramCacheKey = () => 'ground' + (q.lowq ? 'L' : 'H') + (M.regen ? 'N' : '');
   return mat;
 }
 

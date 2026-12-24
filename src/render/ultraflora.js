@@ -2,6 +2,7 @@
 // Fichte: Stamm, dunkler Kern gegen Durchblick, Quirle aus hängenden Zweigkarten (je zwei gekreuzt), unten länger.
 // Laubbäume stehen in laubbaum.js, ihre Büscheltextur wird hier aus einzelnen Blättern zusammengesetzt. Normalen der Karten zeigen halb von der Kronenmitte weg,
 // so wirkt die Krone wie ein Volumen. Maße wie die bisherigen Modelle (Kollision und Abstände bleiben).
+import { M } from '../game/mood.js';
 import * as THREE from 'three';
 import { Builder, V, tube, card, rng, DIMS, BARK } from './florakit.js';
 
@@ -104,7 +105,7 @@ export function laubTextur(aniso = 4) {
 /** Material der Karten (Nadeln oder Laub): Ausschnitt per Alphatest, beidseitig, Licht scheint im Gegenlicht durch */
 export function leafMaterial(map, sunDir, sunCol = new THREE.Color(1.0, 0.86, 0.66), dicht = false) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.78, metalness: 0, vertexColors: true });
-  const uni = { uSunDir: { value: sunDir.clone().normalize() }, uSunCol: { value: sunCol } };
+  const uni = { uSunDir: { value: sunDir.clone().normalize() }, uSunCol: { value: sunCol.clone().multiply(new THREE.Color().setRGB(...M.licht)) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;')

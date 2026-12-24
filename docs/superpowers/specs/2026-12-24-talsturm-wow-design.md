@@ -6,7 +6,7 @@ Regeln: je Etappe eine Version, geprüft, committet, auf `neu` veröffentlicht, 
 
 | Etappe | Version | Inhalt | Stand |
 |---|---|---|---|
-| 1 | v39 | Stimmungen: Nachmittag (wie bisher), Morgen, Abendrot, Nacht mit Helmlampe, Sternen, Mond und Glühwürmchen, Regen mit nassem Boden | offen |
+| 1 | v39 | Stimmungen: Nachmittag (wie bisher), Morgen, Abendrot, Nacht mit Helmlampe, Sternen, Mond und Glühwürmchen, Regen mit nassem Boden | fertig, online |
 | 2 | v40 | Rennen: Geist der Bestzeit und Geister für Gold, Silber und Bronze | offen |
 | 3 | v41 | Slopestyle-Wettbewerb: eigene Strecke mit großen Sprüngen, Jury-Wertung, Publikum, Feuerwerk | offen |
 | 4 | v42 | Wiederholung der letzten Sekunden mit Kameras und Fotomodus | offen |

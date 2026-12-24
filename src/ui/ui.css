@@ -20,7 +20,7 @@ body.menu-open #hud, body.menu-open #leiste, body.karte #leiste { visibility: hi
 .menu[hidden] { display: none; }
 .menu *, .menu *::before, .menu *::after { box-sizing: border-box; }
 .menu[data-view="titel"] { align-items: flex-end; background: linear-gradient(90deg, rgba(23,33,27,.88) 0, rgba(23,33,27,.55) 34%, rgba(23,33,27,0) 62%); }
-.menu[data-view="pause"], .menu[data-view="einstellungen"], .menu[data-view="steuerung"], .menu[data-view="grafik"], .menu[data-view="rennen"], .menu[data-view="funde"] { align-items: center; background: rgba(23,33,27,.72); }
+.menu:not([data-view="titel"]):not([data-view="ergebnis"]) { align-items: safe center; background: rgba(23,33,27,.72); }
 .menu[data-view="ergebnis"] { align-items: center; justify-content: center; background: rgba(23,33,27,.45); }
 
 .m-panel { padding: 0 clamp(20px, 6vw, 88px) clamp(28px, 8vh, 96px); max-width: 560px; }

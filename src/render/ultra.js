@@ -4,6 +4,7 @@
 // Wald, Felsen und Häuser bekommen eine Klasse je Eckpunkt (Attribut mcls, aus Modellname und Eckpunktfarbe):
 // 1 Bretter, 2 Putz, 3 Fels und Stein, 4 Schindeln, 5 Rinde, 6 Laub und Nadeln. Der Shader legt die Fotos dreiseitig
 // (nach Welt-Lage, ohne UV) auf die Eckpunktfarbe: die Farben der Welt bleiben, das Foto liefert Struktur, Relief und Rauheit.
+import { M } from '../game/mood.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { floraTextures, floraModels } from './ultraflora.js';
@@ -149,7 +150,7 @@ const FRAG_EMIS = `if (uc == 6) {
 
 /** Material des Walds (MeshStandardMaterial mit Eckpunktfarben) auf Ultra umrüsten */
 export function ultraForest(mat, u, sunDir, sunCol = new THREE.Color(1.0, 0.86, 0.66)) {
-  const uni = { uS: { value: SCALE }, uSunDir: { value: sunDir.clone().normalize() }, uSunCol: { value: sunCol } };
+  const uni = { uS: { value: SCALE }, uSunDir: { value: sunDir.clone().normalize() }, uSunCol: { value: sunCol.clone().multiply(new THREE.Color().setRGB(...M.licht)) } };
   u.mats.forEach((t, i) => { uni['uC' + (i + 1)] = { value: t.col }; uni['uN' + (i + 1)] = { value: t.nrm }; });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);

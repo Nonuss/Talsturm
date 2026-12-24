@@ -16,7 +16,11 @@ const GRAFIK = [
   ['minimal', 'Für sehr schwache Rechner'],
 ];
 
-const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'rennen', 'funde']);   // Unteransichten mit Zurück
+const STIMMUNG = {
+  wechsel: 'Jeder Start bringt ein anderes Licht', tag: 'Warme Sonne, klare Sicht', morgen: 'Tiefe Sonne und Nebel im Wald', abend: 'Glühender Himmel, lange Schatten',
+  nacht: 'Stirnlampe, Laternen und Sterne', regen: 'Nasser Boden und Pfützen',
+};
+const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'funde']);   // Unteransichten mit Zurück
 const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
@@ -225,6 +229,7 @@ export class Menu {
     const nav = h('nav', 'm-list');
     nav.setAttribute('aria-label', 'Einstellungen');
     this._button('Grafik', this._grafikNow(), () => this.show('grafik'), nav);
+    if (this.stimmung) { const S = this.stimmung(); this._button('Stimmung', S.wahl === 'wechsel' ? `Wechselt bei jedem Start · jetzt ${S.jetzt}` : S.jetzt, () => this.show('stimmung'), nav); }
     const ton = this._button('Ton', this.ton?.() ? 'An' : 'Aus', () => { ton.querySelector('.m-sub').textContent = this.onTon?.() ? 'An' : 'Aus'; }, nav);
     const musik = this._button('Musik', this.musik?.() ? 'An' : 'Aus', () => { musik.querySelector('.m-sub').textContent = this.onMusik?.() ? 'An' : 'Aus'; }, nav);
     if (this.pad?.gp) {
@@ -251,6 +256,23 @@ export class Menu {
   _grafikNow() {
     const { choice, tier } = this.grafik;
     return choice === 'auto' ? `Auto · jetzt ${NAMES[tier]}` : NAMES[choice];
+  }
+
+  /** Tageszeit und Wetter: Wechsel oder eine feste Stimmung. */
+  _stimmung() {
+    const box = h('div', 'm-panel m-grafik'), S = this.stimmung();
+    box.append(h('h2', 'm-head', 'Stimmung'));
+    const nav = h('nav', 'm-list');
+    nav.setAttribute('aria-label', 'Stimmung');
+    for (const [k, name] of [['wechsel', 'Wechselnd'], ...S.liste]) {
+      const b = this._button(name, STIMMUNG[k], () => this.onStimmung?.(k), nav);
+      if (k === S.wahl) { b.setAttribute('aria-current', 'true'); b.classList.add('cur'); }
+    }
+    this._button('Zurück', '', () => this.back(), nav);
+    box.append(nav, h('p', 'm-note', 'Eine andere Stimmung lädt das Spiel neu.'));
+    this.root.append(box);
+    const cur = this.root.querySelector('.cur');
+    if (cur) { for (const o of this.buttons()) o.classList.toggle('sel', o === cur); cur.focus({ preventScroll: true }); }
   }
 
   _grafik() {

@@ -2,13 +2,14 @@
 // Staub leuchtet, wenn die Sonne vor dem Blick steht (Gegenlicht): Streuung nach dem Winkel zwischen Blick und SUN_DIR.
 import * as THREE from 'three';
 import { SUN_DIR } from './sky.js';
+import { M } from '../game/mood.js';
 
 const DUSTY = { 'Erde fest': 1, 'Erde lose': 1.6 };
 
 /** Staubteilchen je Sekunde: rollend ab 4 m/s, stark beim Rutschen (slip = Rutschtempo in m/s, phys.skid). */
 export function dustRate(speed, slip, surfaceName, q) {
   const k = DUSTY[surfaceName];
-  if (!k || !q.dust) return 0;
+  if (!k || !q.dust || M.regen) return 0;   // nasser Boden staubt nicht
   const roll = Math.max(0, speed - 4) * 5;
   const slide = speed > 1 ? Math.max(0, slip - 0.3) * 30 : 0;
   return k * (roll + slide);
@@ -31,7 +32,7 @@ export class Dust {
     g.setAttribute('aData', new THREE.BufferAttribute(this.data, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 600 }, uSun: { value: SUN_DIR.clone() }, uSunCol: { value: new THREE.Color(1.0, 0.8, 0.52) } },
+      uniforms: { uScale: { value: 600 }, uSun: { value: SUN_DIR.clone() }, uSunCol: { value: new THREE.Color(1.0, 0.8, 0.52) }, uLicht: { value: new THREE.Color().setRGB(...M.licht) } },
       vertexShader: `attribute vec3 aData; varying float vA; varying float vGlow; varying float vClod; uniform float uScale; uniform vec3 uSun;
         void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
           vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
@@ -40,14 +41,14 @@ export class Dust {
           vA = aData.y * smoothstep(2.0, 8.0, dist);   // nah an der Kamera durchsichtig (sonst helle Scheiben)
           vClod = aData.z;
           gl_PointSize = aData.x * uScale / max(0.1, dist); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying float vA; varying float vGlow; varying float vClod; uniform vec3 uSunCol;
+      fragmentShader: `varying float vA; varying float vGlow; varying float vClod; uniform vec3 uSunCol; uniform vec3 uLicht;
         void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q);
           float a = (vClod > 0.5 ? smoothstep(0.5, 0.35, d) : smoothstep(0.5, 0.05, d)) * vA; if (a < 0.004) discard;
           // trockene Erde: oben sonnig warm, unten im Eigenschatten; im Gegenlicht hell durchleuchtet
           vec3 col = mix(vec3(0.34, 0.27, 0.2), vec3(0.7, 0.58, 0.43), smoothstep(0.25, -0.35, q.y) * 0.7 + 0.3);
           if (vClod > 0.5) col *= 0.45;
           else col += uSunCol * vGlow * 1.3;
-          col = min(col, vec3(1.05));   // kein Bloom-Fleck auf Ultra
+          col = min(col, vec3(1.05)) * uLicht;   // kein Bloom-Fleck auf Ultra
           gl_FragColor = vec4(col, a * (1.0 + vGlow * 0.7 * (1.0 - vClod))); }`,
       transparent: true, depthWrite: false,
     });

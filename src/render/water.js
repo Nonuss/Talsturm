@@ -1,6 +1,7 @@
 // Wasser für Flüsse und Schluchtbäche: Band entlang der Mittellinie, Oberfläche im Shader (Wellen, die mit der
 // Strömung ziehen, Himmel spiegelt sich am flachen Blickwinkel, Sonnenglitzern, Schaum am Ufer und an Stufen).
 import * as THREE from 'three';
+import { M } from '../game/mood.js';
 
 const VS = /* glsl */`
 attribute vec4 aw;        // x: Meter längs, y: quer -1..1, z: Halbbreite, w: Gefälle
@@ -18,7 +19,7 @@ void main() {
 }`;
 
 const FS = /* glsl */`
-uniform float uTime; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHz; uniform vec3 uDeep; uniform vec3 uShal; uniform float uFlow;
+uniform float uTime; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHz; uniform vec3 uDeep; uniform vec3 uShal; uniform float uFlow; uniform vec3 uLicht;
 varying vec3 vW; varying vec4 vAw; varying vec2 vDir;
 #include <common>
 #include <fog_pars_fragment>
@@ -55,7 +56,7 @@ void main() {
   float foam = smoothstep(0.86, 1.0, abs(vAw.y)) * smoothstep(0.45, 0.8, fn) * 0.6
              + smoothstep(0.1, 0.45, slope) * mix(0.45, 1.0, smoothstep(0.3, 0.75, stk)) * 0.85
              + smoothstep(0.72, 0.86, fs) * smoothstep(0.02, 0.2, slope + 0.05) * 0.18;
-  col = mix(col, vec3(0.93, 0.95, 0.94), clamp(foam, 0.0, 0.85));
+  col = mix(col, vec3(0.93, 0.95, 0.94), clamp(foam, 0.0, 0.85)) * uLicht;
   float alpha = mix(0.6, 0.93, smoothstep(0.0, 0.6, mid)) + foam * 0.3;
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
   #include <tonemapping_fragment>
@@ -67,7 +68,7 @@ void main() {
 export function makeWaterMaterial(scene, sunDir) {
   return new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uSun: { value: sunDir.clone() }, uFlow: { value: 1 },
+      uTime: { value: 0 }, uSun: { value: sunDir.clone() }, uFlow: { value: 1 }, uLicht: { value: new THREE.Color().setRGB(...M.licht) },
       uSky: { value: new THREE.Color().setRGB(0.32, 0.52, 0.8) }, uHz: { value: new THREE.Color().setRGB(0.7, 0.72, 0.72) },
       uDeep: { value: new THREE.Color().setRGB(0.05, 0.14, 0.13) }, uShal: { value: new THREE.Color().setRGB(0.24, 0.32, 0.24) },
     }]),
