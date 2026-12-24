@@ -18,6 +18,8 @@ export const LIEDER = {
   wurzelwerk1: { titel: 'Root And Bone', laut: 0.32, strecke: 'wurzelwerk1' },
   downhill1: { titel: 'Gravity’s Edge', laut: 0.32, strecke: 'downhill1' },
   downhill2: { titel: 'Iron Teeth', laut: 0.32, strecke: 'downhill2' },
+  wiesenflow2: { titel: 'Meadow at Twilight', laut: 0.32, strecke: 'wiesenflow2' },
+  wurzelwerk2: { titel: 'Boots in the Mire', laut: 0.32, strecke: 'wurzelwerk2' },
   duality: { titel: 'Alpine Duality', laut: 0.32 },
 };
 export const ABSTAND = 3;

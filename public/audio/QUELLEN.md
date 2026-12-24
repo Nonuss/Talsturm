@@ -4,7 +4,7 @@ Alle Geräusche sind gemeinfrei (CC0) und mit `tools/ton_schneiden.py` zugeschni
 
 Die Musik stammt von Noah (bekommen am 22.12.2026): `musik_fahrt.mp3` ist „Sun Over The Ridge“, `musik_rennen.mp3` ist „Apex Momentum“. Nur Stille an den Rändern entfernt und auf 128 kbit/s umgerechnet.
 
-Die übrigen Lieder sind am 23.12.2026 mit Gemini in Noahs Konto erstellt (nur Instrumente) und mit `tools/lied.sh` auf gleiche Lautheit gebracht. Google beansprucht laut Nutzungsbedingungen (gültig ab 30.7.2026) kein Eigentum an selbst erzeugten Inhalten; die Lieder nicht als von Menschen gemacht ausgeben:
+Die übrigen Lieder sind am 23. und 24.12.2026 mit Gemini in Noahs Konto erstellt (nur Instrumente) und mit `tools/lied.sh` auf gleiche Lautheit gebracht. Google beansprucht laut Nutzungsbedingungen (gültig ab 30.7.2026) kein Eigentum an selbst erzeugten Inhalten; die Lieder nicht als von Menschen gemacht ausgeben:
 
 | Datei | Titel | Strecke |
 |---|---|---|
@@ -17,6 +17,8 @@ Die übrigen Lieder sind am 23.12.2026 mit Gemini in Noahs Konto erstellt (nur I
 | musik_wurzelwerk1.mp3 | Root And Bone | Wurzelwerk oben |
 | musik_downhill1.mp3 | Gravity’s Edge | Downhill oben |
 | musik_downhill2.mp3 | Iron Teeth | Downhill unten |
+| musik_wiesenflow2.mp3 | Meadow at Twilight | Wiesenflow unten |
+| musik_wurzelwerk2.mp3 | Boots in the Mire | Wurzelwerk unten |
 | musik_duality.mp3 | Alpine Duality | keine feste |
 
 | Datei | Quelle | Kennung |
