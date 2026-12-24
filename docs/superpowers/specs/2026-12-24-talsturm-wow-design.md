@@ -10,7 +10,7 @@ Regeln: je Etappe eine Version, geprüft, committet, auf `neu` veröffentlicht, 
 | 2 | v40 | Rennen: Geist der Bestzeit und Geister für Gold, Silber und Bronze | fertig, online |
 | 3 | v41 | Slopestyle-Wettbewerb: eigene Strecke mit großen Sprüngen, Jury-Wertung, Publikum, Feuerwerk | fertig, online |
 | 4 | v42 | Wiederholung der letzten Sekunden mit Kameras und Fotomodus | fertig, online |
-| 5 | v43 | Aufgaben mit Münzen, dazu Helme und Trikots im Laden | offen |
+| 5 | v43 | Aufgaben mit Münzen, dazu Helme und Trikots im Laden | fertig, online |
 | 6 | v44 | Leben: Vögel, Schmetterlinge, Rehe, Gleitschirme, Heißluftballone; Feinschliff und bekannte Fehler aus „Offen“ | offen |
 
 Technik Etappe 1: Die Stimmung steht beim Laden der Seite fest (`?stimmung=`, sonst Einstellung `talsturm_stimmung`). `SUN_DIR` in `src/render/sky.js` ist ein gemeinsamer Vektor, den alle Shader als Verweis nutzen: vor dem Weltaufbau setzen, dann passen Fernberge, Wiese, Wasser und Nebel. Bildzeit je Stufe messen, Nacht und Regen dürfen auf Sparsam nur Farbe sein.

@@ -95,6 +95,7 @@ export class ParkPlay {
 
   /** Aussteigen an der Bergstation: neben der Station auf dem Platz, Blick zum ersten Trail. */
   finish() {
+    if (this.ride) this.onLift?.();
     const L = this.ride.L;
     this.stop(L.def.to);
     this.hud.toast(`${this.line.plazas[L.B.plaza].name}. Fahr in einen Trail, die Schilder zeigen den Weg.`, 5);

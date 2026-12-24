@@ -22,7 +22,7 @@ const STIMMUNG = {
   wechsel: 'Jeder Start bringt ein anderes Licht', tag: 'Warme Sonne, klare Sicht', morgen: 'Tiefe Sonne und Nebel im Wald', abend: 'Glühender Himmel, lange Schatten',
   nacht: 'Stirnlampe, Laternen und Sterne', regen: 'Nasser Boden und Pfützen',
 };
-const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'funde']);   // Unteransichten mit Zurück
+const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'funde', 'aufgaben']);   // Unteransichten mit Zurück
 const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
@@ -150,6 +150,7 @@ export class Menu {
     const side = h('nav', 'm-side');
     side.setAttribute('aria-label', 'Weiteres');
     if (this.muenzen) this._button('Shop', '', () => this.onShop?.(), side).querySelector('.m-lbl').append(h('span', 'm-coin', this.muenzen().toLocaleString('de-AT')));
+    if (this.aufgaben) this._button('Aufgaben', '', () => this.show('aufgaben'), side);
     this._button('Einstellungen', '', () => this.show('einstellungen'), side);
     box.append(brand, nav);
     this.root.append(box, side);
@@ -165,6 +166,27 @@ export class Menu {
     if (this.park) this._button('Rennen', 'Trail wählen und am Startbogen losfahren', () => this.show('rennen', { park: true }), nav);
     this._button('Einstellungen', '', () => this.show('einstellungen'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
+    box.append(nav);
+    this.root.append(box);
+    if (this.aufgaben) { const s = h('aside', 'm-seite'); s.append(h('h3', 'm-over', 'Aufgaben'), this._aufListe()); this.root.append(s); }
+  }
+
+  _aufListe() {
+    const ul = h('ul', 'm-auf');
+    for (const a of this.aufgaben().liste) {
+      const li = h('li');
+      li.append(h('b', '', a.fertig ? `${a.reihe}: alles geschafft` : a.text));
+      if (!a.fertig) { const c = h('span', 'm-coin', String(a.lohn)); c.setAttribute('aria-label', `${a.lohn} Münzen`); li.append(h('small', '', a.stand), c); }
+      ul.append(li);
+    }
+    return ul;
+  }
+  /** Drei laufende Aufgaben; geschafft kommt die nächste nach. */
+  _aufgaben() {
+    const box = h('div', 'm-panel m-funde'), A = this.aufgaben();
+    box.append(h('h2', 'm-head', 'Aufgaben'), h('p', 'm-info', A.n === A.von ? 'Alles geschafft. Das Trikot Bergmeister liegt im Shop für dich bereit.' : `${A.n} von ${A.von} geschafft. Wer alle schafft, bekommt das Trikot Bergmeister.`), this._aufListe());
+    const nav = h('nav', 'm-list');
+    this._button('Zurück', '', () => this.back(), nav);
     box.append(nav);
     this.root.append(box);
   }

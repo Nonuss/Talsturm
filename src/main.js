@@ -55,6 +55,7 @@ import { beep, countdownTone, unlockAudio } from './game/beep.js';
 import { BikeSound } from './game/sound.js';
 import { Musik } from './game/music.js';
 import { Shop, Rekorde, LOHN } from './game/shop.js';
+import { Aufgaben, GESAMT } from './game/aufgaben.js';
 import { Shop3D } from './render/shop3d.js';
 import { ParkPlay } from './game/parkplay.js';
 import { MapView } from './render/mapview.js';
@@ -107,9 +108,10 @@ scene.add(bike.root);
 // Rad aus dem Shop: Werte in die Physik, Form und Farbe ans Modell. Die Legende braucht Gold in allen Rennen.
 const goldListe = () => [{ name: 'Grathang', best: new Race(GRATHANG, store).best, medals: GRATHANG.medals }, ...parkBests(TRAILS, store)];
 const goldStand = () => { const L = goldListe(); return { n: L.filter((x) => x.best && x.medals && x.best <= x.medals.gold).length, von: L.length }; };
-const shop = new Shop(store, () => { const g = goldStand(); return g.n === g.von; }), rekorde = new Rekorde(store);
+const shop = new Shop(store, () => { const g = goldStand(); return g.n === g.von; }, () => aufgaben.alle), aufgaben = new Aufgaben(store), rekorde = new Rekorde(store);
 rekorde.start(PARK ? 'park' : 'endlos');
 const radAnlegen = () => { phys.setBike(shop.bike.st); tricks.mul = shop.trickMul; bike.setBike(shop.bike, shop.farbe); };
+const kleidAnlegen = () => bike.setKleid(...shop.outfit);
 const bikeReady = bike.load();
 let modelsReady = false;
 Promise.all([
@@ -154,7 +156,22 @@ function stimmung(dt, ride) {
 const loop = new GameLoop(phys, line, terrain);
 const tricks = new Tricks();
 radAnlegen();
-tricks.onBank = (pts) => { if (!auto) shop.tricks(pts); };
+kleidAnlegen();
+tricks.onBank = (pts) => { if (!auto) { shop.tricks(pts); aufgaben.melde('kombi', pts); } };
+tricks.onTrick = (name) => { if (!auto) aufgaben.trick(name); };
+aufgaben.onFertig = (a, alle) => {
+  shop.earn(a.lohn); beep(784, 0.09); setTimeout(() => beep(988, 0.09), 100); setTimeout(() => beep(1319, 0.22), 200);
+  hud.toast(`Aufgabe geschafft: ${a.text}. ${a.lohn} Münzen für dich.${alle ? ' Das waren alle! Im Shop wartet ein Geschenk.' : ''}`, 5);
+  if (!alle) setTimeout(aufStand, 6000);
+};
+/** Was schon erreicht ist, zählt auch für eine neue Aufgabe */
+const aufStand = () => { aufgaben.melde('fund', loadFound(store).size); aufgaben.melde('strecken', goldListe().filter((x) => x.best).length); };
+/** Rennen im Ziel: Münzen und Aufgaben */
+const imZiel = (q) => {
+  const n = shop.rennen(q);
+  aufgaben.rennen(q, goldListe().filter((x) => x.best).length);
+  return n;
+};
 const specials = new Specials();
 const sound = new BikeSound();
 const musik = new Musik();
@@ -173,6 +190,7 @@ loop.onEvent = (e) => {
 let lastTrail = null;
 let dtMap = 0;   // echte Bildzeit für die Karte (läuft auch, wenn das Rad steht)
 const park = PARK ? new ParkPlay({ scene, terrain, line, loop, phys, hud, shadow: world.sun.castShadow, camera, Q }) : null;
+if (park) park.onLift = () => { if (!auto) aufgaben.melde('lift', 1); };
 // Trailkarte auf M: hängt an der Kamera; Bild im Leerlauf vorbereiten, sobald die Schriften da sind
 const pmap = PARK ? new MapView(camera, line, terrain.lifts(), parkPois()) : null;
 if (pmap) {
@@ -187,7 +205,7 @@ if (eggs) {
   terrain.colliders = (z, cb, x) => { base(z, cb, x); eggs.colliders(z, cb, x); };
   eggs.onFound = (e, n, neu) => {
     if (auto) return;
-    if (neu) shop.earn(LOHN.fund);
+    if (neu) { shop.earn(LOHN.fund); aufgaben.melde('fund', n); }
     hud.toast(neu ? `Fundstück: ${e.name}. ${n === EGGS.length ? 'Du hast alle gefunden!' : `${n} von ${EGGS.length} gefunden.`}` : `${e.name}. Kennst du schon.`, neu ? 5 : 2.5);
     if (neu) { beep(784, 0.09); setTimeout(() => beep(1175, 0.2), 110); }
   };
@@ -244,7 +262,7 @@ if (RACE) {
     if (race.splits.length > n) { const x = race.splits[n]; rhud.split(n, x.t, x.delta); }
     if (race.state === 'done' && !race.shown) {
       race.shown = true;
-      const q = race.result(), M = { ...q, muenzen: shop.rennen(q) }, n = q.medal === 'gold' ? 14 : contest ? (q.medal ? 8 : 3) : 0;
+      const q = race.result(), M = { ...q, muenzen: imZiel(q) }, n = q.medal === 'gold' ? 14 : contest ? (q.medal ? 8 : 3) : 0;
       if (!contest) { rivals.ziel(q.t, q.newBest); nachT = q.t; }
       rhud.platz(null);
       if (contest) { sound.publikum(1); if (arena) { arena.jubelT = 9; arena.zurueck = 0; arena.tafel(note(q.p), `Platz ${q.platz}`); } }
@@ -262,7 +280,7 @@ if (races) {
   races.on = (what, q, d) => {
     if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); rivals.start(q.plan, q.plan.trail, q.race.best); }
     else if (what === 'split') rhud.split(d.i, d.t, d.delta);
-    else if (what === 'ziel') { rivals.ziel(d.t, d.newBest && !auto); nachT = d.t; if (d.medal === 'gold' && !auto) feiern(12); setTimeout(() => { if (!races.running) rivals.stop(); }, 6000); rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
+    else if (what === 'ziel') { rivals.ziel(d.t, d.newBest && !auto); nachT = d.t; if (d.medal === 'gold' && !auto) feiern(12); setTimeout(() => { if (!races.running) rivals.stop(); }, 6000); rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : imZiel(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
     else { rivals.stop(); rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
   };
   loop.onTick = () => { races.tick(STEP, loop.path, loop.ps, !(park && park.ride)); if (races.running) rivals.tick(races.running.t, phys, loop.path === races.cur.trail ? loop.ps : null); };
@@ -272,7 +290,7 @@ const raceTick = loop.onTick;
 loop.onTick = (s, u) => {
   specials.step(STEP, phys);
   const d = specials.take();
-  if (d) { tricks.add(d.name, d.pts); contest?.special(d.name, d.pts); }
+  if (d) { tricks.add(d.name, d.pts); if (!auto) aufgaben.melde('spezial', 1); contest?.special(d.name, d.pts); }
   if (specials.fail) { specials.fail = false; phys.crash('Spezialtrick nicht zu Ende gedreht'); }
   if (raceTick) raceTick(s, u);
 };
@@ -298,9 +316,10 @@ const toMenu = () => {
   menu.show('titel', { best: race.best });
 };
 // Laden: eigene Szene, solange er offen ist, steht das Spiel
-const laden = new Shop3D(renderer, bike, shop, { gold: goldStand, onRad: radAnlegen, onClose: () => { resize(); menu.show('titel', { best: race ? race.best : null }); } });
+const laden = new Shop3D(renderer, bike, shop, { gold: goldStand, aufgaben: () => ({ n: aufgaben.geschafft, von: GESAMT }), onRad: radAnlegen, onKleid: kleidAnlegen, onClose: () => { resize(); menu.show('titel', { best: race ? race.best : null }); } });
 menu.muenzen = () => shop.muenzen;
 menu.rekorde = () => rekorde.r;
+menu.aufgaben = () => ({ n: aufgaben.geschafft, von: GESAMT, liste: aufgaben.liste() });
 menu.onShop = () => { menu.hide(); laden.open(); };
 menu.park = PARK;
 menu.grathang = GRATHANG.medals;
@@ -405,7 +424,7 @@ function padFrame(dt) {
   if (q.press.length) unlockAudio();
   const P = new Set(q.press);
   if (laden.isOpen) {
-    if (q.nav) laden.nav(q.nav);
+    if (q.nav) laden.nav(q.nav); else if (P.has('lb')) laden.nav('lb'); else if (P.has('rb')) laden.nav('rb');
     if (P.has('a')) laden.tun();
     if (P.has('b') || P.has('menu')) laden.close();
     pad.swallow(); return;
@@ -565,7 +584,7 @@ async function foto() {
   x.fillStyle = 'rgba(238,233,221,.92)'; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = h * 0.3; x.fillText('TALSTURM', o.width - h, o.height - h);
   const b = await new Promise((r) => o.toBlob(r, 'image/jpeg', 0.93));
   if (!b) { hud.toast('Das Foto ließ sich nicht speichern.', 3); return null; }
-  laden_(b, 'talsturm-foto.jpg'); hud.toast('Foto gespeichert.', 2.5); return b;
+  laden_(b, 'talsturm-foto.jpg'); hud.toast('Foto gespeichert.', 2.5); aufgaben.melde('foto', 1); return b;
 }
 /** Video: spielt die Wiederholung einmal ab und nimmt das Bild auf (ohne Ton). */
 function video() {
@@ -680,10 +699,11 @@ let sparT = 0;
 function sparen(dt) {
   if (auto || paused || menu.visible || (park && park.ride) || (pmap && pmap.shown)) return;
   shop.fahren(Math.min(dt, 0.1), phys);
+  aufgaben.fahren(Math.min(dt, 0.1), phys, { nacht: M.nacht, regen: M.regen, weite: RACE || PARK ? 0 : Math.max(0, loop.s - 5) });
   if (!RACE && rekorde.melde({ punkte: tricks.total, kombi: tricks.best, ...(PARK ? {} : { weite: Math.max(0, loop.s - 5) }) })) hud.toast('Neuer Rekord!', 3);
   if ((sparT += dt) > 5) sichern();
 }
-function sichern() { sparT = 0; if (shop.offen) shop.save(); rekorde.save(); }
+function sichern() { sparT = 0; if (shop.offen) shop.save(); if (aufgaben.offen) aufgaben.save(); rekorde.save(); }
 addEventListener('pagehide', sichern);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sichern(); musik.halt(); } });
 
@@ -761,5 +781,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, contest, feuerwerk, feiern, rec, rep, replayAuf, foto, video, get arena() { return arena; }, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, aufgaben, laden, radAnlegen, kleidAnlegen,
 };

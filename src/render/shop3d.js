@@ -1,30 +1,41 @@
-// Radladen (v28): eigene kleine Szene mit Holzwand, Wandrädern und Drehpodest, dazu Liste, Werte und Kauf als HTML.
-// Gerechnet wird nur, solange er offen ist (main.js ruft render statt des Spiels). Bedienung: Pfeile wählen Rad und Farbe,
+// Radladen (v28, seit v43 mit Helmen und Trikots): eigene kleine Szene mit Holzwand, Wandrädern und Drehpodest, dazu Liste, Werte und Kauf als HTML.
+// Gerechnet wird nur, solange er offen ist (main.js ruft render statt des Spiels). Bedienung: Q und E wechseln das Regal, Pfeile wählen Stück und Farbe,
 // Eingabetaste kauft oder nimmt das Rad, Ziehen dreht, Esc schließt.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BIKES, KLASSEN, STATS, bikeById } from '../bike/bikes.js';
+import { kleidById } from '../bike/kleidung.js';
+import { helmAn } from '../bike/rider.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const zahl = (n) => Math.floor(n).toLocaleString('de-AT');
 const MITTE = new THREE.Vector3(0, 0.3, -0.62), RAD_R = 0.375;   // Mitte des Rads im Modellraum (vorn −z, Achsen auf Höhe 0), Reifenradius
+// Regale und Blick darauf: Mitte und Höhe der Kamera, sichtbare Breite und Höhe in m, Drehpunkt vor der Radmitte
+const ART = {
+  rad: { name: 'Räder', eins: 'Rad', y: 0.68, cam: 1.05, b: 2.25, h: 1.7, z: 0 },
+  helm: { name: 'Helme', eins: 'Helm', y: 1.67, cam: 1.82, b: 0.9, h: 0.72, z: 0.24 },
+  trikot: { name: 'Trikots', eins: 'Trikot', y: 1.34, cam: 1.62, b: 1.5, h: 1.3, z: 0.05 },
+};
 
 export class Shop3D {
-  /** o: gold() => { n, von }, onRad(), onClose() */
+  /** o: gold() => { n, von }, aufgaben() => { n, von }, onRad(), onKleid(), onClose() */
   constructor(renderer, bike, shop, o) {
     this.renderer = renderer; this.bike = bike; this.shop = shop; this.o = o;
-    this.isOpen = false; this.id = shop.rad; this.turn = 0; this.spin = 0.25; this.drag = null; this.cache = new Map();
+    this.isOpen = false; this.art = 'rad'; this.id = shop.rad; this.blick = { ...ART.rad }; this.turn = 0; this.spin = 0.25; this.drag = null; this.cache = new Map();
     addEventListener('keydown', (e) => this.key(e));
   }
 
+  get R() { return this.shop.regal(this.art); }
+  get ding() { return this.R.liste.find((x) => x.id === this.id); }
+
   open() {
     if (this.isOpen) return;
-    this.isOpen = true; this.id = this.shop.rad; this.turn = 0; this.bereit = false;
+    this.isOpen = true; this.art = 'rad'; this.id = this.shop.rad; Object.assign(this.blick, ART.rad); this.turn = 0; this.bereit = false;
     if (!this.scene) this.raum();
     if (!this.root) this.html();
     this.root.hidden = false;
     document.body.classList.add('menu-open');
-    this.zeige();
+    this.regal(); this.zeige();
     this.liste.querySelector('.sel')?.focus({ preventScroll: true });
     this.laden();
   }
@@ -105,14 +116,10 @@ export class Shop3D {
     const kopf = h('header', 'l-kopf');
     this.geld = h('span', 'm-coin');
     const zu = h('button', 'l-zu', 'Zurück'); zu.type = 'button'; zu.addEventListener('click', () => this.close());
-    kopf.append(h('h2', 'm-head', 'Radladen'), this.geld, zu);
-    this.liste = h('nav', 'l-liste'); this.liste.setAttribute('aria-label', 'Räder');
-    for (const b of BIKES) {
-      const t = h('button', 'l-rad'); t.type = 'button'; t.dataset.id = b.id;
-      t.append(h('b', '', b.name), h('small', ''));
-      t.addEventListener('click', () => { this.id = b.id; this.zeige(); });
-      this.liste.append(t);
-    }
+    this.tabs = h('div', 'l-tabs'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Regal');
+    for (const a in ART) { const t = h('button', '', ART[a].name); t.type = 'button'; t.dataset.art = a; t.addEventListener('click', () => this.wechsel(a)); this.tabs.append(t); }
+    kopf.append(h('h2', 'm-head', 'Radladen'), this.tabs, this.geld, zu);
+    this.liste = h('nav', 'l-liste');
     this.detail = h('section', 'l-detail'); this.detail.setAttribute('aria-live', 'polite');
     this.note = h('p', 'l-note');
     this.buehne = h('div', 'l-buehne');
@@ -123,30 +130,48 @@ export class Shop3D {
     for (const n of ['pointerup', 'pointercancel']) this.buehne.addEventListener(n, () => { this.drag = null; });
   }
 
+  /** Regal wechseln: Räder, Helme oder Trikots */
+  wechsel(art) {
+    if (art === this.art) return;
+    this.art = art; this.id = this.R.an; this.note.textContent = '';
+    this.regal(); this.zeige();
+  }
+  regal() {
+    this.liste.replaceChildren(); this.liste.setAttribute('aria-label', ART[this.art].name); this.liste.scrollTop = 0;
+    for (const t of this.tabs.children) t.setAttribute('aria-pressed', t.dataset.art === this.art);
+    for (const b of this.R.liste) {
+      const t = h('button', 'l-rad'); t.type = 'button'; t.dataset.id = b.id;
+      t.append(h('b', '', b.name), h('small', ''));
+      t.addEventListener('click', () => { this.id = b.id; this.zeige(); });
+      this.liste.append(t);
+    }
+  }
+  preis(q) { return q.req === 'aufgaben' ? 'Geschenk für alle Aufgaben' : `${q.klasse ? `${KLASSEN[q.klasse]}, ` : ''}${zahl(q.price)} Münzen`; }
+
   zeige() {
-    const S = this.shop, b = bikeById(this.id), an = S.bike, f = S.farben[b.id];
+    const S = this.shop, R = this.R, b = this.ding, an = S.bike, f = R.farben[b.id], rad = this.art === 'rad';
     this.geld.textContent = zahl(S.muenzen); this.geld.setAttribute('aria-label', `${zahl(S.muenzen)} Münzen`);
     for (const t of this.liste.children) {
-      const q = bikeById(t.dataset.id), on = q === b;
-      t.classList.toggle('sel', on); t.classList.toggle('an', q === an); t.setAttribute('aria-pressed', on);
-      t.lastChild.textContent = q === an ? 'Dein Rad' : S.hat(q.id) ? 'Gekauft' : `${KLASSEN[q.klasse]}, ${zahl(q.price)} Münzen`;
+      const q = R.liste.find((x) => x.id === t.dataset.id), on = q === b;
+      t.classList.toggle('sel', on); t.classList.toggle('an', q.id === R.an); t.setAttribute('aria-pressed', on);
+      t.lastChild.textContent = q.id === R.an ? `Dein ${ART[this.art].eins}` : R.hat(q.id) ? 'Gehört dir' : this.preis(q);
       if (on) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     const D = this.detail; D.replaceChildren();
-    D.append(h('p', 'm-over', `${b.marke} · ${KLASSEN[b.klasse]}`), h('h3', 'l-name', b.name), h('p', 'l-text', b.text));
+    D.append(h('p', 'm-over', rad ? `${b.marke} · ${KLASSEN[b.klasse]}` : b.marke), h('h3', 'l-name', b.name), h('p', 'l-text', b.text));
     const w = h('dl', 'l-werte');
-    for (const [k, name] of STATS) {
+    if (rad) for (const [k, name] of STATS) {
       const v = b.st[k], d = v - an.st[k], dd = h('dd');
       const balken = h('span', 'l-balken'); balken.style.setProperty('--v', v / 10); balken.style.setProperty('--a', an.st[k] / 10);
       dd.append(balken, h('em', d > 0 ? 'plus' : d < 0 ? 'minus' : '', d ? `${d > 0 ? '+' : '−'}${Math.abs(d)}` : ''));
       dd.setAttribute('aria-label', `${v} von 10`);
       w.append(h('dt', '', name), dd);
     }
-    D.append(w);
+    if (rad) D.append(w); else D.append(h('p', 'l-text', 'Ändert nur das Aussehen.'));
     const F = this.farbeBox = h('div', 'l-farben'); F.setAttribute('role', 'group'); F.setAttribute('aria-label', 'Farbe');
     b.farben.forEach((q, i) => {
       const t = h('button', i === f ? 'an' : ''); t.type = 'button'; t.title = q[0]; t.setAttribute('aria-label', q[0]); t.setAttribute('aria-pressed', i === f);
-      t.style.background = `linear-gradient(135deg, ${q[1]} 62%, ${q[2]} 62%)`;
+      t.style.background = `linear-gradient(135deg, ${q[1]} 58%, ${q[2]} 58%${rad ? '' : ` 80%, ${q[3]} 80%`})`;
       t.addEventListener('click', () => this.farbe(i));
       F.append(t);
     });
@@ -155,38 +180,49 @@ export class Shop3D {
     const [text, geht] = this.stand(b), k = this.knopf = h('button', 'l-kauf', text);
     k.type = 'button'; k.disabled = !geht; k.addEventListener('click', () => this.tun());
     D.append(k);
-    this.rad3d(b, f);
+    this.rad3d();
   }
 
   stand(b) {
-    const S = this.shop;
-    if (S.rad === b.id) return ['Dein Rad', false];
-    if (S.hat(b.id)) return ['Dieses Rad fahren', true];
+    const S = this.shop, R = this.R, eins = ART[this.art].eins;
+    if (R.an === b.id) return [`Dein ${eins}`, false];
+    if (R.hat(b.id)) return [this.art === 'rad' ? 'Dieses Rad fahren' : this.art === 'helm' ? 'Aufsetzen' : 'Anziehen', true];
+    if (b.req === 'aufgaben') { const g = this.o.aufgaben(); return S.frei(b) ? ['Geschenk abholen', true] : [`${g.n} von ${g.von} Aufgaben`, false]; }
     if (!S.frei(b)) { const g = this.o.gold(); return [`Gold in ${g.n} von ${g.von} Rennen`, false]; }
     if (S.muenzen < b.price) return [`Noch ${zahl(b.price - S.muenzen)} Münzen sammeln`, false];
     return [`Kaufen für ${zahl(b.price)} Münzen`, true];
   }
 
   tun() {
-    const b = bikeById(this.id), neu = !this.shop.hat(b.id);
+    const b = this.ding, R = this.R, neu = !R.hat(b.id);
     if (!this.stand(b)[1]) return;
-    if (neu ? this.shop.kaufen(b.id) : this.shop.nehmen(b.id)) {
-      this.o.onRad(); this.note.textContent = neu ? `${b.name} gehört jetzt dir.` : `Du fährst jetzt ${b.name}.`; this.freude = 1;
+    if (neu ? R.kaufen(b.id) : R.nehmen(b.id)) {
+      this.anlegen(); this.note.textContent = neu ? `${b.name} gehört jetzt dir.` : this.art === 'rad' ? `Du fährst jetzt ${b.name}.` : `Du trägst jetzt ${b.name}.`; this.freude = 1;
     }
     this.zeige();
     this.liste.querySelector('.sel')?.focus({ preventScroll: true });
   }
 
+  anlegen() { if (this.art === 'rad') this.o.onRad(); else this.o.onKleid(); }
+
   farbe(i) {
     const fokus = this.farbeBox.contains(document.activeElement);
-    this.shop.faerben(this.id, i);
-    if (this.id === this.shop.rad) this.o.onRad();
+    this.R.faerben(this.id, i);
+    if (this.id === this.R.an) this.anlegen();
     this.zeige();
     if (fokus) this.farbeBox.children[i].focus({ preventScroll: true });
   }
 
-  rad3d(b, f) {
+  rad3d() {
     if (!this.bereit) return;
+    const S = this.shop, rad = this.art === 'rad', b = rad ? this.ding : S.bike, f = S.farben[b.id];
+    // Helm und Trikot sitzen am Fahrer, der auf dem eigenen Rad steht
+    if (!rad && !this.figur) { this.figur = this.bike.puppe(); this.figur.position.set(-MITTE.x, RAD_R, -MITTE.z); this.dreh.add(this.figur); }
+    if (this.figur) this.figur.visible = !rad;
+    if (!rad) {
+      const w = (a) => { const k = S.kleid[a], x = this.art === a ? this.ding : kleidById(a, k.an); return [x, k.farben[x.id]]; }, o = [...w('helm'), ...w('trikot')], t = this.figur.userData.t, n = this.probe = (this.probe || 0) + 1;
+      this.bike.kleid(...o).then((k) => { if (n !== this.probe) return; t.helm.geometry = k.helm; helmAn(this.figur.userData.helmU, k.werte); t.arm.geometry = k.arm; t.mensch.material.map = k.bild; }).catch(() => { this.note.textContent = 'Das Bild konnte nicht geladen werden.'; });
+    }
     const key = b.id + f;
     if (this.key3d === key) return;
     this.key3d = key;
@@ -198,18 +234,19 @@ export class Shop3D {
 
   key(e) {
     if (!this.isOpen) return;
-    const i = BIKES.findIndex((b) => b.id === this.id), n = BIKES.length, F = BIKES[i].farben.length;
+    const L = this.R.liste, i = L.findIndex((b) => b.id === this.id), n = L.length, F = L[i].farben.length, A = Object.keys(ART), tab = { KeyE: 1, KeyQ: -1 }[e.code];
     const dy = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code], dx = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code];
     if (e.code === 'Escape') this.close();
-    else if (dy) { this.id = BIKES[(i + dy + n) % n].id; this.zeige(); this.liste.querySelector('.sel').focus({ preventScroll: true }); }
-    else if (dx) this.farbe((this.shop.farben[this.id] + dx + F) % F);
+    else if (tab) { this.wechsel(A[(A.indexOf(this.art) + tab + A.length) % A.length]); this.liste.querySelector('.sel').focus({ preventScroll: true }); }
+    else if (dy) { this.id = L[(i + dy + n) % n].id; this.zeige(); this.liste.querySelector('.sel').focus({ preventScroll: true }); }
+    else if (dx) this.farbe((this.R.farben[this.id] + dx + F) % F);
     else if (e.code === 'Enter' && !e.repeat && this.liste.contains(document.activeElement)) this.tun();
     else return;
     e.preventDefault();
   }
 
-  /** Controller: hoch und runter wählt das Rad, seitlich die Farbe. */
-  nav(d) { this.key({ code: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[d], preventDefault() {} }); }
+  /** Controller: hoch und runter wählt das Stück, seitlich die Farbe, LB und RB das Regal. */
+  nav(d) { this.key({ code: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', lb: 'KeyQ', rb: 'KeyE' }[d], preventDefault() {} }); }
 
   render(dt) {
     dt = Math.min(dt, 0.1);
@@ -221,8 +258,11 @@ export class Shop3D {
     const r = this.buehne.getBoundingClientRect(), a = W / H;
     C.aspect = a; C.fov = 32;
     const breit = Math.max(0.2, r.width / W), hoch = Math.max(0.2, r.height / H), t = Math.tan(C.fov * Math.PI / 360);
-    const dist = Math.max(2.25 / (2 * t * a * breit), 1.7 / (2 * t * hoch));
-    C.position.set(0, 1.05, dist); C.lookAt(0, schmal ? 0.6 : 0.68, 0);
+    const B = this.blick, Z = ART[this.art], k = 1 - Math.exp(-dt * 7);
+    for (const q of ['y', 'cam', 'b', 'h', 'z']) B[q] += (Z[q] - B[q]) * k;   // Kamera fährt weich zum Helm oder Trikot
+    this.dreh.position.set(Math.sin(this.dreh.rotation.y) * B.z, 0.1, Math.cos(this.dreh.rotation.y) * B.z);
+    const dist = Math.max(B.b / (2 * t * a * breit), B.h / (2 * t * hoch));
+    C.position.set(0, B.cam, dist); C.lookAt(0, schmal ? B.y - 0.08 * B.h / 1.7 : B.y, 0);
     C.setViewOffset(W, H, W / 2 - (r.left + r.width / 2), H / 2 - (r.top + r.height / 2), W, H);
     this.scene.fog.near = dist + 1.5; this.scene.fog.far = dist + 8;
     this.renderer.setRenderTarget(null);

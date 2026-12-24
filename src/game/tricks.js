@@ -45,6 +45,7 @@ export class Tricks {
       const t = airTricks(e);
       // wacklige Landung zählt halb
       for (const x of t) this.add(x.name, e.clean ? x.pts : x.pts * 0.5);
+      if (this.onTrick) for (const x of t) this.onTrick(x.name);
       if (t.length && !e.clean) this.flash = { text: 'Wacklig gelandet', t: 1.2 };
     }
   }

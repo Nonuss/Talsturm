@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fabricPatch, loadFabric } from '../render/fabric.js';
 import { DebugBike } from './debugbike.js';
 import { BikeModels, FORM_TEILE, GLEICH } from './bikemodel.js';
+import { trikotBild, helmNetz, armNetz, helmMuster, helmWerte } from './kleidbild.js';
 import { restFromNodes, solveRide, solveRag, bodyPose, Crank, Ragdoll, ragJoints, BONES, qinv, qmul } from './pose.js';
 
 // Ego-Sicht (seit v29 über die Knochen): vom Fahrer bleiben nur Schultern, Arme und Hände im Bild, wie man sie selbst sieht. Rumpf,
@@ -27,7 +28,7 @@ vArm = skinWeight.x * uArm[int(skinIndex.x)] + skinWeight.y * uArm[int(skinIndex
 
 /** Material mit Rauheit und Metall je Eckpunkt (_rm: 0 Stoff, 0.1 Gummi, 0.45 Kunststoff, 0.7 Lack, 1 Metall);
  *  clip: Ego-Schnitt (nur für den Fahrer) */
-function riderMaterial(clip = false) {
+function riderMaterial(clip = false, helm = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -38,8 +39,9 @@ function riderMaterial(clip = false) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.92, 0.32, smoothstep(0.0, 1.0, vRm));')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.55, 1.0, vRm) * 0.6;');
     if (clip) egoClip(sh);
+    if (helm) helmMuster(sh, helm);
   };
-  m.customProgramCacheKey = () => (clip ? 'talsturm-rider-ego' : 'talsturm-rider');
+  m.customProgramCacheKey = () => (clip ? 'talsturm-rider-ego' : 'talsturm-rider') + (helm ? '-helm' : '');
   return m;
 }
 
@@ -70,13 +72,15 @@ diffuseColor.rgb = mix(vec3(0.02, 0.0195, 0.019), vec3(0.3, 0.235, 0.17), tDust)
 }
 
 /** Körper mit Kleidung aus Bildern (v28, tools/blender_koerper.py): Trikot, Hose, Schuhe und Haut in einem Bild */
-function bodyMaterial(map) {
+function bodyMaterial(map, clip = true) {
   const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.84, metalness: 0 });
-  m.onBeforeCompile = (sh) => { fabricPatch(sh, 'position.y > 0.08 && uv.x < 0.75 ? 0.66 : 1.0'); egoClip(sh); };
-  m.customProgramCacheKey = () => 'talsturm-koerper';
+  m.onBeforeCompile = (sh) => { fabricPatch(sh, 'position.y > 0.08 && uv.x < 0.75 ? 0.66 : 1.0'); if (clip) egoClip(sh); };
+  m.customProgramCacheKey = () => (clip ? 'talsturm-koerper' : 'talsturm-koerper-laden');
   return m;
 }
 
+const helmU = () => ({ uMuster: { value: 0 }, uFleck: { value: new THREE.Color() }, uMitte: { value: new THREE.Vector3() } });
+export const helmAn = (U, w) => { for (const k in w) U[k].value = w[k]; };
 const V = (a) => new THREE.Vector3().fromArray(a);
 
 /** Abwurf je Sturzart: über den Lenker mit Salto nach vorn, nach hinten vom Rad, seitlich mit Abrollen */
@@ -126,6 +130,7 @@ export class RiderBike {
       map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
       this.build(gltf.scene, map);
       if (this.want) await this.setBike(...this.want);
+      if (this.wantKleid) await this.setKleid(...this.wantKleid);
     } catch (e) {
       console.warn('Fahrermodell fehlt, Ersatz bleibt', e);
     }
@@ -152,6 +157,9 @@ export class RiderBike {
       }
     });
     this.P = P;
+    this.haut = { helm: get('RiderHelmet'), arm: get('RiderArms'), mensch: get('RiderMensch') };
+    this.helmU = helmU(); this.haut.helm.material = riderMaterial(true, this.helmU);
+    this.ur = { helm: this.haut.helm.geometry, arm: this.haut.arm.geometry, bild: map };
     // Teile, die ein anderes Rad aus dem Shop austauscht
     this.teile = {};
     for (const n of [...FORM_TEILE, ...GLEICH]) this.teile[n] = get(n);
@@ -194,6 +202,38 @@ export class RiderBike {
     this.debug.inner.add(mg);
     this.mg = mg;
     this.ready = true;
+  }
+
+  /** Netze und Bild für Helm h (Farbe hf) und Trikot t (Farbe tf); die letzten Trikotbilder bleiben liegen */
+  async kleid(h, hf, t, tf) {
+    const K = this.kleidCache ||= { helm: new Map(), arm: new Map(), bild: new Map() }, U = this.ur;
+    const kh = h.id + hf, kt = t.id + tf;
+    if (!K.helm.has(kh)) K.helm.set(kh, h.price === 0 && hf === 0 ? U.helm : helmNetz(h, hf, U.helm));
+    if (!K.arm.has(kt)) K.arm.set(kt, t.id === 'passe' && tf === 0 ? U.arm : armNetz(t.farben[tf][3], U.arm));
+    if (!K.bild.has(kt)) {
+      K.bild.set(kt, t.id === 'passe' && tf === 0 ? Promise.resolve(U.bild) : trikotBild(t, tf, U.bild.image).then((c) => {
+        const q = new THREE.CanvasTexture(c); q.flipY = false; q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q;
+      }));
+      for (const [k, p] of K.bild) { if (K.bild.size <= 6) break; if (k !== kt && k !== this.anBild) { K.bild.delete(k); p.then((q) => q !== U.bild && q.dispose()); } }
+    }
+    return { werte: helmWerte(h, hf, U.helm), helm: K.helm.get(kh), arm: K.arm.get(kt), bild: await K.bild.get(kt), kt };
+  }
+  /** Helm und Trikot anziehen (shop.outfit) */
+  async setKleid(...o) {
+    this.wantKleid = o;
+    if (!this.ready) return;
+    try {
+      const k = await this.kleid(...o);
+      if (this.wantKleid !== o) return;
+      this.haut.helm.geometry = k.helm; helmAn(this.helmU, k.werte); this.haut.arm.geometry = k.arm; this.haut.mensch.material.map = k.bild; this.anBild = k.kt;
+    } catch (e) { console.warn('Kleidung nicht geladen:', e.message || e); }
+  }
+  /** Fahrer in Fahrhaltung ohne Knochen, für den Laden */
+  puppe() {
+    const G = new THREE.Group(), glatt = riderMaterial(), H = this.haut, U = helmU();
+    const t = { helm: new THREE.Mesh(this.ur.helm, riderMaterial(false, U)), arm: new THREE.Mesh(this.ur.arm, glatt), mensch: new THREE.Mesh(H.mensch.geometry, bodyMaterial(this.ur.bild, false)) };
+    G.add(t.helm, t.arm, t.mensch); G.userData.t = t; G.userData.helmU = U;
+    return G;
   }
 
   /** Rad aus dem Shop (bikes.js) mit Farbe f einbauen: Form, Lack, Felgen, Schriftzug, Lage des Dämpfers */
