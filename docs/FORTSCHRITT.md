@@ -143,7 +143,7 @@ Jede Phase bekommt einen eigenen Bauplan unter `docs/superpowers/plans/`.
 
 - Befund Noah: Der Wheelie aus v35 war zu leicht, das Rad blieb auch im Sprung oben stehen. Gemessen auf sechs Trails: Bei Flügen bis 0,8 s (Vorschau) stürzte mit gehaltenem Stick niemand.
 - Neu (`src/bike/physics.js`): Nur noch kleine Hüpfer (Vorschau unter 0,6 s, echt höchstens 0,4 s) hält der Fahrer oben. Bei einem Sprung dreht das Rad mit vollem Schwung nach hinten weiter: Wer nicht loslässt, stürzt oder schafft bei sehr großen Sprüngen den Backflip. Gilt für Stick und Pfeiltaste.
-- Danach gemessen: 111 von 128 Sprüngen mit gehaltenem Stick enden im Sturz, bei kleinen Hüpfern 1 von 224. Wer nach 0,15 s in der Luft loslässt, landet jeden Sprung, nach 0,25 s rund die Hälfte der kleineren nicht mehr. Im Browser mit Schein-Controller am ersten Table der Sprunglinie bestätigt. Nicht mit echtem Controller geprüft.
+- Danach gemessen (Endstand): 111 von 130 Sprüngen mit gehaltenem Stick enden im Sturz, bei kleinen Hüpfern 1 von 256. Wer nach 0,15 s in der Luft loslässt, landet jeden Sprung (131), nach 0,25 s stürzen 39 von 97. Im Browser mit Schein-Controller am ersten Table der Sprunglinie bestätigt. Nicht mit echtem Controller geprüft.
 - Titellied „Gravity and Gold“ aus Gemini, nur Instrumente, 2:52, in Schleife (`TITEL` in `src/game/music.js`). Läuft im Hauptmenü mit Unteransichten und im Radladen, blendet beim Losfahren aus und kommt beim Fahren nie. Sperrt der Browser den Ton, beginnt es mit dem ersten Klick oder Tastendruck. Nicht angehört.
 - Goldzeiten nicht neu gerechnet: Der Rennfahrer fährt ohne Wheelie. Tests neu in `tests/wheelie.test.mjs` und `tests/music.test.mjs`. Cache talsturm-v38.
 
