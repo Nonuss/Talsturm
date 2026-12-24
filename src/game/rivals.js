@@ -16,16 +16,16 @@ export class Rivals {
   /** Aufnahme schon vor dem Start holen, damit alle rechtzeitig dastehen. */
   bereit(id) { if (!this.akte.has(id)) this.akte.set(id, Promise.resolve(this.holen(id)).catch(() => null)); return this.akte.get(id); }
 
-  /** id: Strecke der Aufnahme, best: eigene Bestzeit oder null. */
-  async start(plan, id, best) {
+  /** id: Strecke der Aufnahme, best: eigene Bestzeit oder null, feld: feste Gegner der Rennserie (dann ohne eigenen Geist). */
+  async start(plan, id, best, feld = null) {
     const lauf = ++this.lauf;
     this.plan = plan; this.rec.start(); this.s = 0;
     this.zeigen([]);
     if (!this.an) return;
-    const du = ladeGeist(this.store, plan, best), r = await this.bereit(id);
+    const du = feld ? null : ladeGeist(this.store, plan, best), r = await this.bereit(id);
     if (lauf !== this.lauf) return;
     const L = [];
-    try { if (r) for (const g of gegnerFuer(plan, best)) L.push({ ...g, ghost: new Ghost(r, g.k) }); } catch { /* Aufnahme unlesbar: Rennen läuft ohne Gegner */ }
+    try { if (r) for (const g of feld || gegnerFuer(plan, best)) L.push({ ...g, ghost: new Ghost(r, g.k) }); } catch { /* Aufnahme unlesbar: Rennen läuft ohne Gegner */ }
     if (du) L.push({ id: 'du', name: 'Bestfahrt', farbe: '#c6d64a', seite: 0, start: 0, ghost: du });
     this.zeigen(L);
   }

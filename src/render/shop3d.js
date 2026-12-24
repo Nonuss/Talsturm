@@ -18,7 +18,7 @@ const ART = {
 };
 
 export class Shop3D {
-  /** o: gold() => { n, von }, aufgaben() => { n, von }, onRad(), onKleid(), onClose() */
+  /** o: gold() => { n, von }, aufgaben() => { n, von }, pokale() => goldene Pokale, onRad(), onKleid(), onClose() */
   constructor(renderer, bike, shop, o) {
     this.renderer = renderer; this.bike = bike; this.shop = shop; this.o = o;
     this.isOpen = false; this.art = 'rad'; this.id = shop.rad; this.blick = { ...ART.rad }; this.turn = 0; this.spin = 0.25; this.drag = null; this.cache = new Map();
@@ -146,7 +146,7 @@ export class Shop3D {
       this.liste.append(t);
     }
   }
-  preis(q) { return q.req === 'aufgaben' ? 'Geschenk für alle Aufgaben' : `${q.klasse ? `${KLASSEN[q.klasse]}, ` : ''}${zahl(q.price)} Münzen`; }
+  preis(q) { return q.req === 'aufgaben' ? 'Geschenk für alle Aufgaben' : q.req === 'serien' ? 'Geschenk für drei goldene Pokale' : `${q.klasse ? `${KLASSEN[q.klasse]}, ` : ''}${zahl(q.price)} Münzen`; }
 
   zeige() {
     const S = this.shop, R = this.R, b = this.ding, an = S.bike, f = R.farben[b.id], rad = this.art === 'rad';
@@ -187,6 +187,7 @@ export class Shop3D {
     const S = this.shop, R = this.R, eins = ART[this.art].eins;
     if (R.an === b.id) return [`Dein ${eins}`, false];
     if (R.hat(b.id)) return [this.art === 'rad' ? 'Dieses Rad fahren' : this.art === 'helm' ? 'Aufsetzen' : 'Anziehen', true];
+    if (b.req === 'serien') { const n = this.o.pokale(); return S.frei(b) ? ['Geschenk abholen', true] : [`${n} von 3 goldenen Pokalen`, false]; }
     if (b.req === 'aufgaben') { const g = this.o.aufgaben(); return S.frei(b) ? ['Geschenk abholen', true] : [`${g.n} von ${g.von} Aufgaben`, false]; }
     if (!S.frei(b)) { const g = this.o.gold(); return [`Gold in ${g.n} von ${g.von} Rennen`, false]; }
     if (S.muenzen < b.price) return [`Noch ${zahl(b.price - S.muenzen)} Münzen sammeln`, false];

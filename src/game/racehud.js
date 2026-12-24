@@ -67,13 +67,16 @@ export class RaceHud {
     const mk = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
     const M = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' }[r.medal], info = [];
     if (M) info.push(`${M}, ${GEGNER.find((g) => g.id === r.medal).name} geschlagen`);
-    if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
+    if (r.serie) info.push(r.serie);
+    else if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
     else info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
     if (muenzen) info.push(`${muenzen} Münzen`);
     this.done.replaceChildren(mk('small', name), mk('b', formatTime(r.t)), mk('span', info.join(' · ')));
     this.done.dataset.medal = r.medal || '';
     this.done.classList.add('on'); this.doneT = 8;
   }
+  /** Zettel vom letzten Ziel wegnehmen */
+  weg() { this.doneT = 0; this.done.classList.remove('on'); }
   update(dt) {
     if (this.doneT > 0 && (this.doneT -= dt) <= 0) this.done.classList.remove('on');
     if (this.splitT > 0 && (this.splitT -= dt) <= 0) this.splitEl.classList.remove('on');

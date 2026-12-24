@@ -3,6 +3,7 @@
 import { GEGNER } from '../game/ghost.js';
 import { formatTime } from '../game/race.js';
 import { note } from '../game/contest.js';
+import { CUPS, POKAL } from '../game/serie.js';
 import { formatDelta } from '../game/racehud.js';
 import { NAMES } from '../quality.js';
 import { EGGS } from '../trail/eggs.js';
@@ -22,7 +23,7 @@ const STIMMUNG = {
   wechsel: 'Jeder Start bringt ein anderes Licht', tag: 'Warme Sonne, klare Sicht', morgen: 'Tiefe Sonne und Nebel im Wald', abend: 'Glühender Himmel, lange Schatten',
   nacht: 'Stirnlampe, Laternen und Sterne', regen: 'Nasser Boden und Pfützen', schnee: 'Verschneiter Berg, Lichterbäume und Schneemänner',
 };
-const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'funde', 'aufgaben']);   // Unteransichten mit Zurück
+const SUB = new Set(['einstellungen', 'steuerung', 'grafik', 'stimmung', 'rennen', 'serien', 'funde', 'aufgaben']);   // Unteransichten mit Zurück
 const DIFF = { gruen: '#2e8b46', blau: '#2f6fd6', rot: '#d33a2c', schwarz: '#1a1a1a' };
 const MEDAL = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' };
 const KEYS = [
@@ -90,6 +91,8 @@ export class Menu {
     else if (SUB.has(this.view)) { const p = this.trail.pop(); this.show(p?.view || 'titel', { ...p?.data, back: true }); }
     else if (this.view === 'pause') this.onWeiter?.();
     else if (this.view === 'ergebnis') this.onMenu?.();
+    else if (this.view === 'serienstand') this.onSerieWeiter?.();
+    else if (this.view === 'pokal') this.onSerieAus?.();
   }
 
   buttons() { return [...this.root.querySelectorAll('button')]; }
@@ -163,6 +166,7 @@ export class Menu {
     this._button('Weiter', '', () => this.onWeiter?.(), nav);
     this._button('Neustart', '', () => this.onNeustart?.(), nav);
     if (this.replayDa?.()) this._button('Wiederholung', 'Letzte Sekunden ansehen, Foto und Video', () => this.onReplay?.(), nav);
+    if (this.serie?.()) this._button('Rennserie unterbrechen', 'Frei fahren, der Punktestand bleibt', () => this.onSerieAus?.(), nav);
     if (this.park) this._button('Rennen', 'Trail wählen und am Startbogen losfahren', () => this.show('rennen', { park: true }), nav);
     this._button('Einstellungen', '', () => this.show('einstellungen'), nav);
     this._button('Menü', '', () => this.onMenu?.(), nav);
@@ -253,6 +257,10 @@ export class Menu {
       const e = this._button(name, b ? `${formatTime(b)}${medal ? ` · ${MEDAL[medal]}` : ''}` : M ? `Gold ab ${formatTime(M.gold)}` : 'noch keine Bestzeit', act, nav);
       const dot = h('i', 'm-dot'); dot.style.background = DIFF[diff]; e.querySelector('.m-lbl').prepend(dot);
     };
+    if (this.pokale) {
+      const P = this.pokale(), n = Object.keys(P).length, off = this.serieOffen(), e = this._button('Rennserie', off ? `${off.cup.name} fortsetzen` : n ? `${n} von ${CUPS.length} Pokalen geholt` : 'Drei Cups mit Punkten und Pokal', () => this.show('serien'), nav);
+      e.querySelector('.m-lbl').prepend(this._pokalbild(n ? Math.min(...Object.values(P)) : 0));
+    }
     if (!park) row('Grathang', best, this.grathang, 'rot', () => this.onRennen?.());
     if (!park && this.onSlopestyle) {
       const b = this.slopestyle(), e = this._button('Slopestyle', b === null ? 'Sechs große Sprünge vor der Jury' : `Bestnote ${note(b)}`, () => this.onSlopestyle(), nav), dot = h('i', 'm-dot');
@@ -263,6 +271,64 @@ export class Menu {
     this._button('Zurück', '', () => this.back(), nav2);
     box.append(nav, nav2);
     this.root.append(box);
+  }
+
+  /** Kleiner Pokal als Symbol, platz 1 bis 3 in Metallfarbe, 0 nur als Umriss */
+  _pokalbild(platz) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'm-pokal'); if (platz) s.dataset.platz = platz;
+    s.innerHTML = '<path d="M7 3.5h10V10a5 5 0 0 1-10 0zM7 5.5H3.8V7A3.6 3.6 0 0 0 7.4 10.6M17 5.5h3.2V7a3.6 3.6 0 0 1-3.6 3.6M12 15v4M8 20.2h8"/>';
+    return s;
+  }
+  /** Die drei Cups mit Pokal; eine angefangene Serie geht dort weiter. */
+  _serien() {
+    const box = h('div', 'm-panel m-rennen'), P = this.pokale(), off = this.serieOffen();
+    box.append(h('h2', 'm-head', 'Rennserie'), h('p', 'm-info', 'Mehrere Rennen hintereinander gegen Vroni, Xaver und Burgi. Jeder Platz bringt Punkte, am Ende gibt es den Pokal.'));
+    const nav = h('nav', 'm-list');
+    nav.setAttribute('aria-label', 'Rennserie');
+    for (const c of CUPS) {
+      const p = P[c.id] || 0, hier = off?.cup.id === c.id;
+      const e = this._button(c.name, [hier ? `Weiter mit Rennen ${off.i + 1} von ${off.n}` : c.text, p ? `Pokal in ${MEDAL[POKAL[p]]}` : ''].filter(Boolean).join(' · '), () => this.onSerie?.(c.id), nav), dot = h('i', 'm-dot');
+      dot.style.background = DIFF[c.diff]; e.querySelector('.m-lbl').prepend(dot); e.querySelector('.m-lbl').append(this._pokalbild(p));
+    }
+    const nav2 = h('nav', 'm-list m-row');
+    this._button('Zurück', '', () => this.back(), nav2);
+    box.append(nav, nav2);
+    this.root.append(box);
+  }
+  _tabelle(L, wert) {
+    const ol = h('ol', 'm-splits m-tab');
+    for (const x of L) { const li = h('li', x.du ? 'du' : ''); li.append(h('span', '', `${x.platz}  ${x.name}`), h('em', '', wert(x)), h('b', '', `${x.punkte}`)); ol.append(li); }
+    return ol;
+  }
+  /** Zwischenstand nach einem Rennen der Serie. */
+  _serienstand({ cup, name, i, n, rennen, gesamt, fertig, naechstes, muenzen }) {
+    const card = h('div', 'm-card m-wett'), ich = rennen.find((x) => x.du), g = gesamt.find((x) => x.du);
+    card.append(h('p', 'm-over', `${cup} · ${name}`), h('div', 'm-time', `Platz ${ich.platz}`));
+    card.append(h('p', 'm-info', [formatTime(ich.t), `${ich.punkte} Punkte`, fertig ? '' : `Gesamt Platz ${g.platz}`, muenzen ? `${muenzen} Münzen` : ''].filter(Boolean).join(' · ')));
+    const zwei = h('div', 'm-zwei m-gleich'), a = h('div'), b = h('div'), vorn = rennen[0].t;
+    a.append(h('h3', 'm-over', 'Dieses Rennen'), this._tabelle(rennen, (x) => (x.t === vorn ? formatTime(x.t) : formatDelta(x.t - vorn))));
+    b.append(h('h3', 'm-over', `Nach ${i} von ${n} Rennen`), this._tabelle(gesamt, () => ''));
+    zwei.append(a, b); card.append(zwei);
+    const nav = h('nav', 'm-list m-row');
+    this._button(fertig ? 'Siegerehrung' : 'Nächstes Rennen', fertig ? '' : naechstes, () => this.onSerieWeiter?.(), nav);
+    if (this.replayDa?.()) this._button('Wiederholung', '', () => this.onReplay?.(), nav);
+    this._button('Menü', '', () => this.onMenu?.(), nav);
+    card.append(nav);
+    this.root.append(card);
+  }
+  /** Karte neben dem Podest. */
+  _pokal({ cup, id, platz, gesamt, muenzen, alle }) {
+    const card = h('div', 'm-card m-ehrung');
+    card.append(h('p', 'm-over', cup), h('div', 'm-gross', platz <= 3 ? MEDAL[POKAL[platz]] : 'Platz 4'));
+    card.append(h('p', 'm-info', [platz === 1 ? 'Der Cup gehört dir' : platz <= 3 ? 'Du stehst auf dem Podest' : 'Knapp vorbei am Podest', `${muenzen} Münzen`].join(' · ')), this._tabelle(gesamt, (x) => formatTime(x.t)));
+    if (alle) card.append(h('p', 'm-info m-frei', 'Drei goldene Pokale! Im Shop wartet das Trikot Pokaljäger auf dich.'));
+    const nav = h('nav', 'm-list');
+    this._button('Weiterfahren', '', () => this.onSerieAus?.(), nav);
+    this._button('Cup nochmal fahren', '', () => this.onSerie?.(id), nav);
+    this._button('Menü', '', () => this.onMenu?.(), nav);
+    card.append(nav);
+    this.root.append(card);
   }
 
   /** Sammlung der Fundstücke: gefundene mit Namen, die anderen als Lücke. */

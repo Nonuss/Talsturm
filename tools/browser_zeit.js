@@ -71,3 +71,14 @@ export async function slopeZeit(stufe, n = 100) {
   fr.remove();
   return [T.reduce((a, b) => a + b, 0) / n, T[Math.floor(n * 0.95)], T[n - 1]].map((x) => +x.toFixed(1));
 }
+/** Siegerehrung der Rennserie (v46): Podest mit Publikum und Konfetti: [Mittel, 95 Prozent, längstes] in ms. Seite vorher mit ?mode=park&q=<stufe> laden. */
+export async function ehrungZeit(n = 80) {
+  const G = window.__game, gl = G.renderer.getContext(), px = new Uint8Array(4), T = [];
+  G.renderer.setAnimationLoop(null);
+  await G.ready(9000);
+  G.serieStart('alm'); G.serie.zeiten = [230, 230, 225]; G.serie.lohn = 0;
+  await G.ehren();
+  for (let i = 0; i < n + 90; i++) { const a = performance.now(); G.frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i >= 90) T.push(performance.now() - a); }
+  T.sort((a, b) => a - b);
+  return [T.reduce((a, b) => a + b, 0) / n, T[Math.floor(n * 0.95)], T[n - 1]].map((x) => +x.toFixed(1));
+}

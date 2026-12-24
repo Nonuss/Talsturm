@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { personMaterial } from './people.js';
 import { BikerFig } from './bikers.js';
 
-const SEEDS = { gold: 905, silber: 911, bronze: 923, du: 1 };
+export const SEEDS = { gold: 913, silber: 904, bronze: 926, du: 1 };
 
-function schild(name, farbe) {
+export function schild(name, farbe) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 72;
   const x = c.getContext('2d');
   x.font = '800 46px "Big Shoulders Stencil Display", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';

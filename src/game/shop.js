@@ -13,8 +13,8 @@ function write(store, k, v) { try { store?.setItem(k, JSON.stringify(v)); } catc
 
 export class Shop {
   /** goldFrei: () => alle Rennen mit Gold (für die Legende) */
-  constructor(store, goldFrei = () => false, aufgabenFrei = () => false) {
-    this.store = store; this.goldFrei = goldFrei; this.aufgabenFrei = aufgabenFrei; this.onChange = null;
+  constructor(store, goldFrei = () => false, aufgabenFrei = () => false, serienFrei = () => false) {
+    this.store = store; this.goldFrei = goldFrei; this.aufgabenFrei = aufgabenFrei; this.serienFrei = serienFrei; this.onChange = null;
     this.muenzen = read(store, KEY.muenzen, num, START);
     const own = read(store, KEY.raeder, Array.isArray, []);
     this.own = new Set([BIKES[0].id, ...own.filter((id) => BIKES.some((b) => b.id === id))]);
@@ -52,7 +52,7 @@ export class Shop {
   tricks(punkte) { return this.earn(Math.min(LOHN.hoechstens, punkte / LOHN.punkte)); }
   rennen(r) { return this.earn(LOHN.ziel + (r.newBest ? LOHN.bestzeit + (r.medal ? LOHN[r.medal] : 0) : 0)); }
   hat(id) { return this.own.has(id); }
-  frei(b) { return (b.req !== 'gold' || this.goldFrei()) && (b.req !== 'aufgaben' || this.aufgabenFrei()); }
+  frei(b) { return (b.req !== 'gold' || this.goldFrei()) && (b.req !== 'aufgaben' || this.aufgabenFrei()) && (b.req !== 'serien' || this.serienFrei()); }
   kaufen(id) {
     const b = BIKES.find((x) => x.id === id);
     if (!b || this.hat(id) || !this.frei(b) || this.muenzen < b.price) return false;

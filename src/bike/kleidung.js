@@ -1,6 +1,7 @@
 // Helme und Trikots im Laden (v43): nur Aussehen, keine Fahrwerte. Ohne DOM und THREE.
 // Helm-Farben: [Name, Kopfteil, Streifen, Unterteil], Trikot-Farben: [Name, Haupt, Dunkel, Akzent, Hose].
-// muster: wie gezeichnet wird (kleidbild.js). req 'aufgaben': Geschenk, wenn alle Aufgaben geschafft sind.
+// muster: wie gezeichnet wird (kleidbild.js). req 'aufgaben': Geschenk, wenn alle Aufgaben geschafft sind,
+// req 'serien': Geschenk für Gold in allen drei Cups.
 export const HELME = [
   { id: 'wegwart', marke: 'Farnhart', name: 'Wegwart', price: 0, muster: 'zonen', text: 'Der Helm vom ersten Tag. Sitzt, schützt, fertig.',
     farben: [['Papier', '#eee9dd', '#c6d64a', '#3f6b52'], ['Enzian', '#e8ebf0', '#f0b429', '#2b4a9c'], ['Beere', '#f2e6e6', '#f2c14e', '#8c2f4d']] },
@@ -34,6 +35,8 @@ export const TRIKOTS = [
     farben: [['Abend', '#f0923c', '#3a1f4a', '#ffd98a', '#2b2436'], ['Mitternacht', '#2c4a86', '#0d1428', '#dfe6f2', '#171b28'], ['Frühling', '#8fcfe0', '#2f6b4a', '#fbf4dc', '#3a4a40']] },
   { id: 'karte', marke: 'Steinkar', name: 'Höhenlinien', price: 1700, muster: 'karte', text: 'Eine Wanderkarte zum Anziehen. Verfahren kann man sich trotzdem.',
     farben: [['Nacht', '#17211b', '#c6d64a', '#c6d64a', '#1d2621'], ['Papier', '#ebe4d0', '#b5653a', '#2f6fd6', '#5a5040'], ['Koralle', '#d9584a', '#ffe3cf', '#ffe3cf', '#3a2a2c']] },
+  { id: 'pokal', marke: 'Talsturm', name: 'Pokaljäger', price: 0, req: 'serien', muster: 'schwung', text: 'Nur für alle, die Almcup, Waldcup und Gipfelcup gewonnen haben.',
+    farben: [['Gold', '#f1ead6', '#d9a53a', '#17211b', '#23292c'], ['Nacht', '#15181c', '#d9a53a', '#eee9dd', '#1a1d20'], ['Farn', '#17211b', '#c6d64a', '#e2a92f', '#1c2620']] },
   { id: 'meister', marke: 'Talsturm', name: 'Bergmeister', price: 0, req: 'aufgaben', muster: 'meister', text: 'Gibt es nicht zu kaufen. Nur für alle, die jede Aufgabe geschafft haben.',
     farben: [['Schwarzgold', '#121413', '#d9a53a', '#d9a53a', '#161817'], ['Weißgold', '#efeadd', '#b98a2c', '#b98a2c', '#dcd6c6'], ['Farngold', '#1d3a2a', '#e0bf62', '#e0bf62', '#17261d']] },
 ];

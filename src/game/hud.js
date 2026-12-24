@@ -28,6 +28,8 @@ export class Hud {
     this.set(this.score, 'score', T.total.toLocaleString('de-AT'));
   }
   /** Kurze Meldung unten (Grafik automatisch gesenkt, Hinweis zu Ultra). */
+  /** Meldung sofort wegnehmen (vor einer Karte) */
+  still() { clearTimeout(this.toastT); this.toastEl?.classList.remove('on'); }
   toast(text, sec = 5) {
     if (!this.toastEl) { this.toastEl = document.createElement('div'); this.toastEl.className = 'toast'; this.toastEl.setAttribute('role', 'status'); document.body.append(this.toastEl); }
     this.toastEl.textContent = text;

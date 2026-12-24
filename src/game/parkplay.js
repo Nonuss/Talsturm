@@ -79,6 +79,9 @@ export class ParkPlay {
   }
 
   /** Zeit läuft (echte Sekunden, nicht in der Pause); oben angekommen: aussteigen. */
+  /** Nur Lifte und Arbeiter weiterlaufen lassen (Siegerehrung), ohne Hinweise und Gäste. */
+  still(dt) { this.time += dt; this.view.update(this.time); this.crew.update(dt); this.crewView?.update(this.camera); }
+
   tick(dt) {
     this.time += dt;
     if (this.ride) { const c = this.cabin(); if (!c.up || c.t >= this.ride.L.len - 2) this.finish(); }

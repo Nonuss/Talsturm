@@ -22,12 +22,14 @@ const PANTS = ['#39404a', '#5a5040', '#7b6a4f', '#454b3a', '#8d8778'];
 const HELM = ['#eee9dd', '#1c2321', '#c6d64a', '#a63d2f', '#2f5d8a', '#e08a2c'];
 const FRAME = ['#b5653a', '#1f3f35', '#2f5d8a', '#c6d64a', '#8f8f8f', '#7a1f2b', '#e3ded2'];
 
+// Kleidung umfärben: Zielfarbe durch mittlere Farbe der Vorlage, nur abdunkeln (Muster und Falten bleiben)
+const dye = (mean, hex) => { const t = lin(hex), k = t.map((v, i) => v / Math.max(mean[i], 0.02)), m = Math.max(...k, 1); return k.map((v) => Math.max(0.12, v / m)); };
+/** Feste Farben für Trikot, Hose und Helm einer Figur (Hexwerte) */
+export const faerben = (fig, top, legs, helm) => ({ fig, helm: lin(helm), top: dye(fig.mean[0], top), legs: dye(fig.mean[1], legs) });
 /** Figur und Farben eines Menschen. kind: gast, wanderer, biker, kellner, bau, lift, kind. figs: Verzeichnis der Figuren. */
 export function person(figs, kind, seed) {
   const r = mulberry32(seed * 7919 + 13), L = figs.filter((f) => f.kind === kind || (kind === 'gast' && f.kind === 'wanderer'));
   const fig = L[Math.floor(r() * L.length)] || figs[0], one = [1, 1, 1];
-  // Kleidung umfärben: Zielfarbe durch mittlere Farbe der Vorlage, nur abdunkeln (Muster und Falten bleiben)
-  const dye = (mean, hex) => { const t = lin(hex), k = t.map((v, i) => v / Math.max(mean[i], 0.02)), m = Math.max(...k, 1); return k.map((v) => Math.max(0.12, v / m)); };
   const free = kind === 'gast' || kind === 'biker' || kind === 'wanderer' || kind === 'kind';
   const lum = (m) => m[0] * 0.3 + m[1] * 0.6 + m[2] * 0.1;
   return {
@@ -282,9 +284,11 @@ export function bikePart(parts, name, seed, at) {
 }
 
 /** Mensch mit echtem Skelett: SkinnedMesh, Knochen ohne Drehung im Stand; bones[name] zum Bewegen, J: Gelenke.
- *  flat: Knochen nebeneinander statt als Kette, ihre Matrizen kommen aus poseMatrices (list). */
-export function skinnedPerson(parts, kind, seed, mat, low = false, flat = false) {
-  const w = person(parts.figs, kind, seed), q = low ? w.fig.far : w.fig.near, J = w.fig.J, c = new Uint16Array(q.n * 4);
+ *  farbe: (fig) => feste Farben (faerben). flat: Knochen nebeneinander statt als Kette, ihre Matrizen kommen aus poseMatrices (list). */
+export function skinnedPerson(parts, kind, seed, mat, low = false, flat = false, farbe = null) {
+  let w = person(parts.figs, kind, seed);
+  if (farbe) w = farbe(w.fig);
+  const q = low ? w.fig.far : w.fig.near, J = w.fig.J, c = new Uint16Array(q.n * 4);
   paint(q, w, c);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nr, 4, true));
