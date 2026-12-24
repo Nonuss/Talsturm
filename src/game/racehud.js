@@ -1,6 +1,7 @@
 // Anzeige im Rennen: Countdown, Uhr in Monoschrift, Zwischenzeit mit Abstand zur Bestzeit.
 // Grün = schneller als die Bestzeit, Rot = langsamer. Das Ergebnisbild kommt aus dem Menü (ui/menu.js).
 import { formatTime } from './race.js';
+import { GEGNER } from './ghost.js';
 
 /** Abstand als „+1,23“ oder „−0,45“ (Minuszeichen, kein Gedankenstrich). */
 export function formatDelta(d) {
@@ -15,6 +16,7 @@ export class RaceHud {
     this.cd = el('race-cd', this.box);
     this.clock = el('race-clock', this.box);
     this.splitEl = el('race-split', this.box);
+    this.pos = el('race-pos', this.box); this.posB = document.createElement('b'); this.posS = document.createElement('span'); this.pos.append(this.posB, this.posS); this.posT = 0;
     this.splitT = 0; this.lastClock = ''; this.lastCd = null;
     this.root = root;
     this.done = el('race-done', root); this.doneT = 0;
@@ -31,6 +33,17 @@ export class RaceHud {
     const s = formatTime(t);
     if (s !== this.lastClock) { this.lastClock = s; this.clock.textContent = s; }
   }
+  /** Platz im Feld und Abstand zum Nächsten, viermal je Sekunde neu; q null blendet aus. */
+  platz(q, dt = 0) {
+    if ((this.posT -= dt) > 0 && q) return;
+    this.posT = 0.25;
+    this.pos.classList.toggle('on', !!q);
+    if (!q) return;
+    const n = q.vor || q.hinter, d = n ? Math.abs(n.d).toFixed(1).replace('.', ',') : '';
+    this.posB.textContent = `${q.platz}. von ${q.von}`;
+    this.posS.textContent = q.vor ? `${n.name} ${d} s vor dir` : n ? `${n.name} ${d} s hinter dir` : '';
+    this.pos.dataset.vorn = q.vor ? '' : 'ja';
+  }
   /** Zwischenzeit i (0-basiert) mit Abstand zur Bestfahrt, null ohne Bestzeit */
   split(i, t, delta) {
     const E = this.splitEl;
@@ -46,14 +59,14 @@ export class RaceHud {
     E.classList.add('on');
     this.splitT = 4;
   }
-  clear() { this.splitEl.classList.remove('on'); this.countdown(null); this.time(0); }
+  clear() { this.platz(null); this.splitEl.classList.remove('on'); this.countdown(null); this.time(0); }
   /** Uhr nur während eines Zeitrennens zeigen (Scirotrail). */
-  show(on) { this.root.classList.toggle('is-race', on); if (!on) this.splitEl.classList.remove('on'); }
+  show(on) { this.root.classList.toggle('is-race', on); if (!on) { this.splitEl.classList.remove('on'); this.platz(null); } }
   /** Ergebnis als Zettel, ohne das Spiel anzuhalten. */
   finish(name, r, muenzen = 0) {
     const mk = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
     const M = { gold: 'Gold', silber: 'Silber', bronze: 'Bronze' }[r.medal], info = [];
-    if (M) info.push(M);
+    if (M) info.push(`${M}, ${GEGNER.find((g) => g.id === r.medal).name} geschlagen`);
     if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
     else info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
     if (muenzen) info.push(`${muenzen} Münzen`);

@@ -30,13 +30,17 @@
     #hud.is-race .score { display: none; }
     #hud .race-clock { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); font: 600 30px/1 "JetBrains Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums; padding: 6px 12px; background: rgba(23,33,27,.78); border-radius: 2px; }
-    #hud.is-race [data-sign] { top: 70px; }
+    #hud.is-race [data-sign] { top: 108px; }
     #hud .race-cd { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.9); opacity: 0;
-      font: 800 120px/1 "Big Shoulders Stencil Display", Impact, sans-serif; color: #eee9dd; text-shadow: 0 4px 18px rgba(0,0,0,.5); transition: opacity .2s, transform .2s; }
+      font: 800 120px/1 "Big Shoulders Stencil Display", Impact, sans-serif; color: #c6d64a; text-shadow: 0 0 3px #17211b, 0 0 14px #17211b, 0 4px 26px #17211b; transition: opacity .2s, transform .2s; }
     #hud .race-cd.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     #hud .race-split { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline;
       padding: 6px 12px; background: #eee9dd; color: #17211b; border-radius: 2px; opacity: 0; transition: opacity .25s; }
     #hud .race-split.on { opacity: 1; }
+    #hud .race-pos { position: absolute; left: 20px; top: 16px; display: grid; gap: 3px; opacity: 0; transition: opacity .25s; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+    #hud .race-pos.on { opacity: 1; }
+    #hud .race-pos b { font: 800 34px/1 "Big Shoulders Stencil Display", Impact, sans-serif; text-transform: uppercase; } #hud .race-pos[data-vorn=ja] b { color: #c6d64a; }
+    #hud .race-pos span { font: 600 15px/1.2 "Instrument Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
     #hud .race-clock, #hud .race { visibility: hidden; } #hud.is-race .race-clock, #hud.is-race .race { visibility: visible; }
     #hud .race-done { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; padding: 18px 30px; border-radius: 2px;
       background: #eee9dd; color: #17211b; border-top: 6px solid #c6d64a; opacity: 0; transition: opacity .25s; text-shadow: none; }

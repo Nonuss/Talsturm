@@ -37,6 +37,8 @@ import { Race, offCourse, formatTime } from './game/race.js';
 import { RaceHud } from './game/racehud.js';
 import { buildRaceProps, buildStartProps, buildParkArches } from './render/raceprops.js';
 import { ParkRaces, parkBests } from './game/parkraces.js';
+import { Rivals } from './game/rivals.js';
+import { GhostView } from './render/ghosts.js';
 import { TRAILS } from './trail/park/plan.js';
 import { Eggs, EGGS, loadFound } from './trail/eggs.js';
 import { EggView } from './render/eggs.js';
@@ -189,6 +191,17 @@ loop.onZone = (z) => {
 
 // Rennen: Uhr in den festen Schritten der Schleife, Zurücksetzen ab 3 m außerhalb des Absperrbands (Uhr läuft weiter)
 let race = null, rhud = null;
+// Gegner und eigener Geist (v40): Figuren erst laden, wenn wirklich ein Rennen kommt
+const rivals = new Rivals(store, (id) => fetch(`${import.meta.env.BASE_URL}ghosts/${id}.json`).then((r) => (r.ok ? r.json() : null)));
+let ghostView = null;
+rivals.neu = (L) => {
+  if (ghostView) ghostView.set(L);
+  else if (L.length) loadPeople().then((p) => { if (p) { ghostView ||= new GhostView(scene, p, !Q.lowq); ghostView.set(rivals.L); } });
+};
+/** Nach dem Ziel fahren die anderen noch zu Ende. */
+let nachT = 0;
+const zielT = (dt) => (nachT += dt);
+const raceT = () => (race ? race.t : races && races.running ? races.running.t : null);
 // Endlos: Starttor mit Starthaus kurz vor dem Fahrer (er startet bei 5 m)
 if (!RACE && !PARK) document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => scene.add(buildStartProps(line, terrain, Q, 6.5)));
 if (RACE) {
@@ -199,8 +212,9 @@ if (RACE) {
   loop.onTick = (s, u) => {
     const n = race.splits.length;
     race.tick(STEP, s);
+    if (race.state === 'run') rivals.tick(race.t, phys, s);
     if (race.splits.length > n) { const x = race.splits[n]; rhud.split(n, x.t, x.delta); }
-    if (race.state === 'done' && !race.shown) { race.shown = true; const q = race.result(); menu.show('ergebnis', { ...q, muenzen: shop.rennen(q) }); }
+    if (race.state === 'done' && !race.shown) { race.shown = true; const q = race.result(); rivals.ziel(q.t, q.newBest); nachT = q.t; rhud.platz(null); menu.show('ergebnis', { ...q, muenzen: shop.rennen(q) }); }
     if (race.state === 'run' && phys.crashed <= 0 && offCourse(line, s, u)) loop.place(s, true);
   };
 }
@@ -211,12 +225,12 @@ if (races) {
   rhud = new RaceHud(false);
   document.fonts.load('800 60px "Big Shoulders Stencil Display"').catch(() => {}).finally(() => { parkArches = buildParkArches(races, terrain, Q); scene.add(parkArches); });
   races.on = (what, q, d) => {
-    if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); }
+    if (what === 'start') { rhud.show(true); rhud.time(0); beep(990, 0.25); rivals.start(q.plan, q.plan.trail, q.race.best); }
     else if (what === 'split') rhud.split(d.i, d.t, d.delta);
-    else if (what === 'ziel') { rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
-    else { rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
+    else if (what === 'ziel') { rivals.ziel(d.t, d.newBest && !auto); nachT = d.t; setTimeout(() => { if (!races.running) rivals.stop(); }, 6000); rhud.show(false); rhud.finish(q.plan.name, d, auto ? 0 : shop.rennen(d)); beep(784, 0.1); setTimeout(() => beep(1175, 0.3), 130); }
+    else { rivals.stop(); rhud.show(false); hud.toast(`${q.plan.name}: Rennen abgebrochen.`, 3); }
   };
-  loop.onTick = () => races.tick(STEP, loop.path, loop.ps, !(park && park.ride));
+  loop.onTick = () => { races.tick(STEP, loop.path, loop.ps, !(park && park.ride)); if (races.running) rivals.tick(races.running.t, phys, loop.path === races.cur.trail ? loop.ps : null); };
 }
 // Spezialtricks: Ablauf in den festen Schritten; fertig gedreht zählt in die Kombi, zu früh gelandet heißt Sturz
 const raceTick = loop.onTick;
@@ -233,6 +247,7 @@ function startRace() {
   tricks.reset();
   race.start(); race.shown = false; lastTone = null;
   rhud.clear(); rhud.show(true);
+  rivals.start(RACE, 'grathang', race.best);
 }
 
 // Menü: Rückrufe für Titel, Pause und Ergebnis
@@ -242,7 +257,7 @@ let auto = null, paused = false, lastInp = null;
 const menu = new Menu();
 const toMenu = () => {
   if (!race) { const u = new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('rennen'); location.href = u; return; }
-  race.stop(); rhud.clear(); rhud.show(false); paused = false;
+  race.stop(); rivals.stop(); rhud.clear(); rhud.show(false); paused = false;
   auto = autopilot; loop.place(RACE.start, true); tricks.reset();
   menu.show('titel', { best: race.best });
 };
@@ -258,6 +273,8 @@ menu.onTon = () => sound.toggle();
 menu.musik = () => musik.on;
 menu.onMusik = () => musikSchalten();
 menu.pad = pad;
+menu.gegner = () => rivals.an;
+menu.onGegner = () => rivals.schalten();
 menu.onVibration = () => {
   pad.vib = !pad.vib; pad.rumble(0.5, 0.5, 160);
   try { store?.setItem('talsturm_vibration', pad.vib ? 'an' : 'aus'); } catch { /* ohne Speicher */ }
@@ -411,6 +428,7 @@ function toRace(id) {
   if (!q) return false;
   raceSel = id;
   if (races.cur) { races.cur.race.stop(); races.cur = null; rhud.show(false); }
+  rivals.stop(); rivals.bereit(id);
   if (park.ride) park.ride = null;
   loop.place(Math.max(3, q.plan.start - 12), false, false, q.trail); races.last.path = null;
   tricks.reset(); specials.reset(); lastTrail = null; cam.init = false; cam.egoInit = false;
@@ -504,6 +522,7 @@ function view(dt) {
   dbg.update(dt, phys, readInput(keys, phys.grounded));
   if (race) { rhud.update(dt); rhud.time(race.t); }
   if (races) { rhud.update(dt); if (races.running) rhud.time(races.running.t); parkArches?.view(camera); }
+  if (rhud && rivals.L.length) { const t = raceT(); rhud.platz(t === null ? null : rivals.stand(t), dt); ghostView?.update(dt, t ?? zielT(dt), camera, phys.pos, !(pmap && pmap.shown)); }
   if (eggs) { if (!auto) eggs.update(loop.s, phys.pos.x, phys.pos.z); eggView.update(dt, camera); }
 }
 
@@ -617,5 +636,5 @@ window.__game = {
   get paused() { return paused; },
   set paused(v) { paused = !!v; },
   readInput: () => readInput(keys, phys.grounded),
-  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
+  pad, keys, loop, phys, line, terrain, camera, scene, renderer, world, cam, hud, Q, bike, post, tuner, tricks, specials, SPECIAL_KEYS, race, races, rivals, get ghostView() { return ghostView; }, eggs, eggView, musik, M, startRace, menu, park, shop, rekorde, laden, radAnlegen,
 };

@@ -1,5 +1,6 @@
 // Menü-Ebene über dem Spiel: Titel, Pause, Ergebnis, Steuerung. Ganz per Tastatur bedienbar
 // (Pfeile oder W S wählen, Eingabetaste bestätigt, Esc geht zurück über main.js) und mit Controller (nav, druck), Auswahl immer sichtbar.
+import { GEGNER } from '../game/ghost.js';
 import { formatTime } from '../game/race.js';
 import { formatDelta } from '../game/racehud.js';
 import { NAMES } from '../quality.js';
@@ -170,7 +171,7 @@ export class Menu {
     card.append(h('p', 'm-over', 'Grathang · Ziel'));
     card.append(h('div', 'm-time', formatTime(r.t)));
     const info = [];
-    if (r.medal) info.push(MEDAL[r.medal]);
+    if (r.medal) info.push(`${MEDAL[r.medal]}, ${GEGNER.find((g) => g.id === r.medal).name} geschlagen`);
     if (r.newBest) info.push(r.prevBest ? `Neue Bestzeit, ${formatDelta(r.t - r.prevBest)}` : 'Neue Bestzeit');
     else if (r.best) info.push(`Bestzeit ${formatTime(r.best)}, ${formatDelta(r.t - r.best)}`);
     if (r.muenzen) info.push(`${r.muenzen} Münzen`);
@@ -232,6 +233,7 @@ export class Menu {
     if (this.stimmung) { const S = this.stimmung(); this._button('Stimmung', S.wahl === 'wechsel' ? `Wechselt bei jedem Start · jetzt ${S.jetzt}` : S.jetzt, () => this.show('stimmung'), nav); }
     const ton = this._button('Ton', this.ton?.() ? 'An' : 'Aus', () => { ton.querySelector('.m-sub').textContent = this.onTon?.() ? 'An' : 'Aus'; }, nav);
     const musik = this._button('Musik', this.musik?.() ? 'An' : 'Aus', () => { musik.querySelector('.m-sub').textContent = this.onMusik?.() ? 'An' : 'Aus'; }, nav);
+    if (this.gegner) { const g = this._button('Gegner im Rennen', this.gegner() ? 'An' : 'Aus', () => { g.querySelector('.m-sub').textContent = this.onGegner?.() ? 'An' : 'Aus'; }, nav); }
     if (this.pad?.gp) {
       const vib = this._button('Vibration', this.pad.vib ? 'An' : 'Aus', () => { vib.querySelector('.m-sub').textContent = this.onVibration?.() ? 'An' : 'Aus'; }, nav);
     }

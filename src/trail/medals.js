@@ -2,7 +2,7 @@
 // beste sturzfreie Zeit des Rennfahrers (bot) mal 1,02, 1,10 und 1,22.
 export const MEDALS = {
   grathang: { bot: 178.14, gold: 181.70, silber: 195.96, bronze: 217.33 },
-  wiesenflow1: { bot: 229.66, gold: 234.25, silber: 252.62, bronze: 280.18 },
+  wiesenflow1: { bot: 229.72, gold: 234.31, silber: 252.69, bronze: 280.25 },
   kuhweide: { bot: 209.87, gold: 214.06, silber: 230.85, bronze: 256.04 },
   grosselinie: { bot: 182.97, gold: 186.63, silber: 201.27, bronze: 223.23 },
   freeride: { bot: 249.12, gold: 254.11, silber: 274.04, bronze: 303.93 },

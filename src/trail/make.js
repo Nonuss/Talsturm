@@ -3,9 +3,10 @@
 import { TrailLine } from './line.js';
 import { CourseLine } from './course.js';
 import { GRATHANG } from './courses/grathang.js';
+import { SLOPESTYLE } from './courses/slopestyle.js';
 import { ParkLine } from './park/park.js';
 
-export const COURSES = { grathang: GRATHANG };
+export const COURSES = { grathang: GRATHANG, slopestyle: SLOPESTYLE };
 
 export function makeLine(desc) {
   if (desc.park) return new ParkLine();   // Bikepark Scirotrail
