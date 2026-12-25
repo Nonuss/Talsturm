@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { shout } from '../src/game/sound.js';
+import { shout, glocken } from '../src/game/sound.js';
 
 const land = (o = {}) => ({ type: 'land', clean: true, airTime: 0.8, ...o });
 
@@ -20,6 +20,13 @@ test('Rufe: Schreck nur bei manchen Stürzen mit Tempo, nicht beim Umfallen im S
   assert.equal(shout({ type: 'crash' }, 0, 9, 0, 0.3), 'schreck');
   assert.equal(shout({ type: 'crash' }, 0, 9, 0, 0.9), null);
   assert.equal(shout({ type: 'crash' }, 0, 1, 0, 0.3), null);
+});
+
+test('Kuhglocken: nah lauter, bei laufendem Lied stumm, beim Überblenden dazwischen', () => {
+  assert.ok(glocken(5) > glocken(40) && glocken(40) > 0);
+  assert.equal(glocken(80), 0);
+  assert.equal(glocken(5, 1), 0);
+  assert.ok(glocken(5, 0.5) > 0 && glocken(5, 0.5) < glocken(5));
 });
 
 test('Ton: jede genannte Datei ist da', () => {

@@ -33,6 +33,9 @@ export function shout(e, pts, speed, since, r) {
   return (e.airTime || 0) > 1.2 && since > 14 && r < 0.45 ? 'juhu' : null;   // weiter Sprung ohne Trick: selten
 }
 
+/** Kuhglocken nach Abstand der nächsten Kuh. Läuft ein Lied (musik 0 bis 1), schweigen sie: Geläut und Melodie beißen sich (Noah, 25.12.). */
+export const glocken = (kuhD, musik = 0) => 0.5 * clamp(1 - kuhD / 75, 0, 1) ** 2 * (1 - clamp(musik, 0, 1));
+
 export class BikeSound {
   constructor() { this.on = soundOn(); this.ready = false; this.quiet = false; this.last = {}; this.voiceT = -99; this.slapT = 0; }
 
@@ -152,13 +155,13 @@ export class BikeSound {
     if (roll && shake > 0.45 && this.slapT <= 0) { this._play('kette', 0.1 + 0.2 * shake); this.slapT = 0.22 + Math.random() * 0.3; }
   }
 
-  /** Klang der Natur (v44): Vogelstimmen, im Fahrtwind leiser; Kuhglocken und ab und zu ein Muhen nach dem Abstand der nächsten Kuh. */
-  natur(kuhD) {
+  /** Klang der Natur (v44): Vogelstimmen, im Fahrtwind leiser; Kuhglocken und ab und zu ein Muhen nach dem Abstand der nächsten Kuh. musik: hörbarer Pegel des Lieds. */
+  natur(kuhD, musik = 0) {
     if (!this.ready) return;
     const S = this.loops, v = this.speed || 0, still = M.regen || M.nacht || M.schnee;
     this._set(S.voegel.g.gain, still ? 0 : 0.2 * (1 - 0.75 * clamp((v - 3) / 14, 0, 1)) * (M.id === 'morgen' ? 1.4 : 1), 0.5);
     const n = clamp(1 - kuhD / 75, 0, 1);
-    this._set(S.glocken.g.gain, M.nacht || M.schnee ? 0 : 0.5 * n * n, 0.25);
+    this._set(S.glocken.g.gain, M.nacht || M.schnee ? 0 : glocken(kuhD, musik), 0.25);
     this.muhT = (this.muhT ?? 4) - 1 / 60;
     if (n > 0.55 && this.muhT < 0) { this._play('muh', 0.16 + 0.3 * n * n, 0.92); this.muhT = 9 + Math.random() * 16; }
   }

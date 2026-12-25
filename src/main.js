@@ -743,7 +743,7 @@ function view(dt) {
   // Ton: stumm in Pause, Menü und im Hintergrund
   sound.mute(paused || menu.visible || document.hidden || !!auto || !!(pmap && pmap.shown));
   const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
-  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name); sound.natur(leben.kuhD);
+  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name); sound.natur(leben.kuhD, musik.pegel);
   dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
   tricks.update(dt, phys);
