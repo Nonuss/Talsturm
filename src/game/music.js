@@ -120,8 +120,8 @@ export class Musik {
     else if (!L.laeuft) { L.laeuft = true; L.a.play().catch(() => { L.laeuft = false; }); }
   }
   _stopp(L) { if (L.laeuft) { L.laeuft = false; L.g.gain.value = 0; L.a.pause(); } }
-  /** Wie laut gerade ein Lied zu hören ist, 0 (keines) bis 1 */
-  get pegel() { return this.el[this.plan.lied]?.laeuft ? this.plan.pegel : 0; }
+  /** Läuft gerade ein Lied (auch beim Ein- und Ausblenden)? */
+  get laeuft() { return !!this.el[this.plan.lied]?.laeuft; }
   /** Seite im Hintergrund: dort laufen keine Bilder, deshalb sofort anhalten */
   halt() { for (const n in this.el) this._stopp(this.el[n]); }
 }

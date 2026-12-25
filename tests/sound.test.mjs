@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { shout, glocken } from '../src/game/sound.js';
+import { shout, UMWELT } from '../src/game/sound.js';
 
 const land = (o = {}) => ({ type: 'land', clean: true, airTime: 0.8, ...o });
 
@@ -22,11 +22,13 @@ test('Rufe: Schreck nur bei manchen Stürzen mit Tempo, nicht beim Umfallen im S
   assert.equal(shout({ type: 'crash' }, 0, 1, 0, 0.3), null);
 });
 
-test('Kuhglocken: nah lauter, bei laufendem Lied stumm, beim Überblenden dazwischen', () => {
-  assert.ok(glocken(5) > glocken(40) && glocken(40) > 0);
-  assert.equal(glocken(80), 0);
-  assert.equal(glocken(5, 1), 0);
-  assert.ok(glocken(5, 0.5) > 0 && glocken(5, 0.5) < glocken(5));
+test('Während eines Lieds schweigt die Umwelt, Rad und Fahrer bleiben', () => {
+  assert.deepEqual(UMWELT, ['wind', 'voegel', 'glocken']);
+  for (const n of ['reifen_erde', 'reifen_kies', 'freilauf', 'rutschen']) assert.ok(!UMWELT.includes(n), n);
+  // Rauschstöße, Muhen, Publikum und Wetter hängen am Kanal der Umwelt
+  const src = fs.readFileSync(new URL('../src/game/sound.js', import.meta.url), 'utf8');
+  assert.equal((src.match(/connect\(this\.umwelt\)/g) || []).length, 2);
+  assert.equal((src.match(/, this\.umwelt\);/g) || []).length, 2);
 });
 
 test('Ton: jede genannte Datei ist da', () => {

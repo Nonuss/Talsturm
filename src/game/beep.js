@@ -1,5 +1,5 @@
 // Countdown-Ton über Web Audio: kurze Sinustöne. Der Ton geht erst nach einer Nutzereingabe an (Autoplay-Regel der Browser).
-let ctx = null;
+let ctx = null, stumm = false;
 
 /** Bei der ersten Taste oder Berührung aufrufen; vorher bleibt alles stumm. */
 export function unlockAudio() {
@@ -12,9 +12,12 @@ export function unlockAudio() {
 /** Gemeinsamer Audio-Kontext (null bis zur ersten Eingabe). */
 export const audioCtx = () => ctx;
 
+/** Pieptöne aus, solange ein Lied läuft */
+export const beepStumm = (an) => { stumm = an; };
+
 /** Kurzer Sinuston, weich ein- und ausgeblendet. */
 export function beep(freq, dur = 0.12) {
-  if (!ctx) return;
+  if (!ctx || stumm) return;
   if (ctx.state === 'suspended') ctx.resume();
   const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o.frequency.value = freq;

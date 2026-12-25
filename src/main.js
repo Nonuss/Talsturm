@@ -743,7 +743,7 @@ function view(dt) {
   // Ton: stumm in Pause, Menü und im Hintergrund
   sound.mute(paused || menu.visible || document.hidden || !!auto || !!(pmap && pmap.shown));
   const sRear = terrain.surface(phys.w[1].ax, phys.w[1].az);
-  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name); sound.natur(leben.kuhD, musik.pegel);
+  sound.update(phys, lastInp ? lastInp.pedal : 0, sRear && sRear.name); sound.natur(leben.kuhD);
   dust.update(dt, camera, renderer.domElement.height);
   hud.update(dt, phys, loop.s);
   tricks.update(dt, phys);
@@ -800,6 +800,7 @@ function frame(dtReal) {
   padFrame(dtReal);
   const titel = (auto === autopilot && (menu.visible || laden.isOpen)) || !!ehrung?.on;   // Hauptmenü mit Unteransichten und Radladen
   musik.update(dtReal, document.hidden || !sound.on || (!titel && ((paused && !rep.on) || menu.visible || laden.isOpen || !!auto)), !!(race && (race.state === 'run' || race.state === 'countdown')) || !!(races && races.running), liedStrecke(), titel);
+  sound.lied(musik.laeuft);
   if (laden.isOpen) { laden.render(dtReal); return 0; }
   if (rep.on) { replayBild(dtReal); return 0; }
   if (ehrung?.on) { ehrungBild(dtReal); return 0; }
